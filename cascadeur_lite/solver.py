@@ -847,7 +847,7 @@ def _hinge_pose(context, arm, upper, lower, end, H, K, A, K_new, A_new, hl):
 
 
 def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_pole=None,
-                soft=False, floor=None, twist=0.0, reach_soft=None):
+                soft=False, floor=None, twist=0.0, reach_soft=None, floor_turn=None):
     """Analytic two-bone IK in world space, written as FK rotations.
 
     Keeps the current bend plane (knee/elbow direction) and bone twist,
@@ -864,6 +864,10 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
     reach_soft: (0.11) from this share of the full length on the limb straightens gradually
     whatever the animation had, and never quite fully: near full reach a centimetre of
     target movement bent or straightened the elbow 10-45 degrees in one frame.
+    floor_turn: (0.11.1) turn the bend plane at least this far (radians, signed as the floor
+    turn) when the floor turn is not larger already; import_anim plans it over frames so
+    the knee/elbow starts turning away from the floor a few frames before it reaches it.
+    The turn actually used is written to FLOOR_TURN_LOG[lower.name] when that is a dict.
     """
     if IK_BLEND_ROT and pole is None and 1e-4 < w < 1.0 - 1e-4 \
             and hinge_local(arm, upper, lower) is not None:
@@ -873,7 +877,7 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
         # twist) swing through angles neither end has: the hand release clicked 16-18 deg.
         b0 = (upper.matrix_basis.copy(), lower.matrix_basis.copy())
         two_bone_ik(context, arm, upper, lower, end, target, 1.0, pole, fallback_pole,
-                    soft, floor, twist, reach_soft)
+                    soft, floor, twist, reach_soft, floor_turn)
         for pb, m0 in zip((upper, lower), b0):
             q = m0.to_quaternion().slerp(pb.matrix_basis.to_quaternion(), float(w))
             loc = m0.translation.lerp(pb.matrix_basis.translation, float(w))
@@ -945,8 +949,21 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
     if twist:
         side = u.cross(bend)
         bend = bend * float(np.cos(twist)) + side * float(np.sin(twist))
-    if floor is not None and h > 1e-6 and (H + u * a + bend * h).z < floor:
-        bend = _floor_bend(H, u, a, h, bend, floor, L)
+    th_used = 0.0
+    if floor is not None and h > 1e-6:
+        bend0 = bend
+        if (H + u * a + bend * h).z < floor:
+            bend, th_used = _floor_turn(H, u, a, h, bend, floor, L)
+        ft = 0.0 if floor_turn is None else float(floor_turn)
+        if abs(ft) > abs(th_used) + 1e-4 and (th_used == 0.0 or ft * th_used > 0.0):
+            tm = _floor_turn_max(h, L)
+            ft = float(np.clip(ft, -tm, tm))
+            side = u.cross(bend0)
+            b2 = bend0 * float(np.cos(ft)) + side * float(np.sin(ft))
+            if abs(ft) > abs(th_used) and (H + u * a + b2 * h).z >= floor - 1e-4:
+                bend, th_used = b2, ft
+    if isinstance(FLOOR_TURN_LOG, dict):
+        FLOOR_TURN_LOG[lower.name] = float(th_used)
     K_new = H + u * a + bend * h
     A_new = H + u * d
     _hinge_pose(context, arm, upper, lower, end, H, K, A, K_new, A_new, hl)
@@ -959,7 +976,19 @@ FLOOR_TURN_H = (0.05, 0.25)   # 0.11: bend-circle radius / limb length where the
 FLOOR_TIE_DEG = 10.0   # 0.11: the positive turn is kept unless the negative one is this much shorter
 
 
+FLOOR_TURN_LOG = None   # 0.11.1: a dict while import_anim records the floor turn of each limb
+
+
+def _floor_turn_max(h, L):
+    t = min(max((h / max(L, 1e-9) - FLOOR_TURN_H[0]) / (FLOOR_TURN_H[1] - FLOOR_TURN_H[0]), 0.0), 1.0)
+    return float(np.pi * t * t * (3.0 - 2.0 * t))
+
+
 def _floor_bend(H, u, a, h, bend, floor, L):
+    return _floor_turn(H, u, a, h, bend, floor, L)[0]
+
+
+def _floor_turn(H, u, a, h, bend, floor, L):
     """The bend direction turned about the hip-ankle (shoulder-wrist) line, the least that
     puts the knee/elbow at `floor`. 0.11: solved exactly instead of in 5 degree steps, and
     the turn allowed shrinks smoothly as the limb straightens: a nearly straight arm lying
@@ -974,11 +1003,10 @@ def _floor_bend(H, u, a, h, bend, floor, L):
     c = H + u * a
     R = float(np.hypot(bend.z, side.z))
     if R * h < 1e-9:
-        return bend
-    t = min(max((h / max(L, 1e-9) - FLOOR_TURN_H[0]) / (FLOOR_TURN_H[1] - FLOOR_TURN_H[0]), 0.0), 1.0)
-    th_max = np.pi * t * t * (3.0 - 2.0 * t)
+        return bend, 0.0
+    th_max = _floor_turn_max(h, L)
     if th_max < 1e-6:
-        return bend
+        return bend, 0.0
     psi = float(np.arctan2(side.z, bend.z))      # turn that puts the knee/elbow highest
     cth = (floor - c.z) / (h * R)
     if cth >= 1.0:
@@ -996,7 +1024,7 @@ def _floor_bend(H, u, a, h, bend, floor, L):
         else:
             th = tp if tp <= -tn + np.radians(FLOOR_TIE_DEG) else tn
     th = float(np.clip(th, -th_max, th_max))
-    return bend * float(np.cos(th)) + side * float(np.sin(th))
+    return bend * float(np.cos(th)) + side * float(np.sin(th)), th
 
 
 def _smooth_lift(raw, r):
@@ -1073,6 +1101,7 @@ def _ground_release(g, fade):
 
 
 ANKLE_DEV_DEG = (6.0, 12.0, 35.0, 60.0)   # 0.11: locked foot: ankle off the source by this, softly capped
+ANKLE_GROW_DEG = 6.0   # 0.11.1: the cap is fully on once the lock bends the ankle this much further from rest
 
 
 def _cap_ankle(context, arm, lo_, end_, rel_src, w=1.0):
@@ -1099,8 +1128,23 @@ def _cap_ankle(context, arm, lo_, end_, rel_src, w=1.0):
         # through the floor); the cap fades out between the third and fourth value
         t = (dev - c2) / (c3 - c2)
         allowed = allowed + (dev - allowed) * t * t * (3.0 - 2.0 * t)
+    # 0.11.1: only where the lock bends the ankle further from its rest angle than the
+    # source had it. A lock that turns the shin about as far from rest the other way (a
+    # standing foot whose shin leans another way, the clips with mixed-up contact columns)
+    # keeps the foot flat on the floor: capping it there lifted the heel 1-2 cm, and the body
+    # stood off balance by 12 cm where 0.10 had 3.
+    q_rest = (lo_.bone.matrix_local.to_quaternion().inverted()
+              @ end_.bone.matrix_local.to_quaternion())
+    def _from_rest(q):
+        a = float(q_rest.rotation_difference(q).angle)
+        return min(a, 2 * np.pi - a)
+    grow = (_from_rest(rel) - _from_rest(rel_src)) / max(np.radians(ANKLE_GROW_DEG), 1e-6)
+    if grow <= 0.0:
+        return
+    g = min(grow, 1.0)
+    g = g * g * (3.0 - 2.0 * g)
     # the cap goes in and out with the lock weight
-    rel_new = rel.slerp(rel_src.slerp(rel, float(allowed / dev)), min(max(float(w), 0.0), 1.0))
+    rel_new = rel.slerp(rel_src.slerp(rel, float(allowed / dev)), min(max(float(w), 0.0), 1.0) * g)
     Mw = W @ end_.matrix
     _set_world(arm, end_, Matrix.LocRotScale(Mw.translation, q_sh @ rel_new, Mw.to_scale()))
     context.view_layer.update()

@@ -39,6 +39,8 @@ limb straightens and keeps one side; the floor lift is smoothed over a few frame
 and hands near the floor go up with it by a share; in a fall reaction the arms stop short
 of full reach ("soft_arms") and the planned elbow angle is rate-limited; a locked foot's
 ankle stays near its source angle.
+v0.11.1: the knee floor turn in a fall is eased in over about 0.1 s instead of one frame, and
+the locked-foot ankle limit applies only when the lock bends the ankle further from rest.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

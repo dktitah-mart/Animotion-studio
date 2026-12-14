@@ -367,7 +367,8 @@ def _chest_share(arm, m, P, C, q):
 
 
 def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _lift=0.0,
-               chest_follows_head=False, hold=(), turn=None, min_lift=0.0, soft_arms=None):
+               chest_follows_head=False, hold=(), turn=None, min_lift=0.0, soft_arms=None,
+               floor_turns=None):
     """Pose the armature from one key ({"p", "q", "pole"}). Returns the
     reach error per effector in metres (0 when the point was reached).
     floor: world height nothing may go under: knees and elbows bend away from
@@ -382,7 +383,9 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
     min_lift: lift the pose at least this much off the floor (import_anim smooths the floor
     lift over frames with it).
     soft_arms: share of the arm length from which the arms straighten gradually (docs with
-    "soft_arms", e.g. a fall; see solver.two_bone_ik reach_soft)."""
+    "soft_arms", e.g. a fall; see solver.two_bone_ik reach_soft).
+    floor_turns: {lower bone name: radians}, the least floor turn of each knee/elbow
+    (import_anim plans it over frames; see solver.two_bone_ik floor_turn)."""
     turn = turn or {}
     if frame is not None:
         context.scene.frame_set(int(frame))
@@ -472,7 +475,8 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
             solver.two_bone_ik(context, arm, up_, lo_, end_, T, 1.0, pole=pole,
                                fallback_pole=_default_pole(limb, H, T, fwd),
                                floor=None if floor is None else floor + FLOOR_MARGIN,
-                               reach_soft=soft_arms if limb.startswith("arm") else None)
+                               reach_soft=soft_arms if limb.startswith("arm") else None,
+                               floor_turn=(floor_turns or {}).get(lo_.name))
             reach[end_name] = float(((W @ end_.head) - T).length)
             touched += [up_, lo_]
         if end_name not in Q and end_name in turn:
@@ -530,13 +534,17 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
             keep = ({e: _keep_share(h) for e, h in on_floor if _keep_share(h) < 1.0}
                     if flat_sink <= 0.0 else {})
             r = apply_pose(context, arm, m, _lifted(key, dz, keep), None, insert_keys, floor, dz,
-                           chest_follows_head, hold, turn, soft_arms=soft_arms)
+                           chest_follows_head, hold, turn, soft_arms=soft_arms,
+                           floor_turns=floor_turns)
             r["_floor_lift"] = dz
             return r
     if insert_keys:
         for pb in dict.fromkeys(touched):
             _key(pb, f)
     return reach
+
+
+FLOOR_TURN_EASE = 0.1   # 0.11.1: seconds over which a knee/elbow floor turn eases in and out
 
 
 def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
@@ -594,6 +602,7 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
     ft = doc.get("follow_torso") or None
     ft_ref = None
     turns = {}
+    ftlog = {}
     sa_doc = doc.get("soft_arms")
     def _soft_at(f):
         # "soft_arms": a share, or {"from", "share", "ramp"}: eased in from frame "from"
@@ -632,8 +641,10 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
                     turn = {e: R @ q0 for e, q0 in ft_ref["q"].items()}
                     turn.update(ft_ref["rel"])
         turns[f] = turn
+        solver.FLOOR_TURN_LOG = {}
         r = apply_pose(context, arm, m, k, frame=f, floor=floor, chest_follows_head=cfh,
                        hold={e for e, f0 in held.items() if f >= f0}, turn=turn, soft_arms=sa)
+        ftlog[f] = solver.FLOOR_TURN_LOG
         if "_floor_lift" in r:
             lifted.append((f, r.pop("_floor_lift")))
         for e, d in r.items():
@@ -656,15 +667,66 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
             if dz <= raw[pos[f]] + 1e-4:
                 continue
             sa = _soft_at(f)
+            solver.FLOOR_TURN_LOG = {}
             r = apply_pose(context, arm, m, k, frame=f, floor=floor, chest_follows_head=cfh,
                            hold={e for e, f0 in held.items() if f >= f0}, turn=turns.get(f),
                            min_lift=float(dz), soft_arms=sa)
+            ftlog[f] = solver.FLOOR_TURN_LOG
             if "_floor_lift" in r:
                 lift_at[f] = r.pop("_floor_lift")
             for e, d in r.items():
                 if d > worst.get(e, (0, None))[0]:
                     worst[e] = (d, f)
         lifted = sorted(lift_at.items())
+    solver.FLOOR_TURN_LOG = None
+    if frames == "all" and len(todo) > 2 and floor is not None:
+        # 0.11.1: the floor turn of a knee is eased in and out over a few frames. Each
+        # frame turned the bend plane just as far as the floor asked for, so a body that
+        # reached the floor fast (a fall forward, the hips 8 cm lower in one frame) twisted
+        # its thigh 40 degrees in one frame and swung the knee 17 cm out to the side. The
+        # turn now starts a few frames before the knee reaches the floor (a turn larger than
+        # needed never puts it under the floor) and is kept a few frames after.
+        fl = [f for f, _ in todo]
+        fps_ = float(doc.get("fps", 30))
+        rr = max(2, int(round(FLOOR_TURN_EASE * fps_)))
+        # knees only: the elbows' floor turn is already held small near full reach (0.11),
+        # and easing it in early turned the upper arm a few degrees more per frame
+        legs = {b.name for limb, roles in LIMBS.items() if limb.startswith("leg")
+                for b in [_pb(arm, m, roles[1])] if b is not None}
+        names = sorted({n for lg in ftlog.values() for n, v in lg.items()
+                        if abs(v) > 1e-4 and n in legs})
+        plan = {}
+        for n in names:
+            raw = np.array([float(ftlog.get(f, {}).get(n, 0.0)) for f in fl])
+            sp = solver._smooth_lift(np.maximum(raw, 0.0), rr)
+            sn = solver._smooth_lift(np.maximum(-raw, 0.0), rr)
+            for i, f in enumerate(fl):
+                if raw[i] > 1e-4:
+                    want = sp[i]
+                elif raw[i] < -1e-4:
+                    want = -sn[i]
+                else:
+                    want = sp[i] if sp[i] >= sn[i] else -sn[i]
+                if abs(want) > abs(raw[i]) + np.radians(0.5):
+                    plan.setdefault(f, {})[n] = float(want)
+        if plan:
+            lift_at = dict(lifted)
+            for f, k in todo:
+                if f not in plan:
+                    continue
+                # the arms keep what the passes before gave them (held in FK on the same
+                # body): only the knees change here
+                hold_ = {e for e, f0 in held.items() if f >= f0} | {"hand_L", "hand_R"}
+                r = apply_pose(context, arm, m, k, frame=f, floor=floor, chest_follows_head=cfh,
+                               hold=hold_, turn=turns.get(f),
+                               min_lift=float(lift_at.get(f, 0.0)), soft_arms=_soft_at(f),
+                               floor_turns=plan[f])
+                if "_floor_lift" in r:
+                    lift_at[f] = r.pop("_floor_lift")
+                for e, d in r.items():
+                    if d > worst.get(e, (0, None))[0]:
+                        worst[e] = (d, f)
+            lifted = sorted(lift_at.items())
     if write_contacts and doc.get("contacts"):
         fr = list(range(a, b + 1))
         masks = aj.contact_masks(doc, fr)
