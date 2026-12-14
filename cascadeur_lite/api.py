@@ -16,6 +16,7 @@ needs no Blender: cascadeur_lite/core/animjson.py, also as a CLI:
     python -m core.animjson resample clip.json --keys 8 -o out.json
 (run from the cascadeur_lite folder).
 """
+import math
 import os
 
 import bpy
@@ -233,6 +234,171 @@ def resample(doc_or_path, n_keys=None, tol=None, peaks=True):
     return {"doc": doc, "info": info}
 
 
+def _chain(arm, top, stop):
+    """Bones from top up the parents to stop (stop not included), top first."""
+    out, b = [], arm.pose.bones.get(top) if top else None
+    while b is not None and b.name != stop:
+        out.append(b)
+        b = b.parent
+    return out if b is not None else []
+
+
+def _bag(ob):
+    """The F-curve collection of the object's action (layered actions since Blender 4.4)."""
+    ad = ob.animation_data
+    act = ad.action
+    if hasattr(act, "layers"):
+        from bpy_extras import anim_utils
+        return anim_utils.action_ensure_channelbag_for_slot(act, ad.action_slot)
+    return act
+
+
+def _fc_get(bag, path, n):
+    return [bag.fcurves.find(path, index=i) for i in range(n)]
+
+
+def _bake_span(fcs, a, b):
+    """Every fcurve gets a key on each integer frame a..b at the value it has there now,
+    so later key edits next to the span leave these frames exactly as they are."""
+    vals = [[fc.evaluate(x) for x in range(a, b + 1)] if fc else None for fc in fcs]
+    for fc, vs in zip(fcs, vals):
+        if fc is None:
+            continue
+        for x, v in zip(range(a, b + 1), vs):
+            fc.keyframe_points.insert(x, v, options={"FAST"})
+        fc.update()
+
+
+def _span(fcs, a, b):
+    """The integer span from the last key at or before a to the first key at or after b."""
+    lo, hi = a, b
+    for fc in fcs:
+        if fc is None or not len(fc.keyframe_points):
+            continue
+        xs = [k.co.x for k in fc.keyframe_points]
+        before = [x for x in xs if x <= a]
+        after = [x for x in xs if x >= b]
+        if before:
+            lo = min(lo, int(math.floor(max(before))))
+        if after:
+            hi = max(hi, int(math.ceil(min(after))))
+    return lo, hi
+
+
+def _hold_keys(arm, f, hs):
+    """Hit-stop by moving keys: everything after frame f moves hs frames later and the
+    pose of frame f is held in between. Frames up to f stay exactly as they are."""
+    fcs = list(_bag(arm).fcurves)
+    for fc in fcs:
+        lo, hi = _span([fc], f, f + 1)
+        _bake_span([fc], lo, hi)
+    for fc in fcs:
+        v = fc.evaluate(f)
+        for k in sorted(fc.keyframe_points, key=lambda k: -k.co.x):
+            if k.co.x > f + 1e-6:
+                k.co.x += hs
+                k.handle_left.x += hs
+                k.handle_right.x += hs
+        for x in range(f + 1, f + hs + 1):
+            fc.keyframe_points.insert(x, v, options={"FAST"})
+        fc.update()
+
+
+def _hit_add(att, ev, victim, gain, attacker_armature):
+    from mathutils import Quaternion, Vector
+    if not victim:
+        raise ValueError("the \"add\" reaction needs the victim armature (its own motion)")
+    arm = _armature(victim)
+    if not arm.animation_data or not arm.animation_data.action:
+        raise ValueError(f"{arm.name} has no action to add the flinch to")
+    m = _map(arm)
+    sc = bpy.context.scene
+    f = int(ev["frame"])
+    vdoc, _ = animio.export_anim(bpy.context, arm, m, keys="all", include_q=False,
+                                 frame_range=(f, f))
+    vdoc.setdefault("rig", {}).setdefault("mass", float(sc.cascadeur_lite.body_mass))
+    fl = impact.flinch(att, vdoc, ev, gain)
+    info = fl["info"]
+    hs = int(fl["hitstop"])
+    out = {"info": info}
+    if hs > 0 and attacker_armature:
+        _hold_keys(arm, f, hs)
+        arm_a = _armature(attacker_armature)
+        if arm_a.animation_data and arm_a.animation_data.action:
+            _hold_keys(arm_a, f, hs)
+        sc.frame_end += hs
+    elif hs > 0:
+        info["hitstop_skipped"] = hs   # no attacker to keep in step: no hit-stop
+        info["hitstop"] = hs = 0
+    t0 = f + hs
+    n = len(fl["lean"]) - 1
+    info["reaction_start"], info["reaction_end"] = t0, t0 + n
+    axis = Vector(tuple(float(x) for x in fl["axis"]))
+    spine = _chain(arm, m.get("chest"), m.get("hips"))
+    neck = _chain(arm, m.get("head"), spine[0].name if spine else None) if spine else []
+    arms_ = [arm.pose.bones[m[r]] for r in ("upper_arm_L", "upper_arm_R")
+             if m.get(r) and m[r] in arm.pose.bones]
+    if not spine:
+        raise ValueError("no spine between the hips and the chest in the bone map")
+    share = [(b, "lean", 1.0 / len(spine)) for b in spine] + \
+            [(b, "head", 1.0 / max(len(neck), 1)) for b in neck] + [(b, "arm", 1.0) for b in arms_]
+    frames = list(range(t0, t0 + n + 1))
+    W3 = arm.matrix_world.to_3x3().normalized()
+    world = {}                     # the bones' own orientation before the flinch
+    for x in frames:
+        sc.frame_set(x)
+        for b, _, _ in share:
+            world[(b.name, x)] = (W3 @ b.matrix.to_3x3()).normalized()
+    act = _bag(arm)
+    changed = []
+    for b, kind, w in share:
+        mode_ = b.rotation_mode
+        if mode_ == "AXIS_ANGLE":
+            continue
+        quat = mode_ == "QUATERNION"
+        path = f'pose.bones["{b.name}"].' + ("rotation_quaternion" if quat else "rotation_euler")
+        nch = 4 if quat else 3
+        fcs = _fc_get(act, path, nch)
+        cur = list(b.rotation_quaternion) if quat else list(b.rotation_euler)
+        for i in range(nch):
+            if fcs[i] is None:
+                try:
+                    fcs[i] = act.fcurves.new(path, index=i, group_name=b.name)
+                except TypeError:     # Blender before 4.4
+                    fcs[i] = act.fcurves.new(path, index=i, action_group=b.name)
+                fcs[i].keyframe_points.insert(sc.frame_start, cur[i])
+        lo, hi = _span(fcs, t0, t0 + n)
+        _bake_span(fcs, lo, hi)
+        for i, x in enumerate(frames):
+            ang = float(fl[kind][i]) * w
+            if abs(ang) < 1e-9:
+                continue
+            Wb = world[(b.name, x)]
+            q_add = Quaternion((Wb.inverted() @ axis).normalized(), ang)
+            vals = [fc.evaluate(x) for fc in fcs]
+            if quat:
+                q0 = Quaternion(vals)
+                q1 = (q0 @ q_add).normalized()
+                if q1.dot(q0) < 0:
+                    q1.negate()
+                new = list(q1)
+            else:
+                from mathutils import Euler
+                e0 = Euler(vals, mode_)
+                new = list((e0.to_quaternion() @ q_add).to_euler(mode_, e0))
+            for fc, v in zip(fcs, new):
+                fc.keyframe_points.insert(x, v, options={"FAST"})
+        for fc in fcs:
+            fc.update()
+        changed.append(b.name)
+    if t0 + n > sc.frame_end:
+        sc.frame_end = t0 + n
+    sc.frame_set(f)
+    info["bones"] = changed
+    out["victim_frames"] = [t0, t0 + n]
+    return out
+
+
 def hit_reaction(attacker, victim=None, gain=1.0, mode="auto", kind=None, event=None,
                  library=None, pose="guard", frames="all", attacker_armature=None,
                  victim_out=None, attacker_out=None, hitstop=None, speed=None):
@@ -246,6 +412,11 @@ def hit_reaction(attacker, victim=None, gain=1.0, mode="auto", kind=None, event=
     hit-stop added, so both clips share one timeline.
     speed: weapon speed at contact in m/s, for clips whose hand comes in too slowly
     (Kimodo); without it a strike under half the kind's typical speed is raised to it.
+    mode "add" (0.12): a flinch on top of the victim's own motion (a death or any clip
+    of its own). The victim's action is changed in place, only on the upper-body bones
+    and only from the hit on; every frame before the hit stays exactly as it was (no
+    JSON round trip). Hit-stop is added only with attacker_armature, by moving the keys
+    of both actions, so the two stay on one timeline.
     Returns info (mode, impulse, dv, steps, ...) and the docs or paths."""
     att = aj.load(attacker)
     ev = dict(impact.find_event(att, event))
@@ -257,6 +428,8 @@ def hit_reaction(attacker, victim=None, gain=1.0, mode="auto", kind=None, event=
         ev["speed"] = float(speed)
     if library is None:
         library = BUNDLED_POSES
+    if mode == "add":
+        return _hit_add(att, ev, victim, gain, attacker_armature)
     vdoc = None
     if victim:
         arm = _armature(victim)

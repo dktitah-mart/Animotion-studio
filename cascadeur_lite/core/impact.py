@@ -1063,6 +1063,74 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
     return doc, info
 
 
+FLINCH_MAX = math.radians(30)   # 0.12 additive flinch: upper-body lean cap
+FLINCH_ARM = math.radians(20)   # the arms' lag against the chest
+
+
+def flinch(attacker, victim, event=None, gain=1.0, body_mass=None, duration=1.0):
+    """0.12: an additive flinch for a victim that keeps its own motion (a death or any
+    clip of its own): only the upper body turns about the axis of the angular impulse,
+    as a damped oscillation that fades to nothing, and the feet and hips are not
+    touched, so nothing slides and the clip goes on as it was. The curves are
+    relative to the victim's own pose and start at the reaction frame t0 = hit + hit-stop.
+
+    victim: a doc with the victim's pose at the hit frame (only that frame is read).
+    Returns a dict: frame, hitstop, t0, fps, axis (world, unit), and per frame from t0
+    the angles in radians: lean (the chest against the hips), head (the head against
+    the chest) and arm (the upper arms against the chest); plus info."""
+    ev = find_event(attacker, event)
+    f = int(ev["frame"])
+    hs = int(ev.get("hitstop", 0) or 0)
+    fps = float(victim.get("fps", attacker.get("fps", 30)))
+    M = float(body_mass or (victim.get("rig") or {}).get("mass", 80.0))
+    imp = impulse(attacker, ev, M, gain)
+    J, dv = imp["impulse"], imp["dv"]
+    dense = aj.evaluate(victim, [f])
+    B = {n: v[0].copy() for n, v in dense["p"].items()}
+    L = _leg_length(victim, {"p": B})
+    B["head"] = _head_of(B, L)
+    part = _part_of(ev)
+    hit = body_point({"p": B}, part, L)
+    if ev.get("hit_point"):
+        hit = np.asarray(ev["hit_point"], float)
+    hips = B["hips"]
+    uc = hips + 0.6 * (B["head"] - hips)
+    lt = float(np.linalg.norm(B["head"] - hips)) * 1.15
+    I_u = 0.55 * M * lt * lt / 12.0 + 0.55 * M * float(np.linalg.norm(uc - hips)) ** 2 * 0.25
+    dL = np.cross(hit - uc, J)
+    w0 = float(np.linalg.norm(dL)) / max(I_u, 1e-6)
+    d = _unit(_flat(dv), (0, -1, 0))
+    axis = _unit(dL, np.cross(UP, d))
+    wn, zeta = 2 * math.pi * 1.4, 0.45
+    lag_h, lag_a = 2.0 / fps, 1.0 / fps
+    n = max(2, int(round(duration * fps)))
+    fade0 = 0.75 * n                        # the last quarter eases to exactly zero
+
+    def lean(t):
+        return FLINCH_MAX * math.tanh(_osc(t, w0, wn, zeta) / FLINCH_MAX)
+
+    out = {"lean": np.zeros(n + 1), "head": np.zeros(n + 1), "arm": np.zeros(n + 1)}
+    head_rel = 0.0
+    rmax = HEAD_RATE / fps
+    for i in range(n + 1):
+        t = i / fps
+        fade = 1.0 if i <= fade0 else 1.0 - _smooth((i - fade0) / max(n - fade0, 1))
+        raw = 1.3 * lean(t - lag_h) - lean(t)
+        raw = HEAD_MAX * math.tanh(raw / HEAD_MAX)
+        head_rel = head_rel + float(np.clip(raw - head_rel, -rmax, rmax))
+        ar = 1.2 * lean(t - lag_a) - lean(t)
+        out["lean"][i] = lean(t) * fade
+        out["head"][i] = head_rel * fade
+        out["arm"][i] = FLINCH_ARM * math.tanh(ar / FLINCH_ARM) * fade
+    info = {"mode": "add", "kind": imp["kind"], "weapon_speed_ms": round(imp["speed"], 2),
+            "effective_mass_kg": round(imp["effective_mass"], 2),
+            "impulse_Ns": round(imp["impulse_Ns"], 1), "dv_ms": round(float(np.linalg.norm(dv)), 3),
+            "lean_peak_deg": round(math.degrees(float(np.abs(out["lean"]).max())), 1),
+            "hit_part": part, "hitstop": hs, "reaction_start": int(f + hs),
+            "reaction_end": int(f + hs + n)}
+    return dict(frame=f, hitstop=hs, t0=f + hs, fps=fps, axis=axis, info=info, **out)
+
+
 def hit(attacker, victim=None, event=None, gain=1.0, mode="auto", pose="guard",
         library=None, body_mass=None, tol=0.01):
     """Attacker + victim in one go: places the victim if none is given

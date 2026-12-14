@@ -41,6 +41,9 @@ of full reach ("soft_arms") and the planned elbow angle is rate-limited; a locke
 ankle stays near its source angle.
 v0.11.1: the knee floor turn in a fall is eased in over about 0.1 s instead of one frame, and
 the locked-foot ankle limit applies only when the lock bends the ankle further from rest.
+v0.12: an elbow floor turn keeps the side it took the frame before, and the arm's bend
+direction turns at most about 30 degrees a frame; hit reaction mode "add": a flinch on top of
+the victim's own motion, keys changed only from the hit on (frames before it stay exact).
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """
@@ -108,7 +111,10 @@ class CL_Props(bpy.types.PropertyGroup):
     hit_mode: EnumProperty(name="Reaction", items=[
         ("auto", "Auto", "Sway, step or fall from the capture point"),
         ("sway", "Sway", "Stay on the feet"), ("step", "Step", "Recovery step"),
-        ("fall", "Fall", "Knocked down")], default="auto")
+        ("fall", "Fall", "Knocked down"),
+        ("add", "Flinch on top", "The victim keeps its own motion (a death or any clip of its "
+                                 "own) and only flinches with the upper body from the hit on; "
+                                 "frames before the hit are not touched")], default="auto")
     hit_victim: StringProperty(name="Victim", description="Armature that takes the hit")
     hit_kind: EnumProperty(name="Strike", items=[
         ("event", "From JSON", "Use the kind written in the impact event (thrust if none)"),

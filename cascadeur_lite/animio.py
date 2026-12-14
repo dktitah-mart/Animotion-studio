@@ -603,6 +603,8 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
     ft_ref = None
     turns = {}
     ftlog = {}
+    # 0.12: each knee/elbow floor turn stays on the side it took the frame before
+    solver.BEND_MEM = {}
     sa_doc = doc.get("soft_arms")
     def _soft_at(f):
         # "soft_arms": a share, or {"from", "share", "ramp"}: eased in from frame "from"
@@ -727,6 +729,7 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
                     if d > worst.get(e, (0, None))[0]:
                         worst[e] = (d, f)
             lifted = sorted(lift_at.items())
+    solver.BEND_MEM = None
     if write_contacts and doc.get("contacts"):
         fr = list(range(a, b + 1))
         masks = aj.contact_masks(doc, fr)

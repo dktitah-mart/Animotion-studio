@@ -953,7 +953,8 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
     if floor is not None and h > 1e-6:
         bend0 = bend
         if (H + u * a + bend * h).z < floor:
-            bend, th_used = _floor_turn(H, u, a, h, bend, floor, L)
+            bend, th_used = _floor_turn(H, u, a, h, bend, floor, L,
+                                        prev=_bend_prev(context, lower) if _is_arm(arm, lower) else None)
         ft = 0.0 if floor_turn is None else float(floor_turn)
         if abs(ft) > abs(th_used) + 1e-4 and (th_used == 0.0 or ft * th_used > 0.0):
             tm = _floor_turn_max(h, L)
@@ -964,6 +965,10 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
                 bend, th_used = b2, ft
     if isinstance(FLOOR_TURN_LOG, dict):
         FLOOR_TURN_LOG[lower.name] = float(th_used)
+    if ARM_BEND_DEG and h > 1e-6 and _is_arm(arm, lower):
+        bend = _bend_rate(context, lower, u, bend, h / max(L, 1e-9))
+    if isinstance(BEND_MEM, dict):
+        BEND_MEM[(lower.name, int(context.scene.frame_current))] = bend.copy()
     K_new = H + u * a + bend * h
     A_new = H + u * d
     _hinge_pose(context, arm, upper, lower, end, H, K, A, K_new, A_new, hl)
@@ -979,6 +984,50 @@ FLOOR_TIE_DEG = 10.0   # 0.11: the positive turn is kept unless the negative one
 FLOOR_TURN_LOG = None   # 0.11.1: a dict while import_anim records the floor turn of each limb
 
 
+BEND_MEM = None   # 0.12: a dict {(lower bone name, frame): world bend direction} while import_anim
+                  # runs, so a floor turn can stay on the side it took the frame before
+
+
+ARM_BEND_DEG = 30.0      # 0.12: the elbow turns about the shoulder-wrist line no faster than this
+                         # (degrees per frame at 30 fps) while import_anim runs
+ARM_BEND_FREE = (0.03, 0.08)   # bend offset / arm length: below 0.03 the side is free (a straight arm has none), full limit from 0.08
+                               # (a nearly straight arm's elbow barely moves), from the second on
+
+
+def _is_arm(arm, lower):
+    n = lower.name.lower()
+    return any(t in n for t in ("forearm", "lowerarm", "elbow", "lower_arm", "fore_arm"))
+
+
+def _bend_rate(context, lower, u, bend, rel_h):
+    """0.12: limit how far the bend direction turns about the shoulder-wrist line since the
+    frame before. The plan's elbow pole can pass close to the shoulder when a body lies down
+    (the shoulder at the floor, the pole on it), and the elbow then jumped from the floor to
+    26 cm up in one frame."""
+    prev = _bend_prev(context, lower)
+    if prev is None:
+        return bend
+    pv = prev - u * prev.dot(u)
+    if pv.length < 1e-9:
+        return bend
+    pv = pv.normalized()
+    ang = float(np.arccos(np.clip(pv.dot(bend), -1.0, 1.0)))
+    fps = float(getattr(context.scene.render, "fps", 30) or 30)
+    lim = np.radians(ARM_BEND_DEG) * 30.0 / fps
+    t = min(max((rel_h - ARM_BEND_FREE[0]) / (ARM_BEND_FREE[1] - ARM_BEND_FREE[0]), 0.0), 1.0)
+    t = t * t * (3.0 - 2.0 * t)
+    lim = lim + (np.pi - lim) * (1.0 - t)
+    if ang <= lim:
+        return bend
+    return _slerp_dir(pv, bend, lim / ang, u)
+
+
+def _bend_prev(context, lower):
+    if not isinstance(BEND_MEM, dict):
+        return None
+    return BEND_MEM.get((lower.name, int(context.scene.frame_current) - 1))
+
+
 def _floor_turn_max(h, L):
     t = min(max((h / max(L, 1e-9) - FLOOR_TURN_H[0]) / (FLOOR_TURN_H[1] - FLOOR_TURN_H[0]), 0.0), 1.0)
     return float(np.pi * t * t * (3.0 - 2.0 * t))
@@ -988,7 +1037,7 @@ def _floor_bend(H, u, a, h, bend, floor, L):
     return _floor_turn(H, u, a, h, bend, floor, L)[0]
 
 
-def _floor_turn(H, u, a, h, bend, floor, L):
+def _floor_turn(H, u, a, h, bend, floor, L, prev=None):
     """The bend direction turned about the hip-ankle (shoulder-wrist) line, the least that
     puts the knee/elbow at `floor`. 0.11: solved exactly instead of in 5 degree steps, and
     the turn allowed shrinks smoothly as the limb straightens: a nearly straight arm lying
@@ -998,7 +1047,12 @@ def _floor_turn(H, u, a, h, bend, floor, L):
     allowed toward the highest point. When the two turns that reach the floor height are
     about as long (the knee/elbow straight under its own line), the same side is taken each
     frame (the positive one, unless the other is FLOOR_TIE_DEG shorter): picking the shorter
-    of two nearly equal turns let the knee swap sides from one frame to the next."""
+    of two nearly equal turns let the knee swap sides from one frame to the next.
+    prev: (0.12) the bend direction this knee/elbow had the frame before; when given, the
+    turn whose result is nearest it is taken. With a fixed preference a shoulder coming
+    down to an arm already lying on the floor made the turn needed on the preferred side
+    grow past the other one, and the elbow jumped across the shoulder-hand line (86-158
+    degrees, up to 45 cm in one frame)."""
     side = u.cross(bend)
     c = H + u * a
     R = float(np.hypot(bend.z, side.z))
@@ -1021,6 +1075,12 @@ def _floor_turn(H, u, a, h, bend, floor, L):
             th = tn
         elif tn is None:
             th = tp
+        elif prev is not None and prev.length > 1e-9:
+            pv = prev.normalized()
+            def _gap(t):
+                t = float(np.clip(t, -th_max, th_max))
+                return -(bend * float(np.cos(t)) + side * float(np.sin(t))).dot(pv)
+            th = tp if _gap(tp) <= _gap(tn) else tn
         else:
             th = tp if tp <= -tn + np.radians(FLOOR_TIE_DEG) else tn
     th = float(np.clip(th, -th_max, th_max))

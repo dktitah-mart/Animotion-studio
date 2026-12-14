@@ -144,6 +144,48 @@ for name, kind, gain in (("sway", "thrust", 1.0), ("step", "bash", 1.6), ("fall"
     assert all(v < 0.12 for e, v in unreached.items() if e.startswith("foot")), unreached
     print(name, results[name])
 
+# 0.12 "add": a flinch on top of the victim's own motion. Frames up to the hit stay exactly
+# as they were, the hips and legs never move, the attacker and the victim get the same
+# hit-stop by moving keys, and after the flinch the victim is back on its own clip.
+att, vic = scene("thrust")
+sc = bpy.context.scene
+a0, b0 = sc.frame_start, sc.frame_end
+
+
+def grab(ob, frs):
+    out = {}
+    for f in frs:
+        sc.frame_set(f)
+        out[f] = {pb.name: [list(r) for r in (ob.matrix_world @ pb.matrix)] for pb in ob.pose.bones}
+    return out
+
+
+V0, A0 = grab(vic, range(a0, b0 + 1)), grab(att, range(a0, b0 + 1))
+d = aj.load(EX)
+ev = dict(impact.find_event(d), kind="bash", hitstop=3)
+d["events"] = [ev if e.get("type") == "impact" else e for e in d["events"]]
+out = api.hit_reaction(d, victim="Victim", gain=2.0, mode="add", attacker_armature="Rig")
+info = out["info"]
+fi, hs = int(ev["frame"]), info["hitstop"]
+t0, t1 = out["victim_frames"]
+V1, A1 = grab(vic, range(a0, b0 + hs + 1)), grab(att, range(a0, b0 + hs + 1))
+same = lambda x, y: x == y   # noqa: E731
+assert hs == 3 and t0 == fi + 3, (hs, t0, fi)
+assert all(same(V0[f], V1[f]) and same(A0[f], A1[f]) for f in range(a0, fi + 1)), "pre-hit frames changed"
+assert all(same(V0[fi], V1[f]) for f in range(fi + 1, t0 + 1)), "hit-stop does not hold the pose"
+assert all(same(A0[f - hs], A1[f]) for f in range(fi + hs + 1, b0 + hs + 1)), "attacker after hit-stop"
+legs = [n for n in V0[a0] if any(k in n for k in ("Hips", "UpLeg", "Leg", "Foot", "Toe"))]
+for f in range(t0, min(t1, b0 + hs) + 1):
+    for n in legs:
+        assert max(abs(a - b) for r0, r1 in zip(V0[f - hs][n], V1[f][n]) for a, b in zip(r0, r1)) < 1e-5, (f, n)
+for f in range(t1 + 1, b0 + hs + 1):
+    for n in V0[a0]:
+        assert max(abs(a - b) for r0, r1 in zip(V0[f - hs][n], V1[f][n]) for a, b in zip(r0, r1)) < 1e-5, (f, n)
+assert info["lean_peak_deg"] > 2.0, info
+results["add"] = {k: info[k] for k in ("mode", "impulse_Ns", "dv_ms", "lean_peak_deg", "hitstop",
+                                       "reaction_start", "reaction_end", "bones")}
+print("add", results["add"])
+
 with open(os.path.join(OUT, "impact_report.json"), "w") as fh:
     json.dump(results, fh, indent=1)
 print("PASS")
