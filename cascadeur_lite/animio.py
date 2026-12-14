@@ -354,13 +354,15 @@ def _chest_share(arm, m, P, C, q):
 
 
 def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _lift=0.0,
-               chest_follows_head=False):
+               chest_follows_head=False, hold=()):
     """Pose the armature from one key ({"p", "q", "pole"}). Returns the
     reach error per effector in metres (0 when the point was reached).
     floor: world height nothing may go under: knees and elbows bend away from
     it, and if a joint is still under it the whole pose is lifted (once).
     chest_follows_head: turn the chest bone with the chest -> head line when the key has
-    no chest rotation (set by docs with "chest_follows_head": true, e.g. hit reactions)."""
+    no chest rotation (set by docs with "chest_follows_head": true, e.g. hit reactions).
+    hold: end points ("hand_L", ...) whose limb keeps the FK it has (no IK, no floor fix);
+    the bones are still keyed, so an arm holds its shape and moves with the body."""
     if frame is not None:
         context.scene.frame_set(int(frame))
     f = context.scene.frame_current
@@ -438,6 +440,9 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
         if any(b is None for b in bones):
             continue
         up_, lo_, end_ = bones
+        if end_name in hold:
+            touched += bones
+            continue
         if end_name in P:
             T = Vector(P[end_name])
             H = W @ up_.head
@@ -468,7 +473,7 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
         # standing flat under the floor (the whole pose sank), lifts the whole pose.
         for limb, roles in LIMBS.items():
             bones = [_pb(arm, m, r) for r in roles]
-            if any(b is None for b in bones):
+            if any(b is None for b in bones) or END_OF[limb] in hold:
                 continue
             ref = solver.rest_pitch(arm, bones[2]) if limb.startswith("leg") else None
             moved, fs = solver.floor_limb(context, arm, *bones, floor, ref_pitch=ref,
@@ -486,7 +491,7 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
             keep = ([e for e, h in on_floor if h < max(FLOOR_MARGIN, dz)]
                     if flat_sink <= 0.0 else [])
             r = apply_pose(context, arm, m, _lifted(key, dz, keep), None, insert_keys, floor, dz,
-                           chest_follows_head)
+                           chest_follows_head, hold)
             r["_floor_lift"] = dz
             return r
     if insert_keys:
@@ -515,6 +520,11 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
         doc, prop = aj.adapt_proportions(doc, proportions(arm, m))
     doc = q_from_rest(doc, arm, m)
     scene = context.scene
+    act0 = arm.animation_data.action if arm.animation_data else None
+    if solver.HINGE_PROP not in arm.keys() and act0 is not None:
+        # 0.9: learn the knee/elbow hinges from the rig's own animation before it is replaced
+        fa, fb = (int(round(x)) for x in act0.frame_range)
+        solver.learn_hinges(context, arm, m, list(range(fa, fb + 1, max(1, (fb - fa) // 90))))
     a, b = aj.frame_range(doc)
     if set_range:
         scene.frame_start, scene.frame_end = a, b
@@ -541,8 +551,10 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
         floor = floor / (scene.unit_settings.scale_length or 1.0)
     lifted = []
     cfh = bool(doc.get("chest_follows_head"))
+    held = {e: int(v) for e, v in (doc.get("hold_limbs") or {}).items()}
     for f, k in todo:
-        r = apply_pose(context, arm, m, k, frame=f, floor=floor, chest_follows_head=cfh)
+        r = apply_pose(context, arm, m, k, frame=f, floor=floor, chest_follows_head=cfh,
+                       hold={e for e, f0 in held.items() if f >= f0})
         if "_floor_lift" in r:
             lifted.append((f, r.pop("_floor_lift")))
         for e, d in r.items():

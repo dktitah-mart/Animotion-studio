@@ -24,6 +24,10 @@ v0.8: fourth animator report: two-bone IK keeps each bone's own twist (no roll o
 arm/forearm when the floor fix turns the bend plane), fall arms rate-limited and smoothed out of
 the body (no 30-90 deg shoulder snaps), step head rate-limited and the chest bone follows the
 chest -> head line ("chest_follows_head"), Blender tests exit 0/1 by their result.
+v0.9: fifth animator report: knee/elbow are pure hinges (axis learned from the rig's own
+animation, kept in "cl_hinge"; the bend plane is set by the thigh/upper arm roll), the
+foot/hand rides with the shin/forearm in the floor fix, a hanging straight arm the hit does
+not touch keeps its shape in a step ("hold_limbs"), Fix report gives the bend plane turn.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

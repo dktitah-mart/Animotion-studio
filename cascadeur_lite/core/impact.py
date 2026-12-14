@@ -55,6 +55,10 @@ PARTS = ("hips", "belly", "chest", "head", "shoulder_L", "shoulder_R", "leg_L", 
 
 # ------------------------------------------------------------------ helpers
 
+HANG_STRAIGHT = 0.9      # hand-shoulder distance / arm length of a "straight" arm
+HANG_DOWN = 0.75         # cos of the largest angle from straight down of a "hanging" arm
+
+
 def _rot(axis, ang):
     """Rotation matrix about a unit axis (Rodrigues)."""
     a = np.asarray(axis, float)
@@ -209,7 +213,8 @@ def _turn_limited(a, b, amax):
     return _rot(ax / float(np.linalg.norm(ax)), amax) @ a
 
 
-def _smooth_arms(out, pol, rot_tr, frames, t0, fps, k, reach, B, hips, mode, l1=None, l2=None):
+def _smooth_arms(out, pol, rot_tr, frames, t0, fps, k, reach, B, hips, mode, l1=None, l2=None,
+                 skip=()):
     """Hands and elbows move smoothly against the chest: the per-frame torso and back pushes
     could move a hand 10-20 cm in one frame, and the shoulder snapped 28-45 degrees.
     First a Gaussian over about 0.1 s in the chest frame from the reaction start on (the
@@ -226,6 +231,8 @@ def _smooth_arms(out, pol, rot_tr, frames, t0, fps, k, reach, B, hips, mode, l1=
     ch = out["chest"]
     amax = math.radians(18.0) * 30.0 / fps
     for h in ("hand_L", "hand_R"):
+        if h in skip:          # a hanging arm moves rigidly with the body, already smooth
+            continue
         limb = "arm_" + h[-1]
         for X in (out.get(h), pol.get(limb)):
             if X is None:
@@ -529,6 +536,27 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
     rig_ = victim.get("rig") or {}
     arm_len = float(rig_.get("arm_length") or 0.72 * L)
     l_up, l_fore = 0.53 * arm_len, 0.47 * arm_len
+    # 0.9: in a "step" an arm hanging down nearly straight that the hit does not touch keeps
+    # its shape: it swings about the shoulder with the body (no torso or back pushes, no
+    # reach clamp), so the elbow neither bends nor drifts (0.8 bent it 21-26 degrees and
+    # moved the elbow 5-6 cm on a walking victim)
+    hang = set()
+    if mode in ("step", "auto"):
+        for sd in ("L", "R"):
+            h_, sh_ = "hand_" + sd, "shoulder_" + sd
+            if h_ not in B or sh_ not in B:
+                continue
+            v_ = B[h_] - B[sh_]
+            dl_ = float(np.linalg.norm(v_))
+            if dl_ < 1e-6 or dl_ < HANG_STRAIGHT * arm_len or -v_[2] / dl_ < HANG_DOWN:
+                continue
+            if part == sh_:
+                continue
+            ab = B[h_] - B[sh_]
+            tt = float(np.clip(np.dot(hit - B[sh_], ab) / max(float(ab @ ab), 1e-9), 0, 1))
+            if float(np.linalg.norm(hit - (B[sh_] + ab * tt))) < 0.12 * k:
+                continue                       # the strike lands on this arm
+            hang.add(h_)
 
     steps = []
     if mode == "auto":
@@ -731,7 +759,11 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
             P["head"] = P["chest"] + Rt @ ((nk - chest) + _rot(axis, head_rel) @ (B["head"] - nk))
             for h in ("hand_L", "hand_R"):
                 if h in B:
-                    P[h] = hp + Ra @ (B[h] - hips)
+                    if h in hang and mode == "step":
+                        sh_ = "shoulder_" + h[-1]
+                        P[h] = hp + Rt @ (B[h] - hips)
+                    else:
+                        P[h] = hp + Ra @ (B[h] - hips)
             Rarm = Ra
             done_foot = set()
             for j, (e, s0, s1) in enumerate(steps):
@@ -813,14 +845,20 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
         rot_tr[i] = Rtr
         raw_h = {h: P[h].copy() for h in ("hand_L", "hand_R") if h in P}
         raw_pole = {}
+        hang_now = hang if mode == "step" else set()
         for h in ("hand_L", "hand_R"):
-            if h in P and fr >= t0:
+            if h in P and fr >= t0 and h not in hang_now:
                 side = 1 if h.endswith("L") else -1
                 P[h] = _outside_torso(P[h], P["hips"], P["head"], 0.2 * k, Rtr @ (vleft * side))
                 if mode == "fall":
                     P[h][2] = max(P[h][2], 0.04 * k)
         for limb, pv in BP.items():
-            if limb.startswith("arm"):
+            if limb.startswith("arm") and "hand_" + limb[-1] in hang_now:
+                # the elbow keeps its place on the hanging arm (turns with it about the shoulder)
+                sh_ = "shoulder_" + limb[-1]
+                pol[limb][i] = P["hips"] + Rt @ (pv - hips)
+                raw_pole[limb] = pol[limb][i].copy()
+            elif limb.startswith("arm"):
                 h = "hand_" + limb[-1]
                 mid0_ = (B["chest"] + B[h]) * 0.5 if h in B else B["chest"]
                 mid1_ = (P["chest"] + P[h]) * 0.5 if h in P else P["chest"]
@@ -862,7 +900,8 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
             contacts[e][i] = feet_planted[e] and (fr < t0 + 1 or mode != "fall" or
                                                   float(P[e][2]) < B[e][2] + 0.005)
 
-    _smooth_arms(out, pol, rot_tr, frames, t0, fps, k, l_up + l_fore, B, hips, mode, l_up, l_fore)
+    _smooth_arms(out, pol, rot_tr, frames, t0, fps, k, l_up + l_fore, B, hips, mode, l_up, l_fore,
+                 skip=hang if mode == "step" else ())
 
     stretch = max((float((np.linalg.norm(out["hips"] - out[e], axis=1) / L).max())
                    for e in ("foot_L", "foot_R") if e in out), default=0.0)
@@ -888,6 +927,12 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
     # the reaction leans the chest -> head line: on import the chest bone turns with it so
     # the neck keeps its own bend (animio.apply_pose); other docs keep the chest as it is
     doc["chest_follows_head"] = True
+    if mode == "step" and hang:
+        # on import these arms keep the shape they had at the hit (FK, no IK): the points
+        # above say where the hands go with the body, the elbow bend is not touched
+        doc["hold_limbs"] = {h: int(f) for h in sorted(hang)}
+    else:
+        doc.pop("hold_limbs", None)
     doc["rig"]["mass"] = M
     labels = {f: "hit", int(t0): "reaction"}
     for k_ in doc["keys"]:
@@ -906,7 +951,8 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
         "steps": [{"foot": e, "length_m": round(float(np.linalg.norm(_flat(b - a))), 3)}
                   for e, a, b in steps],
         "leg_stretch_max": round(stretch, 3),   # hips-to-foot / leg length; >1 = IK cannot reach
-        "hit_part": part, "hitstop": hs, "reaction_start": int(t0),
+        "hit_part": part, "hanging_arms_kept": sorted(hang) if mode == "step" else [],
+        "hitstop": hs, "reaction_start": int(t0),
         "keys": rinfo["keys"], "max_error_m": round(rinfo["max_error_m"], 4),
     }
     return doc, info

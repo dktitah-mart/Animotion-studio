@@ -338,13 +338,20 @@ def ramp_signed(raw, r):
     return mag * sgn
 
 
-def apply_floor(context, arm, up_, lo_, end_, floor, dz, turn, eps, clear, twist=0.0):
+def apply_floor(context, arm, up_, lo_, end_, floor, dz, turn, eps, clear, twist=0.0,
+                keep_rot=False):
     """Apply a planned limb floor fix at the current frame: move the end joint up by dz
-    (negative: down) keeping the foot/hand's world rotation, bending the knee/elbow away
-    from the floor, then pitch the foot/hand up by `turn` about the end joint."""
+    (negative: down), bending the knee/elbow away from the floor, then pitch the foot/hand
+    up by `turn` about the end joint. 0.9: the foot/hand rides with the shin/forearm (the
+    knee/elbow is a hinge and the ankle/wrist keeps its angle); in 0.8 it kept its world
+    rotation and the ankle took the whole turn of the shin (47 degrees past its limit on a
+    limping clip). A toe or finger tip that riding puts under the floor is turned back up.
+    keep_rot: a foot/hand locked in a contact on this frame keeps the world rotation the
+    lock gave it (a planted foot stays flat on the floor)."""
     W = arm.matrix_world
     A = W @ end_.head
     K = W @ lo_.head
+    moved = False
     if abs(dz) > 1e-6 or K.z < floor - eps or abs(twist) > 1e-4:
         R = (W @ end_.matrix).to_quaternion()
         T = A + Vector((0.0, 0.0, dz))
@@ -352,9 +359,24 @@ def apply_floor(context, arm, up_, lo_, end_, floor, dz, turn, eps, clear, twist
         # safety net for what the plan missed (it turns in 5 degree steps, so it pops)
         two_bone_ik(context, arm, up_, lo_, end_, T, 1.0, soft=True, twist=twist,
                     floor=floor if K.z < floor + clear else None)
-        Mw = W @ end_.matrix
-        _set_world(arm, end_, Matrix.LocRotScale(Mw.translation, R, Mw.to_scale()))
-        context.view_layer.update()
+        if keep_rot:
+            Mw = W @ end_.matrix
+            _set_world(arm, end_, Matrix.LocRotScale(Mw.translation, R, Mw.to_scale()))
+            context.view_layer.update()
+        moved = not keep_rot
+    if moved:
+        A = W @ end_.head
+        v = limb_tip(arm, end_) - A
+        L = v.length
+        need = (floor - A.z) / L if L > 1e-6 else -1.0
+        if L > 1e-6 and limb_tip(arm, end_).z < floor - eps and need < 1.0:
+            ph, pn = _pitch(v), float(np.arcsin(np.clip(need, -1.0, 1.0)))
+            turn = max(0.0, turn - max(0.0, pn - ph))      # what the plan still adds
+            h = Vector((v.x, v.y, 0.0))
+            h = h.normalized() if h.length > 1e-9 else Vector((0, 1, 0))
+            vn = h * (L * float(np.cos(pn))) + Vector((0, 0, L * float(np.sin(pn))))
+            _rotate_about(arm, end_, A, v.rotation_difference(vn))
+            context.view_layer.update()
     if turn > 0.0:
         A = W @ end_.head
         v = limb_tip(arm, end_) - A
@@ -493,6 +515,8 @@ def body_ground(segs, eff, s):
 
 def analyze(context, arm, m, s):
     s.calibrate(arm, m)
+    if HINGE_PROP not in arm.keys():
+        learn_hinges(context, arm, m)
     frames, segs, eff, mats = sample(context, arm, m, s)
     low = sample.low
     com, _ = mass.centre_of_mass(segs, s.body_mass, extras(m, s))
@@ -654,6 +678,144 @@ def _keep_twist(context, arm, pb, tw0, pivot, child):
     _rotate_about(arm, pb, pivot, Quaternion(ax.normalized(), float(d)))
     context.view_layer.update()
 
+# ---------------------------------------------------------------- hinge (0.9)
+# A knee or elbow is a hinge: the lower bone bends about one axis fixed in the upper bone.
+# The bend plane is set by turning the thigh/upper arm about its own axis; the shin/forearm
+# only bends in that plane (and may roll about its own axis); the foot/hand rides with it.
+# The axis is learned from the rig's own animation (mocap bends about it within a few
+# degrees), kept on the armature in "cl_hinge", else taken from a bent rest pose.
+HINGE_PROP = "cl_hinge"
+HINGE_STRAIGHT = float(np.sin(np.radians(10)))
+
+
+def _world3(arm, pb):
+    M = (arm.matrix_world @ pb.matrix).to_3x3()
+    return M.normalized()
+
+
+def _bend_normal_local(arm, upper, lower, end):
+    """Bend normal (upper->lower x lower->end) in the upper bone's local frame, and the
+    sine of the bend angle."""
+    W = arm.matrix_world
+    H, K, A = W @ upper.head, W @ lower.head, W @ end.head
+    a, b = K - H, A - K
+    n = a.cross(b)
+    sn = n.length / max(a.length * b.length, 1e-9)
+    if n.length < 1e-12:
+        return None, 0.0
+    return _world3(arm, upper).inverted() @ n.normalized(), sn
+
+
+def hinge_local(arm, upper, lower):
+    """The hinge axis of the knee/elbow in the upper bone's local frame (oriented as the
+    bend normal), or None when the rig has not shown it."""
+    try:
+        d = json.loads(arm.get(HINGE_PROP, "") or "{}")
+    except (TypeError, ValueError):
+        d = {}
+    v = d.get(lower.name)
+    if v:
+        return Vector(v)
+    # rest pose bent a little (many game rigs are): its bend normal
+    bu, bl = upper.bone, lower.bone
+    kids = [c for c in bl.children]
+    if not kids:
+        return None
+    H = bu.head_local
+    K = bl.head_local
+    A = kids[0].head_local
+    n = (K - H).cross(A - K)
+    if n.length / max((K - H).length * (A - K).length, 1e-9) < np.sin(np.radians(3)):
+        return None
+    return (bu.matrix_local.to_3x3().normalized().inverted() @ n.normalized())
+
+
+def learn_hinges(context, arm, m, frames=None, min_bent=20.0, store=True):
+    """Learn each knee/elbow hinge axis from the armature's current animation: the mean
+    bend normal (in the upper bone's frame) over frames bent more than min_bent degrees.
+    Kept only when the samples agree (a mocap clip bends within a few degrees of it).
+    Returns {lower bone name: [x, y, z]}; with store, merges it into arm["cl_hinge"]."""
+    scene = context.scene
+    pbs = arm.pose.bones
+    if frames is None:
+        a, b = scene.frame_start, scene.frame_end
+        step = max(1, (b - a) // 90)
+        frames = list(range(a, b + 1, step))
+    cur = scene.frame_current
+    limbs = [tuple(pbs.get(m.get(r, "")) for r in roles) for roles in LIMBS.values()]
+    limbs = [t for t in limbs if all(x is not None for x in t)]
+    acc = {t[1].name: [] for t in limbs}
+    smin = float(np.sin(np.radians(min_bent)))
+    for f in frames:
+        scene.frame_set(f)
+        for up_, lo_, end_ in limbs:
+            n, sn = _bend_normal_local(arm, up_, lo_, end_)
+            if n is not None and sn > smin:
+                acc[lo_.name].append(np.array(n))
+    scene.frame_set(cur)
+    out = {}
+    for name, v in acc.items():
+        if len(v) < 5:
+            continue
+        mv = np.mean(v, axis=0)
+        if np.linalg.norm(mv) < 0.95:          # the clip does not bend about one axis
+            continue
+        out[name] = [round(float(x), 5) for x in mv / np.linalg.norm(mv)]
+    if store and out:
+        try:
+            d = json.loads(arm.get(HINGE_PROP, "") or "{}")
+        except (TypeError, ValueError):
+            d = {}
+        d.update(out)
+        arm[HINGE_PROP] = json.dumps(d)
+    return out
+
+
+def _frame3(y, n):
+    y = y.normalized()
+    n = (n - y * n.dot(y)).normalized()
+    return Matrix((y, n, y.cross(n))).transposed()
+
+
+def _hinge_pose(context, arm, upper, lower, end, H, K, A, K_new, A_new, hl):
+    """Put the limb at K_new / A_new as a hinge: the upper bone turns (with its own roll)
+    so its hinge axis is the normal of the new bend plane, the lower bone swings in that
+    plane and keeps its own roll, the end bone rides with it."""
+    W = arm.matrix_world
+    du0, du1 = K - H, K_new - H
+    tw_lo = _twist_y(lower)
+    if hl is None:
+        n, sn = _bend_normal_local(arm, upper, lower, end)
+        if n is not None and sn > np.sin(np.radians(5)):
+            hl = n                       # unknown rig: keep the hinge it bends about now
+    n_new = None
+    if hl is not None:
+        n_cur = _world3(arm, upper) @ hl
+        n_cur = n_cur - du0.normalized() * n_cur.dot(du0.normalized())
+        c = du1.cross(A_new - K_new)
+        if c.length > 1e-6 * max(du1.length * (A_new - K_new).length, 1e-9):
+            n_new = c.normalized()
+        elif n_cur.length > 1e-6:
+            # straight: the hinge swings with the upper bone
+            n_new = du0.rotation_difference(du1) @ n_cur
+        if n_cur.length < 1e-6 or du0.length < 1e-9 or du1.length < 1e-9:
+            n_new = None
+    if n_new is None:
+        # no hinge known and the limb is straight: swing both bones, keep their roll
+        tw_up = _twist_y(upper)
+        _rotate_about(arm, upper, H, du0.rotation_difference(du1))
+        context.view_layer.update()
+        _keep_twist(context, arm, upper, tw_up, H, W @ lower.head)
+    else:
+        D = _frame3(du1, n_new) @ _frame3(du0, n_cur).transposed()
+        _rotate_about(arm, upper, H, D.to_quaternion())
+        context.view_layer.update()
+    K2 = W @ lower.head
+    A2 = W @ end.head
+    _rotate_about(arm, lower, K2, (A2 - K2).rotation_difference(A_new - K2))
+    context.view_layer.update()
+    _keep_twist(context, arm, lower, tw_lo, K2, W @ end.head)
+
 
 def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_pole=None,
                 soft=False, floor=None, twist=0.0):
@@ -692,12 +854,24 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
     u = d_vec.normalized()
     a = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
     h = max(l1 * l1 - a * a, 0.0) ** 0.5
+    hl = hinge_local(arm, upper, lower)
+    hw = None
+    if hl is not None:
+        hw = _world3(arm, upper) @ hl
     if pole is not None:
         bend = (Vector(pole) - H) - u * (Vector(pole) - H).dot(u)
     else:
         bend = (K - H) - u * (K - H).dot(u)
         if bend.length < 1e-6:
             bend = (K - H) - (A - H).normalized() * (K - H).dot((A - H).normalized())
+        if hw is not None:
+            # 0.9: a limb that is (nearly) straight or bent the wrong way bends where its
+            # hinge lets it, not where the last few degrees of the pose happened to point
+            n_cur = (K - H).cross(A - K)
+            sin_b = n_cur.length / max((K - H).length * (A - K).length, 1e-9)
+            nb = u.cross(hw)
+            if nb.length > 1e-6 and (sin_b < HINGE_STRAIGHT or n_cur.dot(hw) < 0.0):
+                bend = nb
         if bend.length < 1e-3 * l1 and fallback_pole is not None:
             bend = (Vector(fallback_pole) - H)
     bend = bend - u * bend.dot(u)
@@ -723,16 +897,7 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
         bend = best
     K_new = H + u * a + bend * h
     A_new = H + u * d
-
-    tw_up, tw_lo = _twist_y(upper), _twist_y(lower)
-    _rotate_about(arm, upper, H, (K - H).rotation_difference(K_new - H))
-    context.view_layer.update()
-    _keep_twist(context, arm, upper, tw_up, H, W @ lower.head)
-    K2 = W @ lower.head
-    A2 = W @ end.head
-    _rotate_about(arm, lower, K2, (A2 - K2).rotation_difference(A_new - K2))
-    context.view_layer.update()
-    _keep_twist(context, arm, lower, tw_lo, K2, W @ end.head)
+    _hinge_pose(context, arm, upper, lower, end, H, K, A, K_new, A_new, hl)
 
 
 def _smooth_lift(raw, r):
@@ -910,6 +1075,16 @@ def fix(context, arm, m, s, info=None):
                 tw = mid_twist_plan(H, K, A, T, floor + 0.02 * s.tol_scale)
                 floors[e] = (limb, down, raise_, turn, ramp_signed(tw, ramp_r))
         info["floor_limbs"] = sorted(floors)
+        # how far the knee/elbow bend plane turns (the thigh/upper arm about its own axis)
+        tws = {}
+        for e, fl in floors.items():
+            a_ = np.degrees(np.abs(fl[4]))
+            if a_.max() >= 0.5:
+                on = np.nonzero(a_ >= 0.5)[0]
+                tws[e] = {"max_deg": round(float(a_.max()), 1),
+                          "frames": [int(frames[on[0]]), int(frames[on[-1]])],
+                          "at": int(frames[int(a_.argmax())])}
+        info["floor_twist_deg"] = tws
 
     for i, f in enumerate(frames):
         scene.frame_set(f)
@@ -938,7 +1113,8 @@ def fix(context, arm, m, s, info=None):
         for e, (limb, down, raise_, turn, tw) in floors.items():
             up_, lo_, end_ = (pbs[m[r]] for r in limb)
             apply_floor(context, arm, up_, lo_, end_, floor, float(raise_[i] - down[i]),
-                        float(turn[i]), eps, 0.02 * s.tol_scale, float(tw[i]))
+                        float(turn[i]), eps, 0.02 * s.tol_scale, float(tw[i]),
+                        keep_rot=e in locks and locks[e][1][i] > 0 and i in locks[e][2])
             for pb in (up_, lo_, end_):     # every frame, so the keys stay continuous
                 _key_bone(pb, f)
     scene.frame_set(frames[0])
@@ -1031,6 +1207,10 @@ def report_text(info, g_after=None):
         lines.append("floor: fixed on the limb, body not lifted for it (knee/elbow bends away, "
                      "foot/hand turns or rises; a planted foot stays down): "
                      + ", ".join(info["floor_limbs"]))
+    for e, t in sorted((info.get("floor_twist_deg") or {}).items()):
+        lines.append(f"  {e}: bend plane turned up to {t['max_deg']:.0f} deg at frame {t['at']} "
+                     f"(the {'thigh' if e.startswith('foot') else 'upper arm'} about its own axis, "
+                     f"frames {t['frames'][0]}-{t['frames'][1]})")
     for k, r in enumerate(info["flights"]):
         if r.get("skip_reason") == "low_hop":
             lines.append(f"flight {fr[r['takeoff']]}->{fr[r['landing']]}: NOT put on the physics arc, "

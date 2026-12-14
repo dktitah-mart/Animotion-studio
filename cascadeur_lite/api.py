@@ -93,6 +93,10 @@ def import_kimodo_glb(path, contacts=True, fps=None):
         sc.frame_start, sc.frame_end = first, int(round(b))
         sc.frame_set(first)
     names = [b.name for b in arm.data.bones]
+    if act is not None:
+        # the knee/elbow hinge axes, from the clip itself (kept on the armature)
+        solver.learn_hinges(bpy.context, arm, mapping.get_map(arm, bpy.data.texts))
+        sc.frame_set(first)
     out = {"armature": arm.name, "objects": [o.name for o in new], "fps": fps,
            "frame_range": [sc.frame_start, sc.frame_end], "scheme": mapping.detect_scheme(names),
            "bones": len(names), "contacts": None, "warnings": []}
