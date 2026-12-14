@@ -1,0 +1,18 @@
+{
+ "note": "0.7 checks on the SOMA walk_slow clip: JSON every key with include_q onto (same) the same rig, (roll) a rig whose hips/legs/feet bone rolls are turned 70 deg; 0.6 gave feet_unreached 2.6 and 8.8 cm on 'roll'",
+ "0.6_all_q_roll": {
+  "sole_err_cm": 7.9,
+  "feet_unreached_cm": {
+   "foot_L": 2.6,
+   "foot_R": 8.8
+  }
+ },
+ "0.7_all_q_roll": {
+  "sole_err_cm": 6.7,
+  "feet_unreached_cm": {}
+ },
+ "0.7_all_q_same": {
+  "sole_err_cm": 6.7,
+  "feet_unreached_cm": {}
+ }
+}

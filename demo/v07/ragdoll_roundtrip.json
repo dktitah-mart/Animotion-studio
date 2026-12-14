@@ -1,0 +1,338 @@
+{
+ "v1_base": {
+  "convert": {
+   "frames": 101,
+   "fk_error_mm": 0.0,
+   "rest_hips_m": 0.989,
+   "loose_joints": [
+    "LeftToeEnd",
+    "RightToeEnd"
+   ],
+   "contacts_cols_sum": [
+    71,
+    35,
+    0,
+    0,
+    0,
+    0
+   ],
+   "hips_start_end_m": [
+    0.875,
+    0.166
+   ]
+  },
+  "import": null,
+  "scheme": "soma",
+  "bones": 78,
+  "missing": [],
+  "map": {
+   "hips": "Hips",
+   "thigh_L": "LeftLeg",
+   "shin_L": "LeftShin",
+   "foot_L": "LeftFoot",
+   "hand_R": "RightHand",
+   "head": "Head"
+  },
+  "hint_src": "v1_base.npz",
+  "analyze_before": "Cascadeur Lite report\n\nfoot contacts taken from Kimodo: v1_base.npz\nfoot_L: 2 contacts 1-39, 70-101; worst slide 19.8 cm\nfoot_R: 2 contacts 1-27, 37-44; worst slide 15.2 cm\nbody on the ground (fall, roll, knee): 40-101; counted as support, no flight fix there\nbalance: ok on still frames",
+  "analyze_after": "Cascadeur Lite report\n\nfoot contacts taken from Kimodo: v1_base.npz\nfoot_L: 2 contacts 1-39, 70-101; worst slide 6.0 cm\nfoot_R: 2 contacts 1-27, 37-44; worst slide 9.4 cm\nbody on the ground (fall, roll, knee): 40-101; counted as support, no flight fix there\nbalance: ok on still frames",
+  "slide_cm": {
+   "foot_L": [
+    19.8,
+    6.01
+   ],
+   "foot_R": [
+    15.2,
+    9.42
+   ]
+  },
+  "rig_pose_shift_mm": 0.0,
+  "rig_controls": [
+   "CL_ctrl_arm_L",
+   "CL_ctrl_arm_L_pole",
+   "CL_ctrl_arm_R",
+   "CL_ctrl_arm_R_pole",
+   "CL_ctrl_leg_L",
+   "CL_ctrl_leg_L_pole",
+   "CL_ctrl_leg_R",
+   "CL_ctrl_leg_R_pole"
+  ],
+  "roundtrip_by_role_cm": {
+   "hips": 0.0,
+   "chest": 0.1,
+   "head": 0.1,
+   "hand_L": 0.0,
+   "hand_R": 0.0,
+   "foot_L": 0.0,
+   "foot_R": 0.0,
+   "shin_L": 0.0,
+   "shin_R": 0.0,
+   "forearm_L": 0.0,
+   "forearm_R": 0.1,
+   "upper_arm_L": 0.0,
+   "upper_arm_R": 0.0
+  },
+  "json_keys_all": 101,
+  "json_keys_auto": 43,
+  "json_auto_curve_err_cm": 1.8,
+  "json_warnings": [],
+  "json_contacts": {
+   "foot_L": [
+    [
+     1,
+     39
+    ],
+    [
+     70,
+     101
+    ]
+   ],
+   "foot_R": [
+    [
+     1,
+     27
+    ],
+    [
+     37,
+     44
+    ]
+   ]
+  },
+  "json_valid": true,
+  "roundtrip_all_worst_cm": [
+   0.1,
+   60,
+   "chest"
+  ],
+  "roundtrip_unreached": {},
+  "roundtrip_auto_worst_cm": [
+   3.63,
+   76,
+   "foot_L"
+  ]
+ },
+ "v6_twist": {
+  "convert": {
+   "frames": 101,
+   "fk_error_mm": 0.0,
+   "rest_hips_m": 0.989,
+   "loose_joints": [
+    "LeftToeEnd",
+    "RightToeEnd"
+   ],
+   "contacts_cols_sum": [
+    73,
+    35,
+    0,
+    0,
+    0,
+    0
+   ],
+   "hips_start_end_m": [
+    0.875,
+    0.165
+   ]
+  },
+  "import": null,
+  "scheme": "soma",
+  "bones": 78,
+  "missing": [],
+  "map": {
+   "hips": "Hips",
+   "thigh_L": "LeftLeg",
+   "shin_L": "LeftShin",
+   "foot_L": "LeftFoot",
+   "hand_R": "RightHand",
+   "head": "Head"
+  },
+  "hint_src": "v6_twist.npz",
+  "analyze_before": "Cascadeur Lite report\n\nfoot contacts taken from Kimodo: v6_twist.npz\nfoot_L: 2 contacts 1-39, 68-101; worst slide 17.6 cm\nfoot_R: 2 contacts 1-27, 36-43; worst slide 15.2 cm\nbody on the ground (fall, roll, knee): 40-101; counted as support, no flight fix there\nbalance: ok on still frames",
+  "analyze_after": "Cascadeur Lite report\n\nfoot contacts taken from Kimodo: v6_twist.npz\nfoot_L: 2 contacts 1-39, 68-101; worst slide 6.2 cm\nfoot_R: 2 contacts 1-27, 36-43; worst slide 9.4 cm\nbody on the ground (fall, roll, knee): 40-101; counted as support, no flight fix there\nbalance: ok on still frames",
+  "slide_cm": {
+   "foot_L": [
+    17.6,
+    6.23
+   ],
+   "foot_R": [
+    15.2,
+    9.41
+   ]
+  },
+  "rig_pose_shift_mm": 0.0,
+  "rig_controls": [
+   "CL_ctrl_arm_L",
+   "CL_ctrl_arm_L_pole",
+   "CL_ctrl_arm_R",
+   "CL_ctrl_arm_R_pole",
+   "CL_ctrl_leg_L",
+   "CL_ctrl_leg_L_pole",
+   "CL_ctrl_leg_R",
+   "CL_ctrl_leg_R_pole"
+  ],
+  "roundtrip_by_role_cm": {
+   "hips": 0.0,
+   "chest": 0.1,
+   "head": 0.1,
+   "hand_L": 0.0,
+   "hand_R": 0.0,
+   "foot_L": 0.0,
+   "foot_R": 0.0,
+   "shin_L": 0.1,
+   "shin_R": 0.0,
+   "forearm_L": 0.0,
+   "forearm_R": 0.1,
+   "upper_arm_L": 0.0,
+   "upper_arm_R": 0.0
+  },
+  "json_keys_all": 101,
+  "json_keys_auto": 43,
+  "json_auto_curve_err_cm": 1.8,
+  "json_warnings": [],
+  "json_contacts": {
+   "foot_L": [
+    [
+     1,
+     39
+    ],
+    [
+     68,
+     101
+    ]
+   ],
+   "foot_R": [
+    [
+     1,
+     27
+    ],
+    [
+     36,
+     43
+    ]
+   ]
+  },
+  "json_valid": true,
+  "roundtrip_all_worst_cm": [
+   0.11,
+   60,
+   "chest"
+  ],
+  "roundtrip_unreached": {},
+  "roundtrip_auto_worst_cm": [
+   2.44,
+   71,
+   "shin_L"
+  ]
+ },
+ "v5_limp": {
+  "convert": {
+   "frames": 101,
+   "fk_error_mm": 0.0,
+   "rest_hips_m": 0.989,
+   "loose_joints": [
+    "LeftToeEnd",
+    "RightToeEnd"
+   ],
+   "contacts_cols_sum": [
+    54,
+    49,
+    0,
+    0,
+    0,
+    0
+   ],
+   "hips_start_end_m": [
+    0.875,
+    0.137
+   ]
+  },
+  "import": null,
+  "scheme": "soma",
+  "bones": 78,
+  "missing": [],
+  "map": {
+   "hips": "Hips",
+   "thigh_L": "LeftLeg",
+   "shin_L": "LeftShin",
+   "foot_L": "LeftFoot",
+   "hand_R": "RightHand",
+   "head": "Head"
+  },
+  "hint_src": "v5_limp.npz",
+  "analyze_before": "Cascadeur Lite report\n\nfoot contacts taken from Kimodo: v5_limp.npz\nfoot_L: 2 contacts 1-38, 86-101; worst slide 17.9 cm\nfoot_R: 2 contacts 1-27, 30-51; worst slide 15.2 cm\nbody on the ground (fall, roll, knee): 41-101; counted as support, no flight fix there\nbalance: ok on still frames",
+  "analyze_after": "Cascadeur Lite report\n\nfoot contacts taken from Kimodo: v5_limp.npz\nfoot_L: 2 contacts 1-38, 86-101; worst slide 6.6 cm\nfoot_R: 2 contacts 1-27, 30-51; worst slide 9.4 cm\nbody on the ground (fall, roll, knee): 41-101; counted as support, no flight fix there\nbalance: ok on still frames",
+  "slide_cm": {
+   "foot_L": [
+    17.9,
+    6.59
+   ],
+   "foot_R": [
+    15.2,
+    9.41
+   ]
+  },
+  "rig_pose_shift_mm": 0.0,
+  "rig_controls": [
+   "CL_ctrl_arm_L",
+   "CL_ctrl_arm_L_pole",
+   "CL_ctrl_arm_R",
+   "CL_ctrl_arm_R_pole",
+   "CL_ctrl_leg_L",
+   "CL_ctrl_leg_L_pole",
+   "CL_ctrl_leg_R",
+   "CL_ctrl_leg_R_pole"
+  ],
+  "roundtrip_by_role_cm": {
+   "hips": 0.0,
+   "chest": 0.1,
+   "head": 0.1,
+   "hand_L": 0.0,
+   "hand_R": 0.0,
+   "foot_L": 0.9,
+   "foot_R": 0.0,
+   "shin_L": 2.1,
+   "shin_R": 0.0,
+   "forearm_L": 0.0,
+   "forearm_R": 0.1,
+   "upper_arm_L": 0.0,
+   "upper_arm_R": 0.0
+  },
+  "json_keys_all": 101,
+  "json_keys_auto": 32,
+  "json_auto_curve_err_cm": 1.8,
+  "json_warnings": [],
+  "json_contacts": {
+   "foot_L": [
+    [
+     1,
+     38
+    ],
+    [
+     86,
+     101
+    ]
+   ],
+   "foot_R": [
+    [
+     1,
+     27
+    ],
+    [
+     30,
+     51
+    ]
+   ]
+  },
+  "json_valid": true,
+  "roundtrip_all_worst_cm": [
+   2.08,
+   101,
+   "shin_L"
+  ],
+  "roundtrip_unreached": {},
+  "roundtrip_auto_worst_cm": [
+   2.08,
+   101,
+   "shin_L"
+  ]
+ }
+}

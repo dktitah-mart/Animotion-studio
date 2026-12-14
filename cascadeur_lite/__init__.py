@@ -1,0 +1,567 @@
+"""Cascadeur Lite: physics clean-up for character animation in Blender.
+
+v0.1: centre of mass, contact detection, ballistic flight correction,
+foot/hand locking with analytic IK baked to FK, static balance check,
+and a light 6-point IK/FK control rig.
+v0.2: Kimodo (NVIDIA SOMA skeleton) BVH import with its foot contacts.
+v0.3: JSON format of 6 control points per key (export/import FK <-> JSON,
+key resampling that keeps contacts and strike peaks), agent API (api.py).
+v0.4.1: import of kimodo-moves GLB (SOMA77) and packed NPZ without contacts.
+v0.5: animator's fixes: short gaps between steps are not flights, pivot foot lock
+(heel-toe roll kept, soft IK, smooth exit), per-frame contact detection, contacts kept
+on the armature (survive a rename), floor fix, export to Kimodo NPZ, rig keyed on every
+frame and baked with exact IK, fall/step reaction fixes, examples and pose library in the zip.
+v0.6: second animator report: step reaction one foot at a time and the victim straightens,
+floor fix on the limb (knee/toe) instead of lifting the body, no physics arc that sinks the
+feet, live rig = baked IK plus Spread edit, fall hands kept out of the torso, slow Kimodo
+strikes raised to a typical speed, _d double bones, hip-joint/ankle retarget, rolling feet
+in JSON "Every frame".
+v0.7: third animator report: knee/elbow floor lift ramped over 3-4 frames (bend-plane twist),
+run hops lower than physics left off the arc, whole fall forearm kept out of the torso, step
+head limited to 15 deg from the chest, include_q stored relative to the rest pose (q_space),
+key resampling compared with the slide-free motion (far fewer keys on ragdolls).
+v0.4: hit reaction from the impulse of an impact event (core/impact.py):
+lean, balance step or fall from the capture point, with hit-stop.
+"""
+import importlib
+import os
+
+import bpy
+from bpy.props import (BoolProperty, EnumProperty, FloatProperty, IntProperty,
+                       PointerProperty, StringProperty)
+from bpy_extras.io_utils import ExportHelper, ImportHelper
+
+from . import core, mapping, solver, rig, animio, kexport, api
+
+for _m in (core.mass, core.contacts, core.flight, core.balance, core.kimodo,
+           core.animjson, core, mapping, solver, rig, animio, kexport, api):
+    importlib.reload(_m)
+
+REPORT = "CascadeurLite_report"
+
+
+class CL_Props(bpy.types.PropertyGroup):
+    body_mass: FloatProperty(name="Body mass, kg", default=80.0, min=20.0, max=200.0)
+    weapon_mass: FloatProperty(name="Weapon, kg", default=0.0, min=0.0, max=20.0,
+                               description="Sword, spear or pilum held in the weapon hand")
+    weapon_hand: EnumProperty(name="Weapon hand", items=[("R", "Right", ""), ("L", "Left", "")])
+    shield_mass: FloatProperty(name="Shield, kg", default=0.0, min=0.0, max=20.0,
+                               description="Shield on the other forearm (a scutum is 6-10 kg)")
+    gravity: FloatProperty(name="Gravity, m/s²", default=9.81, min=0.0, max=30.0)
+    height_tol: FloatProperty(name="Contact height, m", default=0.03, min=0.0, max=0.3)
+    speed_tol: FloatProperty(name="Contact speed, m/s", default=0.5, min=0.0, max=5.0)
+    blend_frames: IntProperty(name="Push-off/landing blend", default=4, min=0, max=30)
+    fade_frames: IntProperty(name="Lock fade", default=4, min=0, max=10,
+                             description="Frames over which a foot lock eases in and out")
+    min_air_frames: IntProperty(
+        name="Min flight, frames", default=6, min=1, max=60,
+        description="A gap in the foot contacts shorter than this is a step, not a jump")
+    air_clearance: FloatProperty(
+        name="Flight clearance, m", default=0.05, min=0.0, max=1.0,
+        description="Both feet must rise this far above the floor for a gap to be a flight")
+    fix_floor: BoolProperty(name="Nothing below floor", default=True,
+                            description="Lift the body where a joint goes under the floor")
+    floor_height: FloatProperty(name="Floor height, m", default=0.0, min=-10.0, max=10.0)
+    use_hands: BoolProperty(name="Hands can be contacts", default=False,
+                            description="Rolls, falls, push from the ground")
+    lock_rotation: BoolProperty(name="Lock foot rotation", default=True)
+    fix_flight: BoolProperty(name="Fix flight", default=True)
+    fix_contacts: BoolProperty(name="Lock contacts", default=True)
+    json_keys: EnumProperty(name="Keys", items=[
+        ("auto", "Auto", "Pick keys: contacts, impacts and strike peaks first, then the biggest error"),
+        ("action", "Action keys", "The frames that already have keys"),
+        ("all", "Every frame", "One key per frame")], default="auto")
+    json_n_keys: IntProperty(name="Number of keys", default=0, min=0, max=10000,
+                             description="0 = as few as keep the error under the tolerance")
+    json_tol: FloatProperty(name="Tolerance, m", default=0.01, min=0.001, max=0.5)
+    json_frames: EnumProperty(name="Write", items=[
+        ("keys", "Key frames", "FK keys only on the JSON key frames"),
+        ("all", "Every frame", "Evaluate the JSON curves on every frame (contacts exact)")],
+        default="all")
+    hit_gain: FloatProperty(name="Hit strength", default=1.0, min=0.0, max=10.0,
+                            description="Multiplier on the computed impulse (1 = physical estimate)")
+    hit_speed: FloatProperty(name="Weapon speed", default=0.0, min=0.0, max=30.0,
+                             description="Speed of the weapon at contact, m/s. 0 = from the "
+                                         "animation (a very slow strike, as Kimodo gives, is "
+                                         "raised to the strike kind's typical speed)")
+    hit_mode: EnumProperty(name="Reaction", items=[
+        ("auto", "Auto", "Sway, step or fall from the capture point"),
+        ("sway", "Sway", "Stay on the feet"), ("step", "Step", "Recovery step"),
+        ("fall", "Fall", "Knocked down")], default="auto")
+    hit_victim: StringProperty(name="Victim", description="Armature that takes the hit")
+    hit_kind: EnumProperty(name="Strike", items=[
+        ("event", "From JSON", "Use the kind written in the impact event (thrust if none)"),
+        ("thrust", "Thrust", ""), ("slash", "Slash", ""), ("blunt", "Blunt", ""),
+        ("bash", "Shield bash", ""), ("kick", "Kick", ""), ("punch", "Punch", "")],
+        default="event")
+    hit_stop: IntProperty(name="Hit-stop, frames", default=-1, min=-1, max=30,
+                          description="Frames both fighters freeze at the impact (-1 = from JSON)")
+    use_contact_hints: BoolProperty(
+        name="Use Kimodo foot contacts", default=True,
+        description="If foot contacts were loaded from a Kimodo NPZ, use them instead of detection")
+
+
+def _arm(context):
+    ob = context.active_object
+    if ob is None or ob.type != "ARMATURE":
+        return None
+    return ob
+
+
+def _write_report(text):
+    t = bpy.data.texts.get(REPORT) or bpy.data.texts.new(REPORT)
+    t.clear()
+    t.write(text)
+
+
+def _load_npz_into(arm, path, first_frame, info=None):
+    """Contacts from a Kimodo NPZ into the armature; None if the NPZ has none."""
+    feet = core.kimodo.load_npz(path, info=info)
+    if feet is None:
+        return None
+    solver.write_hints(arm, first_frame, feet, os.path.basename(path))
+    return {k: len(core.contacts.intervals(v)) for k, v in feet.items()}
+
+
+def _ensure_bvh_importer():
+    if hasattr(bpy.ops.import_anim, "bvh"):
+        return True
+    try:
+        import addon_utils
+        addon_utils.enable("io_anim_bvh", default_set=True)
+    except Exception:  # noqa: BLE001
+        return False
+    return hasattr(bpy.ops.import_anim, "bvh")
+
+
+class CL_OT_import_kimodo(bpy.types.Operator, ImportHelper):
+    bl_idname = "cascadeur_lite.import_kimodo"
+    bl_label = "Import Kimodo BVH"
+    bl_description = ("Import a Kimodo-SOMA BVH (centimetres, Y-up) at the right scale; "
+                      "picks up foot contacts from an NPZ with the same name next to it")
+    bl_options = {"REGISTER", "UNDO"}
+    filename_ext = ".bvh"
+    filter_glob: StringProperty(default="*.bvh", options={"HIDDEN"})
+    use_npz: BoolProperty(name="Foot contacts from NPZ", default=True,
+                          description="Look for <same name>.npz next to the BVH")
+
+    def execute(self, context):
+        if not _ensure_bvh_importer():
+            self.report({"ERROR"}, "Blender's BVH importer (io_anim_bvh) is not enabled")
+            return {"CANCELLED"}
+        first = context.scene.frame_start
+        bpy.ops.import_anim.bvh(filepath=self.filepath, global_scale=0.01, frame_start=first,
+                                update_scene_fps=True, update_scene_duration=True,
+                                axis_forward="-Z", axis_up="Y")
+        arm = _arm(context)
+        if arm is None:
+            self.report({"ERROR"}, "BVH import gave no armature")
+            return {"CANCELLED"}
+        act = arm.animation_data.action if arm.animation_data else None
+        if act is not None:   # the BVH importer never shortens the scene
+            a, b = act.frame_range
+            context.scene.frame_start, context.scene.frame_end = int(round(a)), int(round(b))
+        names = [b.name for b in arm.data.bones]
+        if mapping.detect_scheme(names) != "soma":
+            self.report({"WARNING"}, "Not a SOMA skeleton; bones will be guessed by name")
+        msg = f"Imported {arm.name}"
+        npz = os.path.splitext(self.filepath)[0] + ".npz"
+        if self.use_npz and os.path.isfile(npz):
+            try:
+                info = {}
+                n = _load_npz_into(arm, npz, first, info)
+                if n is not None:
+                    msg += f"; foot contacts from {os.path.basename(npz)}: {n}"
+                if info.get("warning"):
+                    self.report({"WARNING"}, info["warning"])
+            except (KeyError, ValueError, OSError) as e:
+                self.report({"WARNING"}, f"NPZ skipped: {e}")
+        self.report({"INFO"}, msg)
+        return {"FINISHED"}
+
+
+class CL_OT_load_kimodo_npz(bpy.types.Operator, ImportHelper):
+    bl_idname = "cascadeur_lite.load_kimodo_npz"
+    bl_label = "Load Kimodo contacts (NPZ)"
+    bl_description = "Use Kimodo's foot_contacts for the selected armature (frame 0 = action start)"
+    bl_options = {"REGISTER", "UNDO"}
+    filename_ext = ".npz"
+    filter_glob: StringProperty(default="*.npz", options={"HIDDEN"})
+
+    def execute(self, context):
+        arm = _arm(context)
+        if arm is None:
+            self.report({"ERROR"}, "Select the armature")
+            return {"CANCELLED"}
+        act = arm.animation_data.action if arm.animation_data else None
+        first = int(round(act.frame_range[0])) if act else context.scene.frame_start
+        info = {}
+        try:
+            n = _load_npz_into(arm, self.filepath, first, info)
+        except (KeyError, ValueError, OSError) as e:
+            self.report({"ERROR"}, str(e))
+            return {"CANCELLED"}
+        if info.get("warning"):
+            self.report({"WARNING"}, info["warning"])
+        if n is None:
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"Foot contacts loaded: {n}")
+        return {"FINISHED"}
+
+
+class CL_OT_import_kimodo_glb(bpy.types.Operator, ImportHelper):
+    bl_idname = "cascadeur_lite.import_kimodo_glb"
+    bl_label = "Import Kimodo GLB"
+    bl_description = ("Import a take from Kimodo moves / AssetFurnace (<run>.glb, SOMA77, 30 fps) "
+                      "with foot contacts from <run>.npz next to it")
+    bl_options = {"REGISTER", "UNDO"}
+    filename_ext = ".glb"
+    filter_glob: StringProperty(default="*.glb;*.gltf", options={"HIDDEN"})
+    use_npz: BoolProperty(name="Foot contacts from NPZ", default=True,
+                          description="Look for <same name>.npz next to the GLB")
+
+    def execute(self, context):
+        from . import api
+        try:
+            out = api.import_kimodo_glb(self.filepath, contacts=self.use_npz)
+        except (ValueError, KeyError, OSError, RuntimeError) as e:
+            self.report({"ERROR"}, str(e))
+            return {"CANCELLED"}
+        for w in out["warnings"]:
+            self.report({"WARNING"}, w)
+        msg = f"Imported {out['armature']}, frames {out['frame_range'][0]}-{out['frame_range'][1]}"
+        if out["contacts"]:
+            msg += f"; foot contacts: {out['contacts']}"
+        self.report({"INFO"}, msg)
+        return {"FINISHED"}
+
+
+class CL_OT_analyze(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.analyze"
+    bl_label = "Analyze"
+    bl_description = "Find contacts, flights and balance problems; draw the CoM path"
+    bl_options = {"REGISTER"}
+
+    def execute(self, context):
+        arm = _arm(context)
+        if arm is None:
+            self.report({"ERROR"}, "Select the armature")
+            return {"CANCELLED"}
+        m = mapping.get_map(arm, bpy.data.texts)
+        miss = mapping.missing_for_solver(m)
+        if miss:
+            self.report({"ERROR"}, "Bones not found: " + ", ".join(miss) +
+                        " (add them to text block cascadeur_lite_map.json)")
+            return {"CANCELLED"}
+        s = solver.Settings(context.scene)
+        info = solver.analyze(context, arm, m, s)
+        solver.draw_path("CL_CoM_before", info["com"], (1, 0.4, 0.1, 1))
+        solver.draw_path("CL_CoM_physics", info["com"] + info["delta"], (0.1, 0.8, 1, 1))
+        solver.put_markers(context.scene, info)
+        text = solver.report_text(info)
+        _write_report(text)
+        self.report({"INFO"}, f"{len(info['flights'])} flights, "
+                    f"{sum(len(core.contacts.intervals(c)) for c in info['contacts'].values())} contacts. "
+                    f"See text block {REPORT}")
+        return {"FINISHED"}
+
+
+class CL_OT_fix(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.fix"
+    bl_label = "Fix physics"
+    bl_description = "Ballistic CoM in flight, locked feet on contacts. Writes FK keys"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        arm = _arm(context)
+        if arm is None:
+            self.report({"ERROR"}, "Select the armature")
+            return {"CANCELLED"}
+        m = mapping.get_map(arm, bpy.data.texts)
+        miss = mapping.missing_for_solver(m)
+        if miss:
+            self.report({"ERROR"}, "Bones not found: " + ", ".join(miss))
+            return {"CANCELLED"}
+        if arm.animation_data and arm.animation_data.action:
+            arm.animation_data.action = arm.animation_data.action.copy() \
+                if context.scene.cascadeur_lite_keep_original else arm.animation_data.action
+        s = solver.Settings(context.scene)
+        info = solver.fix(context, arm, m, s)
+        g_after, com_after, _ = solver.gravity_after(context, arm, m, s, info["flights"])
+        solver.draw_path("CL_CoM_after", com_after, (0.2, 1, 0.3, 1))
+        solver.put_markers(context.scene, info)
+        _write_report(solver.report_text(info, g_after))
+        self.report({"INFO"}, "Fixed. See text block " + REPORT)
+        return {"FINISHED"}
+
+
+class CL_OT_build_rig(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.build_rig"
+    bl_label = "Build 6-point rig"
+    bl_description = "Hand/foot controls with IK/FK switch; hips and chest stay FK"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        arm = _arm(context)
+        if arm is None:
+            self.report({"ERROR"}, "Select the armature")
+            return {"CANCELLED"}
+        made = rig.build(context, arm, mapping.get_map(arm, bpy.data.texts))
+        self.report({"INFO"}, "Limbs: " + ", ".join(made))
+        return {"FINISHED"}
+
+
+class CL_OT_snap(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.snap"
+    bl_label = "Snap"
+    bl_options = {"REGISTER", "UNDO"}
+    limb: EnumProperty(items=[(k, k, "") for k in mapping.LIMBS])
+    direction: EnumProperty(items=[("TO_FK", "IK -> FK", ""), ("TO_IK", "FK -> IK", "")])
+
+    def execute(self, context):
+        arm = _arm(context)
+        m = mapping.get_map(arm, bpy.data.texts)
+        if self.direction == "TO_FK":
+            rig.snap_fk_to_ik(context, arm, m, self.limb, key=True)
+        else:
+            rig.snap_ik_to_fk(context, arm, m, self.limb)
+        return {"FINISHED"}
+
+
+class CL_OT_spread_edit(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.spread_edit"
+    bl_label = "Spread edit"
+    bl_description = ("The selected controls were moved on this frame: move their keys on the "
+                      "frames around with a smooth falloff instead of a one-frame jerk")
+    bl_options = {"REGISTER", "UNDO"}
+    radius: IntProperty(name="Falloff frames", default=6, min=1, max=60)
+
+    def execute(self, context):
+        obs = [o for o in context.selected_objects if o.name.startswith(rig.PREFIX)]
+        if not obs:
+            self.report({"ERROR"}, "Select a rig control (CL_ctrl_...) moved on this frame")
+            return {"CANCELLED"}
+        n = sum(rig.spread_edit(context, o, self.radius) for o in obs)
+        for arm in rig._rig_arms(context.scene):
+            rig.apply_live(context, arm)
+        self.report({"INFO"}, f"Spread over {n} keys")
+        return {"FINISHED"}
+
+
+class CL_OT_bake(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.bake"
+    bl_label = "Bake rig to FK"
+    bl_description = "Bake IK limbs to FK keys over the scene range and remove the rig"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        arm = _arm(context)
+        sc = context.scene
+        limbs = rig.bake_to_fk(context, arm, mapping.get_map(arm, bpy.data.texts),
+                               sc.frame_start, sc.frame_end)
+        self.report({"INFO"}, "Baked: " + ", ".join(limbs))
+        return {"FINISHED"}
+
+
+class CL_OT_export_json(bpy.types.Operator, ExportHelper):
+    bl_idname = "cascadeur_lite.export_json"
+    bl_label = "Export JSON"
+    bl_description = "Write the 6 control points per key (hips, chest, hands, feet) with contacts"
+    filename_ext = ".json"
+    filter_glob: StringProperty(default="*.json", options={"HIDDEN"})
+
+    def execute(self, context):
+        arm = _arm(context)
+        if arm is None:
+            self.report({"ERROR"}, "Select the armature")
+            return {"CANCELLED"}
+        p = context.scene.cascadeur_lite
+        m = mapping.get_map(arm, bpy.data.texts)
+        doc, info = animio.export_anim(context, arm, m, keys=p.json_keys,
+                                       n_keys=p.json_n_keys or None,
+                                       tol=None if p.json_n_keys else p.json_tol)
+        core.animjson.dump(doc, self.filepath)
+        msg = f"{info['keys']} keys written"
+        if info.get("max_error_m") is not None:
+            msg += f", max error {info['max_error_m'] * 100:.1f} cm"
+        for w in info.get("warnings", []):
+            self.report({"WARNING"}, w)
+        self.report({"INFO"}, msg)
+        return {"FINISHED"}
+
+
+class CL_OT_import_json(bpy.types.Operator, ImportHelper):
+    bl_idname = "cascadeur_lite.import_json"
+    bl_label = "Import JSON"
+    bl_description = "Pose the armature from a Cascadeur Lite JSON (IK to the points, FK keys out)"
+    filter_glob: StringProperty(default="*.json", options={"HIDDEN"})
+
+    def execute(self, context):
+        arm = _arm(context)
+        if arm is None:
+            self.report({"ERROR"}, "Select the armature")
+            return {"CANCELLED"}
+        m = mapping.get_map(arm, bpy.data.texts)
+        try:
+            rep = animio.import_anim(context, arm, m, self.filepath,
+                                     frames=context.scene.cascadeur_lite.json_frames)
+        except ValueError as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        for e, d in rep["unreached"].items():
+            self.report({"WARNING"}, f"{e} out of reach by {d['m'] * 100:.0f} cm at frame {d['frame']}")
+        self.report({"INFO"}, f"{rep['frames_written']} frames written")
+        return {"FINISHED"}
+
+
+class CL_OT_hit_reaction(bpy.types.Operator, ImportHelper):
+    bl_idname = "cascadeur_lite.hit_reaction"
+    bl_label = "Hit reaction from JSON"
+    bl_description = ("Read the attacker JSON (impact event), compute the impulse and write the "
+                      "victim's reaction: lean, step or fall, with hit-stop")
+    filter_glob: StringProperty(default="*.json", options={"HIDDEN"})
+
+    def execute(self, context):
+        from . import api
+        p = context.scene.cascadeur_lite
+        victim = p.hit_victim or (context.active_object.name if context.active_object else None)
+        try:
+            out = api.hit_reaction(self.filepath, victim=victim, gain=p.hit_gain, mode=p.hit_mode,
+                                   speed=p.hit_speed or None,
+                                   kind=None if p.hit_kind == "event" else p.hit_kind,
+                                   hitstop=None if p.hit_stop < 0 else p.hit_stop)
+        except (ValueError, KeyError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        i = out["info"]
+        self.report({"INFO"}, f"{i['mode']}: impulse {i['impulse_Ns']:.0f} N·s, "
+                              f"dv {i['dv_ms']:.2f} m/s, lean {i['lean_peak_deg']:.0f}°")
+        return {"FINISHED"}
+
+
+class CL_OT_export_kimodo_npz(bpy.types.Operator, ExportHelper):
+    bl_idname = "cascadeur_lite.export_kimodo_npz"
+    bl_label = "Export Kimodo NPZ"
+    bl_description = ("Write the scene range as a Kimodo NPZ (SOMA77: posed_joints, global_rot_mats, "
+                      "local_rot_mats, root_positions, foot_contacts) to feed back into Kimodo")
+    filename_ext = ".npz"
+    filter_glob: StringProperty(default="*.npz", options={"HIDDEN"})
+
+    def execute(self, context):
+        from . import api
+        arm = _arm(context)
+        if arm is None:
+            self.report({"ERROR"}, "Select the SOMA armature")
+            return {"CANCELLED"}
+        try:
+            out = api.export_kimodo_npz(self.filepath, armature=arm.name)
+        except ValueError as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"{out['n_frames']} frames written, contacts "
+                              f"L {out['contacts']['foot_L']} / R {out['contacts']['foot_R']} frames")
+        return {"FINISHED"}
+
+
+class CL_PT_panel(bpy.types.Panel):
+    bl_label = "Cascadeur Lite"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Cascadeur Lite"
+
+    def draw(self, context):
+        p = context.scene.cascadeur_lite
+        col = self.layout.column()
+        col.label(text="Kimodo")
+        row = col.row(align=True)
+        row.operator("cascadeur_lite.import_kimodo", text="Import BVH", icon="IMPORT")
+        row.operator("cascadeur_lite.import_kimodo_glb", text="Import GLB", icon="IMPORT")
+        row.operator("cascadeur_lite.load_kimodo_npz", text="Contacts NPZ", icon="SNAP_ON")
+        col.operator("cascadeur_lite.export_kimodo_npz", text="Export NPZ", icon="EXPORT")
+        col.prop(p, "use_contact_hints")
+        col.separator()
+        col.label(text="Body")
+        col.prop(p, "body_mass")
+        row = col.row(align=True)
+        row.prop(p, "weapon_mass")
+        row.prop(p, "weapon_hand", text="")
+        col.prop(p, "shield_mass")
+        col.separator()
+        col.label(text="Contacts")
+        col.prop(p, "height_tol")
+        col.prop(p, "speed_tol")
+        col.prop(p, "use_hands")
+        col.prop(p, "lock_rotation")
+        col.separator()
+        col.label(text="Physics")
+        col.prop(p, "gravity")
+        col.prop(p, "blend_frames")
+        col.prop(p, "fade_frames")
+        col.prop(p, "fix_flight")
+        col.prop(p, "fix_contacts")
+        col.prop(p, "min_air_frames")
+        col.prop(p, "air_clearance")
+        row = col.row(align=True)
+        row.prop(p, "fix_floor")
+        row.prop(p, "floor_height", text="")
+        col.prop(context.scene, "cascadeur_lite_keep_original")
+        col.operator("cascadeur_lite.analyze", icon="VIEWZOOM")
+        col.operator("cascadeur_lite.fix", icon="PHYSICS")
+        col.separator()
+        col.label(text="6-point rig (IK/FK)")
+        col.operator("cascadeur_lite.build_rig", icon="CON_KINEMATIC")
+        arm = _arm(context)
+        if arm is not None:
+            for limb in mapping.LIMBS:
+                key = "cl_ik_" + limb
+                if key in arm.keys():
+                    row = col.row(align=True)
+                    row.prop(arm, f'["{key}"]', text=limb, slider=True)
+                    op = row.operator("cascadeur_lite.snap", text="", icon="IMPORT")
+                    op.limb, op.direction = limb, "TO_FK"
+                    op = row.operator("cascadeur_lite.snap", text="", icon="EXPORT")
+                    op.limb, op.direction = limb, "TO_IK"
+        col.operator("cascadeur_lite.spread_edit", icon="SMOOTHCURVE")
+        col.operator("cascadeur_lite.bake", icon="REC")
+        col.separator()
+        col.label(text="JSON (agents, pose templates)")
+        col.prop(p, "json_keys")
+        if p.json_keys == "auto":
+            row = col.row(align=True)
+            row.prop(p, "json_n_keys")
+            row.prop(p, "json_tol")
+        col.operator("cascadeur_lite.export_json", icon="EXPORT")
+        col.prop(p, "json_frames")
+        col.operator("cascadeur_lite.import_json", icon="IMPORT")
+        col.separator()
+        col.label(text="Hit reaction (impulse)")
+        col.prop_search(p, "hit_victim", context.scene, "objects")
+        row = col.row(align=True)
+        row.prop(p, "hit_gain")
+        row.prop(p, "hit_mode", text="")
+        row = col.row(align=True)
+        row.prop(p, "hit_kind", text="")
+        row.prop(p, "hit_stop")
+        col.prop(p, "hit_speed")
+        col.operator("cascadeur_lite.hit_reaction", icon="FORCE_FORCE")
+
+
+CLASSES = (CL_Props, CL_OT_import_kimodo, CL_OT_import_kimodo_glb, CL_OT_load_kimodo_npz, CL_OT_analyze, CL_OT_fix, CL_OT_build_rig, CL_OT_snap, CL_OT_spread_edit, CL_OT_bake, CL_OT_export_json, CL_OT_import_json, CL_OT_hit_reaction, CL_OT_export_kimodo_npz, CL_PT_panel)
+
+
+def register():
+    for c in CLASSES:
+        bpy.utils.register_class(c)
+    bpy.types.Scene.cascadeur_lite = PointerProperty(type=CL_Props)
+    bpy.types.Scene.cascadeur_lite_keep_original = BoolProperty(
+        name="Work on a copy of the action", default=True,
+        description="Fix writes into a copy, the original action stays untouched")
+    rig.register_handlers()
+
+
+def unregister():
+    rig.unregister_handlers()
+    del bpy.types.Scene.cascadeur_lite_keep_original
+    del bpy.types.Scene.cascadeur_lite
+    for c in reversed(CLASSES):
+        bpy.utils.unregister_class(c)

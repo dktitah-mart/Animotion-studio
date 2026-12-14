@@ -1,0 +1,1038 @@
+"""Blender side: sample the armature, run the core, write keys back.
+
+Everything is solved in world space and written back as plain FK keys
+(location on the hips, rotations on leg/arm bones), so the result
+exports to glTF/FBX for Godot without constraints.
+"""
+import bpy
+import numpy as np
+from mathutils import Matrix, Quaternion, Vector
+
+import json
+
+from .core import mass, contacts, flight, balance, kimodo
+from .mapping import LIMBS
+
+UP = 2  # Blender is Z-up
+
+
+class Settings:
+    def __init__(self, scene):
+        p = scene.cascadeur_lite
+        self.body_mass = p.body_mass
+        self.weapon_mass = p.weapon_mass
+        self.weapon_hand = p.weapon_hand
+        self.shield_mass = p.shield_mass
+        self.height_tol = p.height_tol
+        self.speed_tol = p.speed_tol
+        self.blend = p.blend_frames
+        self.fade = p.fade_frames
+        self.use_hands = p.use_hands
+        self.lock_rotation = p.lock_rotation
+        self.fix_flight = p.fix_flight
+        self.fix_contacts = p.fix_contacts
+        self.gravity = p.gravity
+        self.frame_start = scene.frame_start
+        self.frame_end = scene.frame_end
+        self.use_hints = getattr(p, "use_contact_hints", True)
+        self.min_air = getattr(p, "min_air_frames", 6)
+        self.air_clearance = getattr(p, "air_clearance", 0.05)
+        self.fix_floor = getattr(p, "fix_floor", True)
+        self.floor_height = getattr(p, "floor_height", 0.0)
+        self.unit = scene.unit_settings.scale_length or 1.0
+        self.fps = scene.render.fps / scene.render.fps_base
+        self.cm_guess = False
+        self._set_scale(self.unit)
+
+    def _set_scale(self, m_per_bu):
+        self.m_per_bu = m_per_bu                   # metres per Blender unit
+        self.g_bu = self.gravity / m_per_bu        # gravity in Blender units
+        self.tol_scale = 1.0 / m_per_bu
+
+    def calibrate(self, arm, m):
+        """Catch a rig imported in centimetres (e.g. a Kimodo BVH loaded
+        without scale 0.01): a leg several metres long means cm."""
+        bones = arm.data.bones
+        names = [m.get(r) for r in ("thigh_L", "shin_L")]
+        if not all(n and n in bones for n in names):
+            return
+        leg_bu = sum(bones[n].length for n in names) * max(arm.matrix_world.to_scale())
+        if leg_bu * self.unit > 5.0:
+            self._set_scale(self.unit * 0.01)
+            self.cm_guess = True
+
+
+def _world(arm):
+    return arm.matrix_world
+
+
+def effector_points(arm, m, pb_get):
+    """World points used for contact detection, per effector."""
+    W = _world(arm)
+    out = {}
+    for side in ("L", "R"):
+        foot = pb_get(m.get(f"foot_{side}"))
+        if foot is None:
+            continue
+        toe = pb_get(m.get(f"toe_{side}"))
+        tip = toe.tail if toe is not None else foot.tail
+        out[f"foot_{side}"] = {"ankle": W @ foot.head, "toe": W @ tip}
+        hand = pb_get(m.get(f"hand_{side}"))
+        if hand is not None:
+            out[f"hand_{side}"] = {"wrist": W @ hand.head, "tip": W @ hand.tail}
+    return out
+
+
+def limb_tip(arm, end):
+    """Lowest world point of an end bone (foot, hand) and everything under it: toe end,
+    finger tips. This is what touches the floor first."""
+    W = arm.matrix_world
+    best = W @ end.tail
+    for c, p in _tip_points(end, "head", "tail"):
+        q = W @ p
+        if q.z < best.z:
+            best = q
+    return best
+
+
+def _tip_points(end, head, tail):
+    """Joints under an end bone. A leaf's tail is only a real point for a bone right under
+    the end bone (a toe); deeper leaves (ToeEnd, finger ends) get a guessed tail on import."""
+    out = []
+    for c in end.children_recursive:
+        out.append((c, getattr(c, head)))
+        if c.children or c.parent == end:
+            out.append((c, getattr(c, tail)))
+    return out
+
+
+def rest_pitch(arm, end):
+    """Pitch (radians, negative = down) from the end joint to its lowest point in the rest
+    pose. For a foot that is the pitch of a foot standing flat."""
+    W = arm.matrix_world
+    b = end.bone
+    A = W @ b.head_local
+    best = W @ b.tail_local
+    for c, p in _tip_points(b, "head_local", "tail_local"):
+        q = W @ p
+        if q.z < best.z:
+            best = q
+    v = best - A
+    return float(np.arctan2(v.z, (v.x * v.x + v.y * v.y) ** 0.5))
+
+
+def rest_ankle_height(arm, end):
+    """How high the ankle stands over the sole (the lowest foot point) in the rest pose."""
+    W = arm.matrix_world
+    b = end.bone
+    zs = [(W @ b.tail_local).z] + [(W @ p).z for _, p in _tip_points(b, "head_local", "tail_local")]
+    return float((W @ b.head_local).z - min(zs))
+
+
+def set_pitch(context, arm, end_, pitch):
+    """Turn a foot/hand about its end joint so its lowest point has this pitch; heading kept."""
+    W = arm.matrix_world
+    A = W @ end_.head
+    v = limb_tip(arm, end_) - A
+    L = v.length
+    if L < 1e-6:
+        return
+    h = Vector((v.x, v.y, 0.0))
+    h = h.normalized() if h.length > 1e-9 else Vector((0, 1, 0))
+    vn = h * (L * float(np.cos(pitch))) + Vector((0, 0, L * float(np.sin(pitch))))
+    _rotate_about(arm, end_, A, v.rotation_difference(vn))
+    context.view_layer.update()
+
+
+TRUNK = ("hips", "spine", "chest", "neck", "head")
+
+
+def trunk_points(segs):
+    """Joints that may lift the whole body off the floor: hips, spine, chest, neck, head
+    and the hip and shoulder joints. Knees, elbows, feet, hands, toes and fingers are fixed
+    locally (the limb bends or the foot turns), never by lifting the body."""
+    out = []
+    for r, arr in segs.items():
+        if r in TRUNK or r.startswith(("clav", "shoulder")):
+            out += [arr[:, 0], arr[:, 1]]
+        elif r.startswith(("thigh", "upper_arm")):
+            out.append(arr[:, 0])
+    return out
+
+
+def trunk_low_live(arm, m):
+    W = arm.matrix_world
+    pbs = arm.pose.bones
+    z = []
+    for r, n in m.items():
+        pb = pbs.get(n) if n else None
+        if pb is None:
+            continue
+        if r in TRUNK:
+            z += [(W @ pb.head).z, (W @ pb.tail).z]
+            if r == "head":
+                z.append(limb_tip(arm, pb).z)
+        elif r.startswith(("thigh", "upper_arm")):
+            z.append((W @ pb.head).z)
+    return min(z) if z else float("inf")
+
+
+def _pitch(v):
+    return float(np.arctan2(v.z, (v.x * v.x + v.y * v.y) ** 0.5))
+
+
+FLAT_TOL = np.radians(8)
+
+
+def floor_limb(context, arm, up_, lo_, end_, floor, down=0.0, eps=0.005, clear=0.02,
+               ref_pitch=None, max_turn=np.radians(40), raise_flat=True):
+    """Local floor fix of one limb at the current frame; the body is not moved.
+    down: lower the end joint by this much first (a foot or hand that was on the floor
+    before the body was lifted goes back to it). The end joint (ankle, wrist) stays
+    `clear` above the floor, the knee/elbow bends away from it, and a toe or finger
+    tip under the floor is fixed by turning the foot/hand about the ankle/wrist when it
+    points down more than it does standing (ref_pitch), else by raising the ankle/wrist.
+    The foot/hand keeps its world rotation through the IK. raise_flat=False: a foot standing
+    as flat as in the rest pose but under the floor is left for the caller to lift the body
+    (the whole pose sank). Returns (moved, flat_sink)."""
+    W = arm.matrix_world
+    moved = False
+    flat_sink = 0.0
+
+    def ik(target):
+        R = (W @ end_.matrix).to_quaternion()
+        knee = W @ lo_.head
+        two_bone_ik(context, arm, up_, lo_, end_, target, 1.0, soft=True,
+                    floor=floor + clear if knee.z < floor + clear else None)
+        Mw = W @ end_.matrix
+        _set_world(arm, end_, Matrix.LocRotScale(Mw.translation, R, Mw.to_scale()))
+        context.view_layer.update()
+
+    A = W @ end_.head
+    K = W @ lo_.head
+    T = A.copy()
+    T.z -= down
+    T.z = max(T.z, floor + clear)
+    if (T - A).length > eps or K.z < floor - eps:
+        ik(T)
+        moved = True
+    for _ in range(2):
+        A = W @ end_.head
+        tip = limb_tip(arm, end_)
+        d = floor - tip.z
+        if d <= eps:
+            break
+        v = tip - A
+        L = v.length
+        if L < 1e-6:
+            break
+        ph = _pitch(v)
+        need = float(np.arcsin(np.clip((floor - A.z) / L, -1.0, 1.0)))
+        turn_to = need if ref_pitch is None else min(need, max(ref_pitch, ph))
+        turn_to = min(turn_to, ph + max_turn)
+        if turn_to > ph + 1e-3:
+            h = Vector((v.x, v.y, 0.0))
+            if h.length < 1e-6:
+                h = (W.to_3x3() @ end_.matrix.to_3x3()) @ Vector((0, 0, 1))
+                h.z = 0.0
+            h = h.normalized() if h.length > 1e-9 else Vector((0, 1, 0))
+            vn = h * (L * float(np.cos(turn_to))) + Vector((0, 0, L * float(np.sin(turn_to))))
+            _rotate_about(arm, end_, A, v.rotation_difference(vn))
+            context.view_layer.update()
+            moved = True
+            continue
+        # pointing as flat as it stands, or turning is not enough: raise the end joint
+        if not raise_flat and ref_pitch is not None and ph >= ref_pitch - FLAT_TOL:
+            flat_sink = d
+            break
+        T = A.copy()
+        T.z += d
+        ik(T)
+        moved = True
+    return moved, flat_sink
+
+
+def floor_plan(end, low, dz, floor, eps, clear, ref_pitch=None, max_turn=np.radians(40)):
+    """Per-frame limb floor fix planned on the sampled motion (so it can be smoothed over
+    frames instead of popping on and off). end, low: (F, 3) end joint and lowest tip point;
+    dz: (F,) vertical move the body gets on that frame. Returns (raise (F,), turn (F,)):
+    how much to raise the end joint and how much to pitch the foot/hand up (radians)."""
+    A = end[:, UP] + dz
+    P = low - end
+    hl = np.hypot(P[:, 0], P[:, 1])
+    L = np.maximum(np.linalg.norm(P, axis=1), 1e-9)
+    ph = np.arctan2(P[:, UP], hl)
+    raise1 = np.clip(floor + clear - A, 0.0, None)
+    A1 = A + raise1
+    d = floor - (A1 + P[:, UP])
+    need = np.arcsin(np.clip((floor - A1) / L, -1.0, 1.0))
+    to = need if ref_pitch is None else np.minimum(need, np.maximum(ref_pitch, ph))
+    to = np.minimum(to, ph + max_turn)
+    # no 5 mm dead zone on the turn: it starts from zero as the tip reaches the floor, so the
+    # foot/hand does not snap by a couple of degrees when the tip goes 5 mm under it
+    turn = np.where(d > 0.0, np.clip(to - ph, 0.0, None), 0.0)
+    rest = np.where(d > eps, np.clip(floor - (A1 + L * np.sin(ph + turn)), 0.0, None), 0.0)
+    raise_ = raise1 + rest
+    raise_[raise_ < eps] = 0.0
+    return raise_, turn
+
+
+def mid_twist_plan(H, K, A, T, floor):
+    """(F,) signed angle (radians) to turn the knee/elbow bend plane about the hip-ankle
+    line so the knee/elbow stays at or above `floor` once the end joint is at T (the same
+    geometry as two_bone_ik). H, K, A: (F, 3) hip/shoulder, knee/elbow, ankle/wrist as
+    animated (body shift included); T: (F, 3) end joint target. 0 where nothing is needed."""
+    F = len(H)
+    out = np.zeros(F)
+    for i in range(F):
+        l1 = np.linalg.norm(K[i] - H[i])
+        l2 = np.linalg.norm(A[i] - K[i])
+        dv = T[i] - H[i]
+        d = np.linalg.norm(dv)
+        if d < 1e-9 or l1 < 1e-9:
+            continue
+        d = min(max(d, abs(l1 - l2) + 1e-5), l1 + l2 - 1e-5)
+        u = dv / np.linalg.norm(dv)
+        a = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
+        h = max(l1 * l1 - a * a, 0.0) ** 0.5
+        b = (K[i] - H[i]) - u * np.dot(K[i] - H[i], u)
+        nb = np.linalg.norm(b)
+        if nb < 1e-9 or h < 1e-6:
+            continue
+        b /= nb
+        sd = np.cross(u, b)
+        c0 = H[i][UP] + u[UP] * a
+        if c0 + h * b[UP] >= floor:
+            continue
+        R = h * np.hypot(b[UP], sd[UP])
+        phi = np.arctan2(sd[UP], b[UP])
+        if R < 1e-9:
+            continue
+        q = (floor - c0) / R
+        if q >= 1.0:
+            out[i] = phi                       # as high as it goes
+            continue
+        w = np.arccos(q)
+        cands = [((x + np.pi) % (2 * np.pi)) - np.pi for x in (phi - w, phi + w)]
+        out[i] = min(cands, key=abs)
+    return out
+
+
+def ramp_signed(raw, r):
+    """Ramp a signed per-frame correction in and out over about 2r frames (raise-only on its
+    size, so every frame still gets at least what it needs). Each run of non-zero frames
+    keeps one sign (the sign of its largest value); the ramp frames take the nearest run's."""
+    n = len(raw)
+    if n == 0 or not np.any(raw):
+        return raw
+    sgn = np.zeros(n)
+    nz = np.flatnonzero(raw)
+    runs = np.split(nz, np.flatnonzero(np.diff(nz) > 1) + 1)
+    for run in runs:
+        sgn[run] = np.sign(raw[run][np.argmax(np.abs(raw[run]))])
+    mag = _smooth_lift(np.abs(raw), r)
+    for i in range(n):
+        if sgn[i] == 0 and mag[i] > 0:
+            j = nz[np.argmin(np.abs(nz - i))]
+            sgn[i] = sgn[j]
+    return mag * sgn
+
+
+def apply_floor(context, arm, up_, lo_, end_, floor, dz, turn, eps, clear, twist=0.0):
+    """Apply a planned limb floor fix at the current frame: move the end joint up by dz
+    (negative: down) keeping the foot/hand's world rotation, bending the knee/elbow away
+    from the floor, then pitch the foot/hand up by `turn` about the end joint."""
+    W = arm.matrix_world
+    A = W @ end_.head
+    K = W @ lo_.head
+    if abs(dz) > 1e-6 or K.z < floor - eps or abs(twist) > 1e-4:
+        R = (W @ end_.matrix).to_quaternion()
+        T = A + Vector((0.0, 0.0, dz))
+        # the planned twist lifts the knee/elbow; the search in two_bone_ik is only a
+        # safety net for what the plan missed (it turns in 5 degree steps, so it pops)
+        two_bone_ik(context, arm, up_, lo_, end_, T, 1.0, soft=True, twist=twist,
+                    floor=floor if K.z < floor + clear else None)
+        Mw = W @ end_.matrix
+        _set_world(arm, end_, Matrix.LocRotScale(Mw.translation, R, Mw.to_scale()))
+        context.view_layer.update()
+    if turn > 0.0:
+        A = W @ end_.head
+        v = limb_tip(arm, end_) - A
+        L = v.length
+        if L > 1e-6:
+            h = Vector((v.x, v.y, 0.0))
+            h = h.normalized() if h.length > 1e-9 else Vector((0, 1, 0))
+            ph = _pitch(v) + turn
+            vn = h * (L * float(np.cos(ph))) + Vector((0, 0, L * float(np.sin(ph))))
+            _rotate_about(arm, end_, A, v.rotation_difference(vn))
+            context.view_layer.update()
+
+
+def sample(context, arm, m, s):
+    """Read bone heads/tails and effector points for every frame."""
+    scene = context.scene
+    frames = list(range(s.frame_start, s.frame_end + 1))
+    W = _world(arm)
+    pbs = arm.pose.bones
+
+    def pb_get(name):
+        return pbs.get(name) if name else None
+
+    segs = {r: np.zeros((len(frames), 2, 3)) for r in m if pbs.get(m[r])}
+    eff = None
+    mats = {}
+    low = {}
+    for i, f in enumerate(frames):
+        scene.frame_set(f)
+        for r in segs:
+            pb = pbs[m[r]]
+            segs[r][i, 0] = W @ pb.head
+            segs[r][i, 1] = W @ pb.tail
+        pts = effector_points(arm, m, pb_get)
+        if eff is None:
+            eff = {e: {k: np.zeros((len(frames), 3)) for k in d} for e, d in pts.items()}
+        for e, d in pts.items():
+            for k, v in d.items():
+                eff[e][k][i] = v
+        for e in pts:
+            end = pbs[m[e]]
+            mats.setdefault(e, []).append((W @ end.matrix).copy())
+            low.setdefault(e, []).append(np.array(limb_tip(arm, end)))
+        hd = pb_get(m.get("head"))
+        if hd is not None:     # eyes, jaw, head end: the face touches the floor first
+            low.setdefault("head", []).append(np.array(limb_tip(arm, hd)))
+    sample.low = {e: np.array(v) for e, v in low.items()}
+    return frames, segs, eff, mats
+
+
+def extras(m, s):
+    out = []
+    if s.weapon_mass > 0:
+        out.append((f"hand_{s.weapon_hand}", s.weapon_mass, 1.0))
+    if s.shield_mass > 0:
+        other = "L" if s.weapon_hand == "R" else "R"
+        out.append((f"forearm_{other}", s.shield_mass, 0.7))
+    return out
+
+
+HINTS_TEXT = "cascadeur_lite_contacts.json"
+
+
+HINTS_PROP = "cl_contacts"
+
+
+def read_hints(arm):
+    """Foot contacts stored by the Kimodo NPZ loader for this armature. They live on the
+    armature object itself (survive a rename); older files keep them only in a text block
+    keyed by the armature's name, then a renamed armature still finds them if the text holds
+    exactly one entry whose armature is gone. Returns the dict (with "renamed_from" when it
+    came from another name) or None."""
+    raw = arm.get(HINTS_PROP)
+    if raw:
+        try:
+            return json.loads(raw)
+        except ValueError:
+            pass
+    t = bpy.data.texts.get(HINTS_TEXT)
+    if t is None:
+        return None
+    try:
+        data = json.loads(t.as_string())
+    except ValueError:
+        return None
+    if arm.name in data:
+        return data[arm.name]
+    gone = [k for k in data if not (bpy.data.objects.get(k) and
+                                    bpy.data.objects[k].type == "ARMATURE")]
+    if len(gone) == 1:
+        return dict(data[gone[0]], renamed_from=gone[0])
+    return None
+
+
+def write_hints(arm, first_frame, feet, source):
+    entry = {"source": source, "first_frame": int(first_frame),
+             **{k: kimodo.to_bits(v) for k, v in feet.items()}}
+    arm[HINTS_PROP] = json.dumps(entry)
+    t = bpy.data.texts.get(HINTS_TEXT) or bpy.data.texts.new(HINTS_TEXT)
+    try:
+        data = json.loads(t.as_string()) if t.as_string().strip() else {}
+    except ValueError:
+        data = {}
+    data[arm.name] = entry
+    t.clear()
+    t.write(json.dumps(data, indent=1))
+
+
+GROUND_TOL_M = 0.15
+
+
+def body_ground(segs, eff, s):
+    """Frames where a body part other than the feet lies on the floor.
+    The floor is the lowest foot height. Returns (mask (F,), points) where
+    points are the low body points (arrays (F, 3)) usable as support."""
+    feet = [p[:, UP] for e in eff if e.startswith("foot") for p in eff[e].values()]
+    F = len(next(iter(segs.values())))
+    if not feet:
+        return np.zeros(F, dtype=bool), []
+    floor = min(float(np.percentile(z, 2)) for z in feet)
+    tol = GROUND_TOL_M * s.tol_scale
+    mask = np.zeros(F, dtype=bool)
+    pts = []
+    for r, arr in segs.items():
+        if r.startswith(("foot", "toe")):
+            continue
+        for k in ((0,) if r.startswith("shin") else (0, 1)):   # shin tail is the ankle
+            p = arr[:, k]
+            low = p[:, UP] - floor < tol
+            if low.any():
+                mask |= low
+                pts.append(np.where(low[:, None], p, np.nan))
+    mask = contacts._clean(mask, min_len=2)
+    return mask, pts
+
+
+def analyze(context, arm, m, s):
+    s.calibrate(arm, m)
+    frames, segs, eff, mats = sample(context, arm, m, s)
+    low = sample.low
+    com, _ = mass.centre_of_mass(segs, s.body_mass, extras(m, s))
+    names = [e for e in eff if e.startswith("foot") or s.use_hands]
+    cont = contacts.detect({e: eff[e] for e in names}, s.fps, UP,
+                           s.height_tol * s.tol_scale, s.speed_tol * s.tol_scale)
+    hint_src = None
+    hint_note = None
+    hints = read_hints(arm) if s.use_hints else None
+    if s.use_hints and not hints:
+        hint_note = ("no Kimodo foot contacts stored for this armature: contacts found from "
+                     "the motion (load the NPZ with Contacts NPZ to use Kimodo's)")
+    elif hints and hints.get("renamed_from"):
+        hint_note = (f"Kimodo foot contacts were stored for '{hints['renamed_from']}'; "
+                     f"used them for '{arm.name}'")
+    pivots = {}
+    if hints:
+        for e in ("foot_L", "foot_R"):
+            if e in cont and e in hints:
+                mask = kimodo.align(kimodo.from_bits(hints[e]), hints["first_frame"], frames)
+                cont[e] = contacts._clean(mask, min_len=2)
+                hk, tk = "heel_" + e[-1], "toe_" + e[-1]
+                if hk in hints and tk in hints:
+                    pivots[e] = tuple(kimodo.align(kimodo.from_bits(hints[k]),
+                                                   hints["first_frame"], frames) for k in (hk, tk))
+        hint_src = hints.get("source")
+    any_c = np.zeros(len(frames), dtype=bool)
+    for c in cont.values():
+        any_c |= c
+    # body on the ground (fall, roll, kneel): hips, back, knees or hands near
+    # the floor are support too, so those frames are not a jump to correct
+    ground, body_pts = body_ground(segs, eff, s)
+    feet_c = any_c.copy()
+    any_c |= ground
+    # a fall that lands on the body is not a jump: leave it to the animation
+    falls = []
+    for a, b in flight.flight_phases(any_c)[0]:
+        if ground[b] and not feet_c[b] and com[a, UP] - com[b, UP] > 0.3 * s.tol_scale:
+            falls.append((a, b))
+            any_c[a:b + 1] = True
+    # a short gap between steps is not a jump: Kimodo leaves 2-6 frames between one foot's
+    # contact and the next in a walk or run, with a foot skimming the floor. Only a gap of
+    # at least min_air frames in which both feet get air_clearance above the floor is a flight.
+    feet_z = [p[:, UP] for e in eff if e.startswith("foot") for p in eff[e].values()]
+    floor_z = min(float(np.percentile(z, 2)) for z in feet_z) if feet_z else 0.0
+    if s.fix_floor:      # feet sunk into the floor somewhere: the floor is still the floor
+        floor_z = max(floor_z, s.floor_height * s.tol_scale)
+    gaps = []
+    for a, b in flight.flight_phases(any_c)[0]:
+        n_air = b - a - 1
+        # how high the lowest foot point gets at the top of the gap (both feet clear)
+        clear = (float(np.min([z[a + 1:b] for z in feet_z], axis=0).max()) - floor_z
+                 if feet_z and b - a > 1 else 0.0)
+        if n_air < s.min_air or clear < s.air_clearance * s.tol_scale:
+            gaps.append((a, b, n_air, clear))
+            any_c[a + 1:b] = True
+    delta, reports, open_ = flight.correct(com, any_c, s.fps, s.g_bu, UP, s.blend)
+    # a flight is not put on the physics arc (left as animated) when:
+    # 1) Kimodo's hop is lower than physics gives for its air time. The arc would then lift
+    #    the body in the air and, through the blends, push it down on the push-off and
+    #    landing frames, where the feet are planted: the feet went into the floor there
+    #    (0.6 checked only the air frames, so a run's strides were all put on the arc).
+    # 2) on the air frames, or on the push-off/landing blend frames for a foot that is not
+    #    planted there, the arc would put a foot under the floor (the legs would have to tuck).
+    if feet_z and reports:
+        F = len(frames)
+        foot_e = [e for e in eff if e.startswith("foot")]
+        flow = {e: (np.minimum(eff[e]["toe"][:, UP], low[e][:, UP]) if e in low
+                    else eff[e]["toe"][:, UP]) for e in foot_e}
+        eps = 0.005 * s.tol_scale
+        for r in reports:
+            a, b = r["takeoff"], r["landing"]
+            if r.get("apex_anim") is not None and r["apex_anim"] < r["apex_phys"] - eps:
+                r["skipped"] = 0.0
+                r["skip_reason"] = "low_hop"
+            only = np.ones(F, dtype=bool)
+            only[a + 1:b] = False
+            d1, _, _ = flight.correct(com, only, s.fps, s.g_bu, UP, s.blend)
+            sink = 0.0
+            for e in foot_e:
+                span = np.zeros(F, dtype=bool)
+                span[a + 1:b] = True
+                blend = np.zeros(F, dtype=bool)
+                blend[max(0, a - s.blend):a + 1] = True
+                blend[b:min(F, b + s.blend + 1)] = True
+                planted = cont.get(e, np.zeros(F, dtype=bool))
+                span |= blend & ~planted
+                ref = np.minimum(flow[e], floor_z)
+                sink = max(sink, float(np.max(np.where(span, ref - (flow[e] + d1[:, UP]), 0.0))))
+            if sink > eps and not r.get("skipped"):
+                r["skipped"] = sink
+                r["skip_reason"] = "sink"
+            if "skip_reason" in r:
+                delta -= d1
+    bad = balance.check(com, cont, {e: list(eff[e].values()) for e in cont},
+                        s.fps, UP, margin=0.02 * s.tol_scale,
+                        still_speed=0.3 * s.tol_scale)
+    bad = [(f, d) for f, d in bad if not ground[f]]   # lying on the ground is not off-balance
+    slide = {}
+    for e, c in cont.items():
+        p = next(iter(eff[e].values()))
+        worst = 0.0
+        for a, b in contacts.intervals(c & ~ground):   # standing contacts only
+            seg = p[a:b + 1, :2]
+            worst = max(worst, float(np.linalg.norm(seg - seg.mean(axis=0), axis=1).max()))
+        slide[e] = worst
+    return {
+        "frames": frames, "segs": segs, "eff": eff, "mats": mats, "com": com,
+        "contacts": cont, "any": any_c, "delta": delta, "flights": reports,
+        "open_air": open_, "balance": bad, "slide": slide,
+        "m_per_bu": s.m_per_bu, "cm_guess": s.cm_guess, "hint_src": hint_src,
+        "ground": ground, "falls": falls, "gaps": gaps, "hint_note": hint_note,
+        "floor_z": floor_z, "pivots": pivots, "low": low,
+        "ref_pitch": {e: rest_pitch(arm, arm.pose.bones[m[e]]) for e in eff if e.startswith("foot")},
+    }
+
+
+# ---------------------------------------------------------------- writing
+
+def _key_bone(pb, f):
+    pb.keyframe_insert("location", frame=f, group=pb.name)
+    if pb.rotation_mode == "QUATERNION":
+        pb.keyframe_insert("rotation_quaternion", frame=f, group=pb.name)
+    elif pb.rotation_mode == "AXIS_ANGLE":
+        pb.keyframe_insert("rotation_axis_angle", frame=f, group=pb.name)
+    else:
+        pb.keyframe_insert("rotation_euler", frame=f, group=pb.name)
+
+
+def _set_world(arm, pb, Mw):
+    pb.matrix = arm.matrix_world.inverted() @ Mw
+
+
+def _rotate_about(arm, pb, pivot, R):
+    Mw = arm.matrix_world @ pb.matrix
+    T = Matrix.Translation(pivot)
+    _set_world(arm, pb, T @ R.to_matrix().to_4x4() @ T.inverted() @ Mw)
+
+
+def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_pole=None,
+                soft=False, floor=None, twist=0.0):
+    """Analytic two-bone IK in world space, written as FK rotations.
+
+    Keeps the current bend plane (knee/elbow direction) and bone twist,
+    unless `pole` (a world point the knee/elbow points at) is given.
+    `fallback_pole` is used only when the limb is straight and has no
+    bend plane of its own. w blends between the current FK result (0)
+    and the target (1). soft: near full reach the leg straightens gradually (the
+    target is approached, not snapped to), which removes the knee pop when a
+    locked foot asks for a straight leg. floor: a world height the knee/elbow
+    must stay above; the bend plane turns about the hip-ankle line until it does
+    (a body lying on the floor bends its knees and elbows up, not into the floor).
+    twist: turn the bend plane by this angle (radians) about the hip-ankle line first;
+    fix() plans it over frames (mid_twist_plan) so the knee/elbow leaves the floor smoothly.
+    """
+    W = arm.matrix_world
+    H = W @ upper.head
+    K = W @ lower.head
+    A = W @ end.head
+    T = A.lerp(target, w)
+    l1 = (K - H).length
+    l2 = (A - K).length
+    d_vec = T - H
+    d = d_vec.length
+    L = l1 + l2
+    if soft:
+        # only where the lock asks for more reach than the animation has: a leg the
+        # animation itself straightens (late swing) is left as it is
+        ls = 0.97 * L
+        d_anim = (A - H).length
+        if d > ls and d > d_anim:
+            d = max(min(d_anim, d), ls + (L - ls) * (1.0 - np.exp(-(d - ls) / (L - ls))))
+    d = min(max(d, abs(l1 - l2) + 1e-5), L - 1e-5)
+    u = d_vec.normalized()
+    a = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
+    h = max(l1 * l1 - a * a, 0.0) ** 0.5
+    if pole is not None:
+        bend = (Vector(pole) - H) - u * (Vector(pole) - H).dot(u)
+    else:
+        bend = (K - H) - u * (K - H).dot(u)
+        if bend.length < 1e-6:
+            bend = (K - H) - (A - H).normalized() * (K - H).dot((A - H).normalized())
+        if bend.length < 1e-3 * l1 and fallback_pole is not None:
+            bend = (Vector(fallback_pole) - H)
+    bend = bend - u * bend.dot(u)
+    bend = bend.normalized() if bend.length > 1e-9 else Vector((0, 1, 0))
+    if twist:
+        side = u.cross(bend)
+        bend = bend * float(np.cos(twist)) + side * float(np.sin(twist))
+    if floor is not None and h > 1e-6 and (H + u * a + bend * h).z < floor:
+        side = u.cross(bend)
+        best = None
+        for k in range(1, 37):                     # smallest turn, 5 degrees a step
+            for sgn in (1, -1):
+                th = sgn * k * np.pi / 36
+                bt = bend * float(np.cos(th)) + side * float(np.sin(th))
+                if (H + u * a + bt * h).z >= floor:
+                    best = bt
+                    break
+            if best is not None:
+                break
+        if best is None:                           # as high as it goes
+            up = Vector((0, 0, 1)) - u * u.z
+            best = up.normalized() if up.length > 1e-9 else bend
+        bend = best
+    K_new = H + u * a + bend * h
+    A_new = H + u * d
+
+    _rotate_about(arm, upper, H, (K - H).rotation_difference(K_new - H))
+    context.view_layer.update()
+    K2 = W @ lower.head
+    A2 = W @ end.head
+    _rotate_about(arm, lower, K2, (A2 - K2).rotation_difference(A_new - K2))
+    context.view_layer.update()
+
+
+def _smooth_lift(raw, r):
+    """Raise-only smoothing: max filter then mean filter of the same radius, so every frame
+    stays at or above its raw value and the lift ramps in and out over about r frames."""
+    n = len(raw)
+    if n == 0 or not raw.any():
+        return raw
+    mx = np.array([raw[max(0, i - r):i + r + 1].max() for i in range(n)])
+    return np.array([mx[max(0, i - r):i + r + 1].mean() for i in range(n)])
+
+
+def lowest_z(info):
+    """Per-frame height of the lowest joint of the animation as it is."""
+    low = np.full(len(info["frames"]), np.inf)
+    for arr in info["segs"].values():
+        low = np.minimum(low, arr[:, :, UP].min(axis=1))
+    for d in info["eff"].values():
+        for p in d.values():
+            low = np.minimum(low, p[:, UP])
+    return low
+
+
+def floor_lift(info, s):
+    """Per-frame upward shift (Blender units) that keeps every joint at or above the floor.
+    Kimodo falls and lying poses often sink a few cm into the floor."""
+    F = len(info["frames"])
+    if not s.fix_floor:
+        return np.zeros(F)
+    floor = s.floor_height * s.tol_scale
+    # Only the animation's own sinking. The flight fix lowers the body to the physics arc;
+    # lifting it back would undo that fix, so a flight that dips the feet under the floor
+    # is reported (flight_sink) instead: the legs need tucking or the jump is too short.
+    # Only the trunk lifts the body (hips, spine, chest, head, hip and shoulder joints).
+    # Feet, toes, knees, hands and fingers under the floor are fixed on the limb in fix():
+    # lifting the body for them pulled the standing feet off the floor.
+    pts = trunk_points(info["segs"])
+    if not pts:
+        return np.zeros(F)
+    tz = np.min([p[:, UP] for p in pts], axis=0)
+    if "head" in info.get("low", {}):
+        tz = np.minimum(tz, info["low"]["head"][:, UP])
+    # a planted foot standing as flat as it does in the rest pose is support too: if it is
+    # under the floor the whole body sank (Kimodo does that) and the body goes up. A foot
+    # pointing its toe down into the floor is turned on the limb instead.
+    for e, c in info.get("contacts", {}).items():
+        low, ref = info.get("low", {}).get(e), info.get("ref_pitch", {}).get(e)
+        if not e.startswith("foot") or low is None or ref is None:
+            continue
+        v = low - info["eff"][e]["ankle"]
+        flat = np.arctan2(v[:, UP], np.hypot(v[:, 0], v[:, 1])) >= ref - FLAT_TOL
+        sup = c & flat & ~info.get("ground", np.zeros(F, dtype=bool))
+        tz = np.where(sup, np.minimum(tz, low[:, UP]), tz)
+    raw = np.clip(floor - tz, 0.0, None)
+    raw[raw < 0.005 * s.tol_scale] = 0.0       # ignore sub-5 mm touches
+    return _smooth_lift(raw, max(2, s.blend))
+
+
+def _yaw(q):
+    v = q @ Vector((0.0, 1.0, 0.0))
+    return float(np.arctan2(v.y, v.x))
+
+
+def lock_targets(pts, c, fade, tol, pivot=None):
+    """Pivot lock: the foot (or hand) keeps its own roll from heel to toe, only the point it
+    stands on stops sliding. pts = [end point (ankle/wrist), tip point (toe/finger)].
+    pivot: (heel down, toe down) masks from Kimodo; without them the toe is the pivot
+    while it is on the floor, else the ankle.
+    Returns per-frame horizontal correction (F, 3) for the frames this contact drives."""
+    end, tip = pts
+    F = len(end)
+    corr = {}
+    tip_floor = np.percentile(tip[:, UP], 2)
+    for a, b in contacts.intervals(c):
+        cc = np.zeros((b - a + 1, 3))
+        for t in range(a + 1, b + 1):
+            if pivot is not None and (pivot[0][t] or pivot[1][t]):
+                on_tip = bool(pivot[1][t] and not pivot[0][t])
+            else:
+                on_tip = tip[t, UP] - tip_floor < tol
+            p = tip if on_tip else end
+            step = p[t] - p[t - 1]
+            step[UP] = 0.0
+            cc[t - a] = cc[t - a - 1] - step
+        cc -= cc.mean(axis=0)                  # spread the fix over the whole contact
+        for t in range(max(0, a - contacts.fade_in(fade)), min(F, b + fade + 1)):
+            corr[t] = ((a, b), cc[min(max(t, a), b) - a])
+    return corr
+
+
+def fix(context, arm, m, s, info=None):
+    """Apply flight correction to the hips and lock contacts with IK."""
+    if info is None:
+        info = analyze(context, arm, m, s)
+    scene = context.scene
+    pbs = arm.pose.bones
+    frames = info["frames"]
+    W = arm.matrix_world
+    Winv3 = W.to_3x3().inverted()
+    hips = pbs[m["hips"]]
+
+    lift = floor_lift(info, s)
+    if lift.any():
+        info["floor"] = {"max": float(lift.max()), "frames": int((lift > 0).sum())}
+    shift = (info["delta"] if s.fix_flight else np.zeros_like(info["delta"])).copy()
+    if s.fix_floor and s.fix_flight and info["flights"]:
+        lz = lowest_z(info)       # only what the flight fix adds, not the animation's own sinking
+        sink = np.minimum(lz, s.floor_height * s.tol_scale) - (lz + lift + shift[:, UP])
+        if sink.max() > 0.005 * s.tol_scale:
+            info["flight_sink"] = float(sink.max())
+    shift[:, UP] += lift
+
+    locks = {}
+    if s.fix_contacts:
+        for e, c in info["contacts"].items():
+            limb = LIMBS["leg_" + e[-1]] if e.startswith("foot") else LIMBS["arm_" + e[-1]]
+            if not all(r in m for r in limb):
+                continue
+            w = contacts.lock_weights(c, s.fade)
+            w[~info["any"]] = 0.0   # never pull a limb down while the body is airborne
+            g = info.get("ground")
+            if g is not None:       # lying or rolling: feet drag with the body, do not pin them
+                w[g] = 0.0
+            pts = list(info["eff"][e].values())
+            corr = lock_targets(pts, c, s.fade, s.height_tol * s.tol_scale,
+                                info.get("pivots", {}).get(e))
+            yaw_ref = {}
+            for a, b in contacts.intervals(c):
+                yaw_ref[(a, b)] = _yaw(info["mats"][e][(a + b) // 2].to_quaternion())
+            locks[e] = (limb, w, corr, pts[0], yaw_ref)
+
+    # floor on the limbs: which limbs need it, and on which frames a foot or hand that was
+    # on the floor must follow the body lift back down
+    floors = {}
+    if s.fix_floor:
+        floor = s.floor_height * s.tol_scale
+        eps = 0.005 * s.tol_scale
+        touch_tol = s.height_tol * s.tol_scale
+        ramp_r = max(2, int(round(s.fps / 15.0)))      # ramps over about 4 frames at 30 fps
+        for e in info["eff"]:
+            limb = LIMBS["leg_" + e[-1]] if e.startswith("foot") else LIMBS["arm_" + e[-1]]
+            if not all(r in m for r in limb):
+                continue
+            low = info.get("low", {}).get(e)
+            if low is None:
+                continue
+            dz = shift[:, UP]
+            mid = info["segs"][limb[1]][:, 0, UP]          # knee / elbow
+            end = info["segs"][limb[2]][:, 0, UP]          # ankle / wrist
+            on_floor = np.minimum(low[:, UP], end) - floor < touch_tol
+            # back down to where it was, but not under the floor
+            down = np.where(on_floor & (lift > 0),
+                            np.clip(np.minimum(lift, low[:, UP] + lift - floor), 0.0, None), 0.0)
+            under = ((low[:, UP] + dz - down < floor - eps) | (mid + dz < floor - eps)
+                     | (end + dz - down < floor + 0.02 * s.tol_scale - eps))
+            if (down > eps).any() or under.any():
+                ref = rest_pitch(arm, pbs[m[limb[2]]]) if e.startswith("foot") else None
+                # "back down" switches on with the floor contact: ramp it in over a few
+                # frames, but never below the floor on any frame
+                if (down > eps).any():
+                    down = np.minimum(_smooth_lift(down, ramp_r),
+                                      np.clip(low[:, UP] + lift - floor, 0.0, None))
+                raise_, turn = floor_plan(info["segs"][limb[2]][:, 0], low, dz - down, floor,
+                                          eps, 0.02 * s.tol_scale, ref)
+                # no smoothing of the raise: it follows the motion (continuous), and
+                # spreading it would lift a planted foot off the floor on the frames around.
+                # The knee/elbow is lifted by turning the bend plane, planned here and
+                # ramped in and out over a few frames (in 0.6 it switched on in one frame
+                # and the elbow popped). That turn does not move the foot or hand.
+                H = info["segs"][limb[0]][:, 0] + shift
+                K = info["segs"][limb[1]][:, 0] + shift
+                A = info["segs"][limb[2]][:, 0] + shift
+                T = A.copy()
+                T[:, UP] += raise_ - down
+                tw = mid_twist_plan(H, K, A, T, floor + 0.02 * s.tol_scale)
+                floors[e] = (limb, down, raise_, turn, ramp_signed(tw, ramp_r))
+        info["floor_limbs"] = sorted(floors)
+
+    for i, f in enumerate(frames):
+        scene.frame_set(f)
+        if np.any(shift[i]):
+            M = hips.matrix.copy()
+            M.translation = M.translation + Winv3 @ Vector(shift[i])
+            hips.matrix = M
+            context.view_layer.update()
+        _key_bone(hips, f)
+        for e, (limb, w, corr, end_pts, yaw_ref) in locks.items():
+            up_, lo_, end_ = (pbs[m[r]] for r in limb)
+            if w[i] > 0 and i in corr:
+                iv, cc = corr[i]
+                target = Vector(end_pts[i] + cc + shift[i] * np.array([0, 0, 1.0]))
+                end_rot_before = (W @ end_.matrix).to_quaternion()
+                two_bone_ik(context, arm, up_, lo_, end_, target, float(w[i]), soft=True)
+                if s.lock_rotation:
+                    # yaw only: the foot keeps its heel-toe roll, it just stops spinning
+                    dyaw = (yaw_ref[iv] - _yaw(end_rot_before) + np.pi) % (2 * np.pi) - np.pi
+                    q = Quaternion((0.0, 0.0, 1.0), dyaw * float(w[i])) @ end_rot_before
+                    Mw = W @ end_.matrix
+                    _set_world(arm, end_, Matrix.LocRotScale(Mw.translation, q, Mw.to_scale()))
+                    context.view_layer.update()
+            for pb in (up_, lo_, end_):
+                _key_bone(pb, f)
+        for e, (limb, down, raise_, turn, tw) in floors.items():
+            up_, lo_, end_ = (pbs[m[r]] for r in limb)
+            apply_floor(context, arm, up_, lo_, end_, floor, float(raise_[i] - down[i]),
+                        float(turn[i]), eps, 0.02 * s.tol_scale, float(tw[i]))
+            for pb in (up_, lo_, end_):     # every frame, so the keys stay continuous
+                _key_bone(pb, f)
+    scene.frame_set(frames[0])
+    return info
+
+
+def gravity_after(context, arm, m, s, flights):
+    """Re-sample and fit g on each corrected flight (quality check)."""
+    frames, segs, eff, mats = sample(context, arm, m, s)
+    com, _ = mass.centre_of_mass(segs, s.body_mass, extras(m, s))
+    out = []
+    for r in flights:
+        a, b = r["takeoff"], r["landing"]
+        out.append(flight.estimate_gravity(com, a, b, s.fps, UP) / s.tol_scale)
+    return out, com, eff
+
+
+# ---------------------------------------------------------------- display
+
+def draw_path(name, pts, color=(1, 0.5, 0, 1)):
+    cu = bpy.data.curves.get(name) or bpy.data.curves.new(name, "CURVE")
+    cu.splines.clear()
+    cu.dimensions = "3D"
+    cu.bevel_depth = 0.006
+    sp = cu.splines.new("POLY")
+    sp.points.add(len(pts) - 1)
+    for p, v in zip(sp.points, pts):
+        p.co = (v[0], v[1], v[2], 1)
+    ob = bpy.data.objects.get(name)
+    if ob is None:
+        ob = bpy.data.objects.new(name, cu)
+        bpy.context.scene.collection.objects.link(ob)
+    ob.color = color
+    ob.hide_select = True
+    return ob
+
+
+def put_markers(scene, info):
+    for mk in [mk for mk in scene.timeline_markers if mk.name.startswith("CL ")]:
+        scene.timeline_markers.remove(mk)
+    fr = info["frames"]
+    for e, c in info["contacts"].items():
+        tag = e.replace("foot_", "F").replace("hand_", "H")
+        for a, b in contacts.intervals(c):
+            scene.timeline_markers.new(f"CL {tag}v", frame=fr[a])
+            scene.timeline_markers.new(f"CL {tag}^", frame=fr[b])
+    for r in info["flights"]:
+        if r["too_hard"]:
+            scene.timeline_markers.new("CL !push", frame=fr[r["takeoff"]])
+    for f, d in info["balance"][:50]:
+        scene.timeline_markers.new("CL !bal", frame=fr[f])
+
+
+def report_text(info, g_after=None):
+    fr = info["frames"]
+    k_cm = 100.0 * info.get("m_per_bu", 1.0)     # Blender units -> cm
+    lines = ["Cascadeur Lite report", ""]
+    if info.get("cm_guess"):
+        lines.append("note: rig looks like it is in centimetres (leg > 5 m); "
+                     "treated 1 unit = 1 cm. Import BVH with scale 0.01 to avoid this.")
+    if info.get("hint_src"):
+        lines.append(f"foot contacts taken from Kimodo: {info['hint_src']}")
+    if info.get("hint_note"):
+        lines.append("WARNING: " + info["hint_note"])
+    for e, c in info["contacts"].items():
+        iv = contacts.intervals(c)
+        lines.append(f"{e}: {len(iv)} contacts " +
+                     ", ".join(f"{fr[a]}-{fr[b]}" for a, b in iv) +
+                     f"; worst slide {info['slide'][e] * k_cm:.1f} cm")
+    g = info.get("ground")
+    if g is not None and g.any():
+        spans = ", ".join(f"{fr[a]}-{fr[b]}" for a, b in contacts.intervals(g))
+        lines.append(f"body on the ground (fall, roll, knee): {spans}; counted as support, "
+                     "no flight fix there")
+    for a, b in info.get("falls", []):
+        lines.append(f"fall {fr[a]}->{fr[b]} lands on the body: not a jump, left as is")
+    gaps = info.get("gaps") or []
+    if gaps:
+        shown = ", ".join(f"{fr[a]}-{fr[b]}" for a, b, _, _ in gaps[:8]) + (" ..." if len(gaps) > 8 else "")
+        lines.append(f"short gaps between steps, not flights (shorter than the flight minimum or a "
+                     f"foot near the floor), left as is: {len(gaps)} ({shown})")
+    if info.get("floor"):
+        fl = info["floor"]
+        lines.append(f"floor: body lifted up to {fl['max'] * k_cm:.1f} cm on {fl['frames']} frames "
+                     f"(it went under the floor)")
+    if info.get("flight_sink"):
+        lines.append(f"WARNING: on the physics arc the feet dip {info['flight_sink'] * k_cm:.1f} cm under "
+                     f"the floor in the air: tuck the legs there or make the jump longer")
+    if info.get("floor_limbs"):
+        lines.append("floor: fixed on the limb, body not lifted for it (knee/elbow bends away, "
+                     "foot/hand turns or rises; a planted foot stays down): "
+                     + ", ".join(info["floor_limbs"]))
+    for k, r in enumerate(info["flights"]):
+        if r.get("skip_reason") == "low_hop":
+            lines.append(f"flight {fr[r['takeoff']]}->{fr[r['landing']]}: NOT put on the physics arc, "
+                         f"the hop is lower than physics ({r['apex_anim'] * k_cm:.0f} cm vs "
+                         f"{r['apex_phys'] * k_cm:.0f} cm for {r['air_time']:.2f}s in the air): the arc "
+                         f"would push the planted feet into the floor at push-off and landing; "
+                         f"left as animated (a run stride; for a real jump shorten the air time "
+                         f"to {r['frames_for_anim_apex']:.0f} frames)")
+            continue
+        if r.get("skip_reason"):
+            lines.append(f"flight {fr[r['takeoff']]}->{fr[r['landing']]}: NOT put on the physics arc, "
+                         f"the feet would go {r['skipped'] * k_cm:.1f} cm under the floor; "
+                         f"left as animated (tuck the legs or lengthen the air time to fix it)")
+            continue
+        lines.append(
+            f"flight {fr[r['takeoff']]}->{fr[r['landing']]}: air {r['air_time']:.2f}s, "
+            f"apex anim {r['apex_anim'] * k_cm:.0f} cm vs physics {r['apex_phys'] * k_cm:.0f} cm; "
+            f"for the anim apex the air time should be {r['air_time_for_anim_apex']:.2f}s "
+            f"({r['frames_for_anim_apex']:.0f} frames); extra push {r['takeoff_extra_g']:.1f} g, "
+            f"landing {r['landing_extra_g']:.1f} g" + ("  << TOO HARD" if r["too_hard"] else ""))
+        if g_after and k < len(g_after):
+            lines.append(f"   after fix: fitted g = {g_after[k]:.2f} m/s^2")
+    for s_, e_ in info["open_air"]:
+        lines.append(f"air at clip edge {fr[s_]}-{fr[e_]}: not corrected (no take-off or landing)")
+    if info["balance"]:
+        lines.append(f"off-balance still frames: {len(info['balance'])} "
+                     f"(first {fr[info['balance'][0][0]]}, worst "
+                     f"{max(d for _, d in info['balance']) * k_cm:.0f} cm)")
+    else:
+        lines.append("balance: ok on still frames")
+    return "\n".join(lines)

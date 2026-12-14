@@ -1,0 +1,66 @@
+{
+ "step": {
+  "mode": "step",
+  "lowest_cm": -9.0,
+  "lowest_bone": "LeftToeEnd",
+  "frames_under_2cm": 8,
+  "under_span": [
+   13,
+   20
+  ],
+  "leg_ext_start": 0.923,
+  "leg_ext_end": 0.832,
+  "range": [
+   13,
+   55
+  ]
+ },
+ "fall": {
+  "mode": "fall",
+  "lowest_cm": -14.4,
+  "lowest_bone": "RightForeArm",
+  "frames_under_2cm": 34,
+  "under_span": [
+   13,
+   55
+  ],
+  "leg_ext_start": 0.923,
+  "leg_ext_end": 0.885,
+  "range": [
+   13,
+   55
+  ]
+ },
+ "fall_side": {
+  "mode": "fall",
+  "lowest_cm": -13.2,
+  "lowest_bone": "RightHandIndexEnd",
+  "frames_under_2cm": 34,
+  "under_span": [
+   13,
+   55
+  ],
+  "leg_ext_start": 0.929,
+  "leg_ext_end": 0.885,
+  "range": [
+   13,
+   55
+  ]
+ },
+ "fall_fwd": {
+  "mode": "fall",
+  "lowest_cm": -16.9,
+  "lowest_bone": "LeftForeArm",
+  "frames_under_2cm": 37,
+  "under_span": [
+   13,
+   55
+  ],
+  "leg_ext_start": 0.878,
+  "leg_ext_end": 0.885,
+  "range": [
+   13,
+   55
+  ]
+ }
+}

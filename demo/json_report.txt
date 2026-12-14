@@ -1,0 +1,4 @@
+A every frame, no contacts: 70 keys; worst bone error 2.73 mm (shin_L f68)
+B auto 10 keys at [1, 12, 20, 21, 28, 35, 36, 37, 40, 70] (locked [1, 20, 21, 35, 36, 37, 40, 70]), JSON curve error 6.9 cm; on the rig worst effector 6.9 cm (hips f52); foot slide 2.5 cm -> 0.0 mm
+C thrust via API: frames 30, unreached {'hand_L': {'m': 0.186, 'frame': 30}, 'hand_R': {'m': 0.1858, 'frame': 12}}; contacts after import {'foot_L': [[1, 3], [11, 30]], 'foot_R': [[1, 30]]}; re-export 6 keys at [1, 3, 7, 11, 20, 30]; resample to 5 -> [1, 3, 5, 11, 30]
+C pose template shield_bash at frame 40: reach error {'foot_L': 0.0, 'foot_R': 0.0, 'hand_L': 0.158, 'hand_R': 0.0}

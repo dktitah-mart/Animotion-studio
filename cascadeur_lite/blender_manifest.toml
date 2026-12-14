@@ -1,0 +1,16 @@
+schema_version = "1.0.0"
+
+id = "cascadeur_lite"
+version = "0.7.0"
+name = "Cascadeur Lite"
+tagline = "Physics clean-up, IK/FK rig and hit reactions for animation"
+maintainer = "Vladimir"
+type = "add-on"
+tags = ["Animation", "Rigging"]
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Import Kimodo BVH, GLB and NPZ, read and write JSON animation"

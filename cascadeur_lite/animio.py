@@ -1,0 +1,485 @@
+"""Blender side of the JSON format: FK keys <-> 6 control points.
+
+export_anim: samples the armature and writes a "cascadeur-lite/anim"
+dict (keys at the action's own key frames, every frame, or a chosen
+number of keys picked by core.animjson.reduce_keys).
+import_anim: poses the armature from the JSON with analytic two-bone IK
+(knee/elbow toward the "pole" points) and writes plain FK keys, at the
+key frames only or on every frame.
+"""
+import bpy
+import numpy as np
+from mathutils import Matrix, Quaternion, Vector
+
+from . import solver
+from .core import animjson as aj
+from .core import contacts as ccontacts
+from .mapping import LIMBS
+
+END_OF = {"leg_L": "foot_L", "leg_R": "foot_R", "arm_L": "hand_L", "arm_R": "hand_R"}
+MARK = "CLJ "
+
+
+def _pb(arm, m, role):
+    name = m.get(role)
+    return arm.pose.bones.get(name) if name else None
+
+
+def _clavicle(arm, m, side):
+    """(clavicle, upper arm) when the arm hangs off its own clavicle bone,
+    else (None, upper arm). The shoulder point is the upper arm's head."""
+    up = _pb(arm, m, "upper_arm_" + side)
+    if up is None or up.parent is None:
+        return None, up
+    body = {m.get(r) for r in ("chest", "spine", "neck", "hips")}
+    return (None if up.parent.name in body else up.parent), up
+
+
+def _world(arm, pb):
+    return arm.matrix_world @ pb.matrix
+
+
+def _set_world(arm, pb, Mw):
+    pb.matrix = arm.matrix_world.inverted() @ Mw
+
+
+def leg_length(arm, m):
+    b = arm.data.bones
+    n = [m.get("thigh_L"), m.get("shin_L")]
+    if not all(x and x in b for x in n):
+        return None
+    return float(sum(b[x].length for x in n) * max(arm.matrix_world.to_scale()))
+
+
+def proportions(arm, m):
+    """{"hip_drop", "ankle_height", "arm_length"} of the rest pose, in metres (see aj.adapt_proportions)."""
+    W = arm.matrix_world
+    b = arm.data.bones
+    out = {}
+    top = next((m[r] for r in ("chest", "spine", "neck", "head") if m.get(r) in b), None)
+    if m.get("hips") in b and top and all(m.get(r) in b for r in ("thigh_L", "thigh_R")):
+        H = W @ b[m["hips"]].head_local
+        u = (W @ b[top].head_local) - H
+        if u.length > 1e-6:
+            u.normalize()
+            J = ((W @ b[m["thigh_L"]].head_local) + (W @ b[m["thigh_R"]].head_local)) * 0.5
+            out["hip_drop"] = round(float((J - H).dot(u)), 5)
+    hs = [solver.rest_ankle_height(arm, arm.pose.bones[m[f]]) for f in ("foot_L", "foot_R")
+          if m.get(f) in arm.pose.bones]
+    if hs:
+        out["ankle_height"] = round(float(np.mean(hs)), 5)
+    # shoulder to wrist along the arm (upper arm + forearm), for the hit reaction's arm paths
+    al = []
+    for sd in ("L", "R"):
+        r = [m.get(f"{x}_{sd}") for x in ("upper_arm", "forearm", "hand")]
+        if all(n in b for n in r):
+            pts = [W @ b[n].head_local for n in r]
+            al.append((pts[1] - pts[0]).length + (pts[2] - pts[1]).length)
+    if al:
+        out["arm_length"] = round(float(np.mean(al)), 5)
+    return out
+
+
+def rest_quats(arm, m, names):
+    """World rotation of each role's bone in the rest pose."""
+    W = arm.matrix_world
+    out = {}
+    for n in names:
+        pb = _pb(arm, m, n)
+        if pb is not None:
+            out[n] = (W @ pb.bone.matrix_local).to_quaternion()
+    return out
+
+
+def q_to_rest(dense_q, rest):
+    """World rotations -> rotations relative to the rest pose (q_pose = q_rel @ q_rest).
+    The same q_rel on another rig turns its bone the same way from its own rest pose, so
+    rigs with other bone rolls or axes (MetaHuman, Mixamo, SOMA) get the same foot."""
+    out = {}
+    for n, qq in dense_q.items():
+        if n not in rest:
+            continue
+        Ri = rest[n].inverted()
+        a = np.array([list(Quaternion(v) @ Ri) for v in qq])
+        for i in range(1, len(a)):
+            if np.dot(a[i], a[i - 1]) < 0:
+                a[i] = -a[i]
+        out[n] = a
+    return out
+
+
+def q_from_rest(doc, arm, m):
+    """Doc with "q_space": "rest" -> world rotations for this armature (in place)."""
+    if doc.get("q_space") != "rest":
+        return doc
+    rest = rest_quats(arm, m, aj.POINTS)
+    for k in doc["keys"]:
+        Q = k.get("q")
+        if not Q:
+            continue
+        k["q"] = {n: [round(float(x), 6) for x in (Quaternion(v) @ rest[n])]
+                  for n, v in Q.items() if n in rest}
+    doc["q_space"] = "world"
+    return doc
+
+
+# ------------------------------------------------------------------ export
+
+def _read_frame(arm, m):
+    W = arm.matrix_world
+    p, q, pole = {}, {}, {}
+    for name in aj.POINTS:
+        if name.startswith("shoulder_"):
+            clav, up = _clavicle(arm, m, name[-1])
+            if clav is not None:
+                p[name] = list(W @ up.head)
+            continue
+        pb = _pb(arm, m, name)
+        if pb is None:
+            continue
+        Mw = W @ pb.matrix
+        p[name] = list(Mw.translation)
+        qq = Mw.to_quaternion()
+        q[name] = [qq.w, qq.x, qq.y, qq.z]
+    for limb, roles in LIMBS.items():
+        pb = _pb(arm, m, roles[1])
+        if pb is not None:
+            pole[limb] = list(W @ pb.head)
+    return p, q, pole
+
+
+def _action_key_frames(arm, a, b):
+    ad = arm.animation_data
+    if not ad or not ad.action:
+        return []
+    out = set()
+    for fc in _fcurves(ad):
+        for kp in fc.keyframe_points:
+            f = int(round(kp.co[0]))
+            if a <= f <= b:
+                out.add(f)
+    return sorted(out)
+
+
+def _fcurves(ad):
+    act = ad.action
+    fcs = getattr(act, "fcurves", None)
+    if fcs is not None and len(fcs):
+        return list(fcs)
+    out = []   # Blender 4.4+ layered actions
+    for layer in getattr(act, "layers", []):
+        for strip in layer.strips:
+            for bag in getattr(strip, "channelbags", []):
+                out.extend(bag.fcurves)
+    return out
+
+
+def export_anim(context, arm, m, keys="action", n_keys=None, tol=None,
+                include_q=True, contacts=True, frame_range=None, peaks=True):
+    """keys: "action" (the action's own key frames), "all" (every frame)
+    or "auto" (pick n_keys keys, or as few as keep the error under tol m).
+    Returns (doc, info)."""
+    scene = context.scene
+    a, b = frame_range or (scene.frame_start, scene.frame_end)
+    fps = scene.render.fps / scene.render.fps_base
+    frames = list(range(a, b + 1))
+    dense = {"frames": np.array(frames, float), "p": {}, "q": {}, "pole": {}}
+    for i, f in enumerate(frames):
+        scene.frame_set(f)
+        p, q, pole = _read_frame(arm, m)
+        for field, src in (("p", p), ("q", q), ("pole", pole)):
+            for n, v in src.items():
+                dense[field].setdefault(n, np.zeros((len(frames), 4 if field == "q" else 3)))[i] = v
+    if not include_q:
+        dense["q"] = {}
+    # rotations are stored relative to this rig's rest pose ("q_space": "rest"): world
+    # rotations carry the bone's own axes, and on a rig with other bone rolls (0.6 on
+    # mh_roman_3) the feet turned and came up 7-8 cm short
+    dense["q"] = q_to_rest(dense["q"], rest_quats(arm, m, list(dense["q"])))
+    doc = aj.new_doc(fps=round(fps, 4), frame_range=(a, b), leg_length=leg_length(arm, m),
+                     name=arm.name)
+    if dense["q"]:
+        doc["q_space"] = "rest"
+    doc.setdefault("rig", {})["armature"] = arm.name
+    doc["rig"]["bones"] = {r: m[r] for r in aj.POINTS if r in m}
+    doc["rig"].update(proportions(arm, m))
+    doc["keys"] = [aj.key_from_dense(dense, i) for i in range(len(frames))]
+    info = {"contacts_from": None}
+    if contacts:
+        try:
+            s = solver.Settings(scene)
+            s.frame_start, s.frame_end = a, b
+            an = solver.analyze(context, arm, m, s)
+            fr = an["frames"]
+            doc["contacts"] = {e: [[fr[s_], fr[e_]] for s_, e_ in ccontacts.intervals(c)]
+                               for e, c in an["contacts"].items()}
+            info["contacts_from"] = an.get("hint_src") or "detected"
+        except Exception as exc:   # export still works without contacts
+            info["contacts_error"] = str(exc)
+    doc["events"] = read_events(scene, a, b)
+    if keys == "all":
+        pass
+    elif keys == "auto":
+        doc, rinfo = aj.reduce_keys(doc, n_keys, tol, peaks)
+        info.update(rinfo)
+    else:
+        kf = set(_action_key_frames(arm, a, b)) | {a, b}
+        doc["keys"] = [k for k in doc["keys"] if k["frame"] in kf]
+    info["keys"] = len(doc["keys"])
+    scene.frame_set(a)
+    return doc, info
+
+
+def read_events(scene, a, b):
+    out = []
+    for mk in scene.timeline_markers:
+        if mk.name.startswith(MARK) and a <= mk.frame <= b:
+            body = mk.name[len(MARK):]
+            typ, _, point = body.partition(":")
+            ev = {"frame": mk.frame, "type": typ}
+            if point:
+                ev["point"] = point
+            out.append(ev)
+    return sorted(out, key=lambda e: e["frame"])
+
+
+# ------------------------------------------------------------------ import
+
+def _forward(arm, hips):
+    """World forward of the character (rest faces -Y), flattened."""
+    R = (arm.matrix_world @ hips.matrix).to_3x3() @ \
+        (arm.matrix_world @ hips.bone.matrix_local).to_3x3().inverted()
+    f = R @ Vector((0, -1, 0))
+    f.z = 0
+    return f.normalized() if f.length > 1e-6 else Vector((0, -1, 0))
+
+
+def _default_pole(limb, H, T, fwd):
+    mid = (H + T) * 0.5
+    if limb.startswith("leg"):
+        return mid + fwd * 0.5
+    return mid - fwd * 0.4 + Vector((0, 0, -0.2))
+
+
+def _key(pb, f):
+    solver._key_bone(pb, f)
+
+
+FLOOR_MARGIN = 0.03   # knees and elbows keep this far above the floor (joint radius)
+
+
+def _lowest(arm):
+    W = arm.matrix_world
+    return min((W @ pb.head).z for pb in arm.pose.bones)
+
+
+def _lifted(key, dz, keep=()):
+    """The key with the body raised by dz. Foot and hand points in `keep` (on the floor)
+    stay where they are and the limb reaches down to them; poles go up with the body."""
+    out = {k: v for k, v in key.items()}
+    ends = set(keep)
+    if key.get("p"):
+        out["p"] = {n: (list(v) if n in ends else [v[0], v[1], v[2] + dz])
+                    for n, v in key["p"].items()}
+    if key.get("pole"):
+        out["pole"] = {n: [v[0], v[1], v[2] + dz] for n, v in key["pole"].items()}
+    return out
+
+
+def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _lift=0.0):
+    """Pose the armature from one key ({"p", "q", "pole"}). Returns the
+    reach error per effector in metres (0 when the point was reached).
+    floor: world height nothing may go under: knees and elbows bend away from
+    it, and if a joint is still under it the whole pose is lifted (once)."""
+    if frame is not None:
+        context.scene.frame_set(int(frame))
+    f = context.scene.frame_current
+    W = arm.matrix_world
+    P = key.get("p") or {}
+    Q = key.get("q") or {}
+    POLE = key.get("pole") or {}
+    touched = []
+    hips = _pb(arm, m, "hips")
+    if hips is not None and ("hips" in P or "hips" in Q):
+        Mw = _world(arm, hips)
+        loc = Vector(P["hips"]) if "hips" in P else Mw.translation
+        rot = Quaternion(Q["hips"]) if "hips" in Q else Mw.to_quaternion()
+        _set_world(arm, hips, Matrix.LocRotScale(loc, rot, Mw.to_scale()))
+        context.view_layer.update()
+        touched.append(hips)
+    chest = _pb(arm, m, "chest")
+    spine = _pb(arm, m, "spine")
+    if chest is not None and "chest" in P and spine is not None and spine != chest:
+        S = W @ spine.head
+        C = W @ chest.head
+        tgt = Vector(P["chest"])
+        if (C - S).length > 1e-6 and (tgt - S).length > 1e-6:
+            solver._rotate_about(arm, spine, S, (C - S).rotation_difference(tgt - S))
+            context.view_layer.update()
+            touched.append(spine)
+    if chest is not None and "chest" in Q:
+        Mw = _world(arm, chest)
+        _set_world(arm, chest, Matrix.LocRotScale(Mw.translation, Quaternion(Q["chest"]),
+                                                  Mw.to_scale()))
+        context.view_layer.update()
+        touched.append(chest)
+    head = _pb(arm, m, "head")
+    neck = _pb(arm, m, "neck") or chest
+    if "head" in P and head is not None and neck is not None and neck != head:
+        # aim the neck so the head joint points at the head point (direction only)
+        N = W @ neck.head
+        Hh = W @ head.head
+        tgt = Vector(P["head"])
+        if (Hh - N).length > 1e-6 and (tgt - N).length > 1e-6:
+            solver._rotate_about(arm, neck, N, (Hh - N).rotation_difference(tgt - N))
+            context.view_layer.update()
+            touched.append(neck)
+    for side in ("L", "R"):
+        # aim the clavicle so the shoulder joint goes to the shoulder point
+        clav, up = _clavicle(arm, m, side)
+        if "shoulder_" + side in P and clav is not None:
+            C = W @ clav.head
+            S = W @ up.head
+            tgt = Vector(P["shoulder_" + side])
+            if (S - C).length > 1e-6 and (tgt - C).length > 1e-6:
+                solver._rotate_about(arm, clav, C, (S - C).rotation_difference(tgt - C))
+                context.view_layer.update()
+                touched.append(clav)
+    fwd = _forward(arm, hips) if hips is not None else Vector((0, -1, 0))
+    reach = {}
+    for limb, roles in LIMBS.items():
+        end_name = END_OF[limb]
+        bones = [_pb(arm, m, r) for r in roles]
+        if any(b is None for b in bones):
+            continue
+        up_, lo_, end_ = bones
+        if end_name in P:
+            T = Vector(P[end_name])
+            H = W @ up_.head
+            pole = Vector(POLE[limb]) if limb in POLE else None
+            solver.two_bone_ik(context, arm, up_, lo_, end_, T, 1.0, pole=pole,
+                               fallback_pole=_default_pole(limb, H, T, fwd),
+                               floor=None if floor is None else floor + FLOOR_MARGIN)
+            reach[end_name] = float(((W @ end_.head) - T).length)
+            touched += [up_, lo_]
+        if (end_name not in Q and end_name in P and floor is not None
+                and limb.startswith("leg")):
+            # no foot rotation in the key: a foot down at the floor stands flat (as in the
+            # rest pose) instead of keeping whatever turn the bone had before
+            if P[end_name][2] < floor + solver.rest_ankle_height(arm, end_) + 0.05:
+                solver.set_pitch(context, arm, end_, solver.rest_pitch(arm, end_))
+                touched.append(end_)
+        if end_name in Q:
+            Mw = _world(arm, end_)
+            _set_world(arm, end_, Matrix.LocRotScale(Mw.translation, Quaternion(Q[end_name]),
+                                                     Mw.to_scale()))
+            context.view_layer.update()
+        if end_name in P or end_name in Q:
+            touched.append(end_)
+    flat_sink, on_floor = 0.0, []
+    if floor is not None:
+        # toes, knees, hands and fingers under the floor are fixed on the limb (the foot or
+        # hand turns or rises, the knee or elbow bends away). Only the trunk, or a foot
+        # standing flat under the floor (the whole pose sank), lifts the whole pose.
+        for limb, roles in LIMBS.items():
+            bones = [_pb(arm, m, r) for r in roles]
+            if any(b is None for b in bones):
+                continue
+            ref = solver.rest_pitch(arm, bones[2]) if limb.startswith("leg") else None
+            moved, fs = solver.floor_limb(context, arm, *bones, floor, ref_pitch=ref,
+                                          raise_flat=_lift != 0.0)
+            if moved:
+                touched += bones
+            flat_sink = max(flat_sink, fs)
+            if fs <= 0.0:
+                on_floor.append((END_OF[limb], solver.limb_tip(arm, bones[2]).z - floor))
+    if floor is not None and _lift == 0.0:
+        dz = max(floor - solver.trunk_low_live(arm, m), flat_sink)
+        if dz > 0.005:
+            # feet and hands down near the floor stay there (a lying body's legs do not
+            # hang in the air when the trunk is lifted off the floor)
+            keep = ([e for e, h in on_floor if h < max(FLOOR_MARGIN, dz)]
+                    if flat_sink <= 0.0 else [])
+            r = apply_pose(context, arm, m, _lifted(key, dz, keep), None, insert_keys, floor, dz)
+            r["_floor_lift"] = dz
+            return r
+    if insert_keys:
+        for pb in dict.fromkeys(touched):
+            _key(pb, f)
+    return reach
+
+
+def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
+                set_range=True, markers=True, new_action=True, retarget=True):
+    """frames: "keys" writes FK keys only on the JSON key frames (Blender
+    interpolates between them), "all" evaluates the JSON curves on every
+    frame (contacts held exactly). Returns a report dict."""
+    doc = aj.load(doc)
+    problems = aj.validate(doc)
+    if problems:
+        raise ValueError("; ".join(problems))
+    scale = 1.0
+    src_leg = (doc.get("rig") or {}).get("leg_length")
+    dst_leg = leg_length(arm, m)
+    if retarget and src_leg and dst_leg and abs(dst_leg / src_leg - 1) > 0.02:
+        scale = dst_leg / src_leg
+        doc = aj.scale_doc(doc, scale)
+    prop = {}
+    if retarget:
+        doc, prop = aj.adapt_proportions(doc, proportions(arm, m))
+    doc = q_from_rest(doc, arm, m)
+    scene = context.scene
+    a, b = aj.frame_range(doc)
+    if set_range:
+        scene.frame_start, scene.frame_end = a, b
+        fps = float(doc.get("fps", 30))
+        scene.render.fps, scene.render.fps_base = round(fps), round(fps) / fps
+    if arm.animation_data is None:
+        arm.animation_data_create()
+    if new_action:   # never overwrite the user's action; old one stays in the file
+        old = arm.animation_data.action
+        act = bpy.data.actions.new(doc.get("name") or "CL_json")
+        if old is not None:
+            act.use_fake_user = False
+            old.use_fake_user = True
+        arm.animation_data.action = act
+    if frames == "all":
+        dense = aj.evaluate(doc)
+        todo = [(int(round(f)), aj.key_from_dense(dense, i)) for i, f in enumerate(dense["frames"])]
+    else:
+        todo = [(int(k["frame"]), k) for k in aj.sorted_keys(doc)]
+    worst = {}
+    p = getattr(scene, "cascadeur_lite", None)
+    floor = p.floor_height if p is not None and getattr(p, "fix_floor", False) else None
+    if floor is not None:
+        floor = floor / (scene.unit_settings.scale_length or 1.0)
+    lifted = []
+    for f, k in todo:
+        r = apply_pose(context, arm, m, k, frame=f, floor=floor)
+        if "_floor_lift" in r:
+            lifted.append((f, r.pop("_floor_lift")))
+        for e, d in r.items():
+            if d > worst.get(e, (0, None))[0]:
+                worst[e] = (d, f)
+    if write_contacts and doc.get("contacts"):
+        fr = list(range(a, b + 1))
+        masks = aj.contact_masks(doc, fr)
+        feet = {e: v for e, v in masks.items() if e.startswith("foot")}
+        if feet:
+            solver.write_hints(arm, a, feet, doc.get("name", "json") + ".json")
+    if markers:
+        for mk in [mk for mk in scene.timeline_markers if mk.name.startswith(MARK)]:
+            scene.timeline_markers.remove(mk)
+        for ev in doc.get("events") or []:
+            name = MARK + ev["type"] + (":" + ev["point"] if ev.get("point") else "")
+            scene.timeline_markers.new(name, frame=int(ev["frame"]))
+    scene.frame_set(a)
+    rep_floor = None
+    if lifted:
+        rep_floor = {"frames": len(lifted), "max_m": round(max(d for _, d in lifted), 4),
+                     "span": [lifted[0][0], lifted[-1][0]]}
+    return {"frames_written": len(todo), "mode": frames, "scale": round(scale, 4),
+            "proportions": prop,
+            "floor_lift": rep_floor,
+            "unreached": {e: {"m": round(d, 4), "frame": f} for e, (d, f) in worst.items()
+                          if d > 0.01}}

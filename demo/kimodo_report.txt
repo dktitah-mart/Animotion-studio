@@ -1,0 +1,18 @@
+Cascadeur Lite report
+
+foot contacts taken from Kimodo: kimodo_jump.npz
+foot_L: 2 contacts 1-20, 36-70; worst slide 0.0 cm
+foot_R: 2 contacts 1-20, 36-70; worst slide 0.0 cm
+flight 20->36: air 0.53s, apex anim 35 cm vs physics 35 cm; for the anim apex the air time should be 0.53s (16 frames); extra push 3.1 g, landing 1.5 g  << TOO HARD
+   after fix: fitted g = 9.81 m/s^2
+balance: ok on still frames
+
+--- imported at scale 1 (cm fallback) ---
+Cascadeur Lite report
+
+note: rig looks like it is in centimetres (leg > 5 m); treated 1 unit = 1 cm. Import BVH with scale 0.01 to avoid this.
+foot_L: 2 contacts 1-20, 36-70; worst slide 0.0 cm
+foot_R: 2 contacts 1-20, 36-70; worst slide 0.0 cm
+flight 20->36: air 0.53s, apex anim 35 cm vs physics 35 cm; for the anim apex the air time should be 0.53s (16 frames); extra push 3.1 g, landing 1.5 g  << TOO HARD
+   after fix: fitted g = 9.81 m/s^2
+balance: ok on still frames

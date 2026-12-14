@@ -1,0 +1,16 @@
+BEFORE
+Cascadeur Lite report
+
+foot_L: 2 contacts 1-20, 36-70; worst slide 2.5 cm
+foot_R: 2 contacts 1-20, 36-70; worst slide 2.5 cm
+flight 20->36: air 0.53s, apex anim 57 cm vs physics 35 cm; for the anim apex the air time should be 0.68s (20 frames); extra push 5.9 g, landing 4.3 g  << TOO HARD
+balance: ok on still frames
+
+AFTER
+Cascadeur Lite report
+
+foot_L: 2 contacts 1-20, 36-70; worst slide 0.0 cm
+foot_R: 2 contacts 1-20, 36-70; worst slide 0.0 cm
+flight 20->36: air 0.53s, apex anim 35 cm vs physics 35 cm; for the anim apex the air time should be 0.53s (16 frames); extra push 2.9 g, landing 1.5 g
+   after fix: fitted g = 9.81 m/s^2
+balance: ok on still frames
