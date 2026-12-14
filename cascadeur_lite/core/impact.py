@@ -97,6 +97,8 @@ def _outside_torso(p, hips, head, r, out_dir):
 
 
 HEAD_MAX = math.radians(15)     # head against the chest in a sway or step reaction
+HEAD_RATE = math.radians(150)   # how fast that lag may change (degrees a second)
+NECK_AT = 0.65                  # the neck joint, as a share of chest -> head (SOMA 0.66)
 
 
 def _seg_closest(p0, p1, q0, q1):
@@ -135,12 +137,14 @@ def _elbow(S, H, pole, l1, l2):
     return S + u * a + bend * h, S + u * dist
 
 
-def _arm_clear(S, H, pole, hips, head, l1, l2, r, out_dir, back=None, floor=None):
+def _arm_clear(S, H, pole, hips, head, l1, l2, r, out_dir, back=None, floor=None, back_room=0.0):
     """Keep the whole arm out of the torso: the forearm (elbow to wrist) stays at least r
     from the hips-head line and the elbow and wrist do not go behind the back (more than a
     few cm behind the chest plane, `back` is the unit back normal, None to skip). The wrist
     stays within reach. floor: lowest height for the pole (the floor itself is left to the
-    solver). Returns (wrist target, pole point)."""
+    solver). back_room: extra depth allowed behind the back (grows smoothly as the body
+    turns onto its back, so the limit never switches off in one frame). Returns (wrist
+    target, pole point)."""
     H = np.asarray(H, float).copy()
     pole = np.asarray(pole, float).copy()
     reach = 0.985 * (l1 + l2)
@@ -173,7 +177,7 @@ def _arm_clear(S, H, pole, hips, head, l1, l2, r, out_dir, back=None, floor=None
         if back is not None:
             c = (hips + 2 * head) / 3.0
             for X in (E, W_):
-                b = float(np.dot(X - c, back)) - 0.06 * r / 0.2
+                b = float(np.dot(X - c, back)) - 0.06 * r / 0.2 - back_room
                 if b > 0.0:
                     E, W_ = E - back * b, W_ - back * b
                     moved = True
@@ -192,6 +196,94 @@ def _arm_clear(S, H, pole, hips, head, l1, l2, r, out_dir, back=None, floor=None
     if floor is not None:
         H[2] = max(H[2], floor)
     return H, pole
+
+
+def _turn_limited(a, b, amax):
+    """Unit vector a turned toward unit vector b by at most amax."""
+    ang = math.acos(float(np.clip(a @ b, -1.0, 1.0)))
+    if ang <= amax:
+        return b
+    ax = np.cross(a, b)
+    if float(np.linalg.norm(ax)) < 1e-9:
+        return b
+    return _rot(ax / float(np.linalg.norm(ax)), amax) @ a
+
+
+def _smooth_arms(out, pol, rot_tr, frames, t0, fps, k, reach, B, hips, mode, l1=None, l2=None):
+    """Hands and elbows move smoothly against the chest: the per-frame torso and back pushes
+    could move a hand 10-20 cm in one frame, and the shoulder snapped 28-45 degrees.
+    First a Gaussian over about 0.1 s in the chest frame from the reaction start on (the
+    frames before stay as they are and blend the start in); then the hand and the upper arm
+    (shoulder to elbow, what a rig reads as the shoulder angle) turn around the shoulder no
+    faster than about 540 degrees a second."""
+    i0 = int(np.searchsorted(frames, t0))
+    n = len(frames)
+    if i0 >= n - 1:
+        return
+    sig = max(1.0, 1.5 * fps / 30.0)
+    rad = int(math.ceil(2.5 * sig))
+    w = np.exp(-0.5 * (np.arange(-rad, rad + 1) / sig) ** 2)
+    ch = out["chest"]
+    amax = math.radians(18.0) * 30.0 / fps
+    for h in ("hand_L", "hand_R"):
+        limb = "arm_" + h[-1]
+        for X in (out.get(h), pol.get(limb)):
+            if X is None:
+                continue
+            loc = np.einsum("nji,nj->ni", rot_tr, X - ch)        # R^T (x - chest)
+            sm = loc.copy()
+            for i in range(i0, n):
+                idx = np.clip(np.arange(i - rad, i + rad + 1), 0, n - 1)
+                sm[i] = (loc[idx] * w[:, None]).sum(0) / w.sum()
+            X[i0:] = ch[i0:] + np.einsum("nij,nj->ni", rot_tr[i0:], sm[i0:])
+        if h not in out:
+            continue
+        sh = "shoulder_" + h[-1]
+        S_ = np.array([(out["hips"][i] + rot_tr[i] @ (B[sh] - hips)) if sh in B else ch[i]
+                       for i in range(n)])
+        prev = None
+        for i in range(max(i0 - 1, 0), n):
+            v = rot_tr[i].T @ (out[h][i] - S_[i])
+            d = float(np.linalg.norm(v))
+            if d < 1e-9:
+                continue
+            u = v / d
+            if prev is not None and i >= i0:
+                u = _turn_limited(prev, u, amax)
+            prev = u
+            d = min(d, 0.985 * reach)
+            out[h][i] = S_[i] + rot_tr[i] @ (u * d)
+            if mode == "fall":
+                out[h][i][2] = max(out[h][i][2], 0.04 * k)
+        if limb not in pol or not (l1 and l2):
+            continue
+        prev = None
+        for i in range(max(i0 - 1, 0), n):
+            S, H = S_[i], out[h][i]
+            E, _ = _elbow(S, H, pol[limb][i], l1, l2)
+            d_loc = rot_tr[i].T @ _unit(E - S)
+            if prev is not None and i >= i0:
+                lim = _turn_limited(prev, d_loc, amax)
+                if float(lim @ d_loc) < 1.0 - 1e-9:
+                    # the elbow back on its circle, nearest the limited direction
+                    v = H - S
+                    dist = float(np.linalg.norm(v))
+                    u = v / dist if dist > 1e-9 else np.array([0.0, 0.0, -1.0])
+                    dc = min(max(dist, abs(l1 - l2) + 1e-4), l1 + l2 - 1e-4)
+                    a_ = (l1 * l1 - l2 * l2 + dc * dc) / (2 * dc)
+                    hh = math.sqrt(max(l1 * l1 - a_ * a_, 0.0))
+                    c = S + u * a_
+                    T = S + (rot_tr[i] @ lim) * l1
+                    bend = (T - c) - u * float((T - c) @ u)
+                    if float(np.linalg.norm(bend)) > 1e-9 and hh > 1e-6:
+                        bend = bend / float(np.linalg.norm(bend))
+                        E = c + bend * hh
+                        pol[limb][i] = E + bend * 0.3 * (l1 + l2)
+                        d_loc = rot_tr[i].T @ _unit(E - S)
+            prev = d_loc
+        if mode == "fall":
+            for i in range(i0, n):
+                pol[limb][i][2] = max(pol[limb][i][2], 0.03 * k)
 
 
 def _smooth(s):
@@ -598,6 +690,8 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
     before = aj.evaluate(victim, [x for x in frames if x < f]) if f > va else None
     bmask = aj.contact_masks(victim, frames)
 
+    rot_tr = np.repeat(np.eye(3)[None], len(frames), axis=0)
+    head_rel = 0.0
     for i, fr in enumerate(frames):
         if fr < f:
             for n in out:
@@ -625,8 +719,16 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
             # the head lags and overshoots the chest a little, but only up to HEAD_MAX against
             # it, and it comes back with the chest (0.6 let it follow 1.3 x the lean, and the
             # neck bent 60-75 degrees in a "step")
-            rel = float(np.clip(1.3 * lean(t - lag_h) - lean(t), -HEAD_MAX, HEAD_MAX))
-            P["head"] = P["chest"] + _rot(axis, rel) @ Rt @ (B["head"] - chest)
+            # 0.8: the head turns about the neck (about 2/3 of the way from the chest to the
+            # head), not about the chest: turned about the chest, 15 degrees there were 40-45
+            # at a rig's neck joint. The lag eases in (soft limit) and turns no faster than
+            # HEAD_RATE, so the impact frame has no neck jerk (0.7: 22 degrees in one frame).
+            raw = 1.3 * lean(t - lag_h) - lean(t)
+            raw = HEAD_MAX * math.tanh(raw / HEAD_MAX)
+            rmax = HEAD_RATE / fps
+            head_rel = head_rel + float(np.clip(raw - head_rel, -rmax, rmax))
+            nk = chest + NECK_AT * (B["head"] - chest)
+            P["head"] = P["chest"] + Rt @ ((nk - chest) + _rot(axis, head_rel) @ (B["head"] - nk))
             for h in ("hand_L", "hand_R"):
                 if h in B:
                     P[h] = hp + Ra @ (B[h] - hips)
@@ -708,6 +810,9 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
         # hands (and the elbows' poles) stay out of the torso: a hand travelling from the
         # guard to the floor beside the body must go round the chest, not through it
         Rtr = Rt
+        rot_tr[i] = Rtr
+        raw_h = {h: P[h].copy() for h in ("hand_L", "hand_R") if h in P}
+        raw_pole = {}
         for h in ("hand_L", "hand_R"):
             if h in P and fr >= t0:
                 side = 1 if h.endswith("L") else -1
@@ -720,6 +825,7 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
                 mid0_ = (B["chest"] + B[h]) * 0.5 if h in B else B["chest"]
                 mid1_ = (P["chest"] + P[h]) * 0.5 if h in P else P["chest"]
                 pol[limb][i] = mid1_ + Rarm @ (pv - mid0_)
+                raw_pole[limb] = pol[limb][i].copy()
                 if fr >= t0:
                     side = 1 if limb.endswith("L") else -1
                     od = Rtr @ (vleft * side)
@@ -729,21 +835,34 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
                         S = (P["hips"] + Rtr @ (B[sh] - hips) if sh in B
                              else P["chest"] + Rtr @ (vleft * side) * 0.18 * k)
                         back = -(Rtr @ vfront)
-                        # lying on the back the floor is behind it: no back limit there
-                        back = back if back[2] > -0.5 else None
+                        # lying on the back the floor is behind it, so the hands lie a little
+                        # behind the back line there; the room grows with the turn (0.7 switched
+                        # the limit off at once and the shoulder snapped 28-45 degrees)
+                        room = 0.25 * k * float(_smooth((-back[2] - 0.2) / 0.6))
                         P[h], pol[limb][i] = _arm_clear(
                             S, P[h], pol[limb][i], P["hips"], P["head"], l_up, l_fore,
-                            0.17 * k, od, back, 0.03 * k if mode == "fall" else None)
+                            0.17 * k, od, back, 0.03 * k if mode == "fall" else None, room)
             else:
                 ft = "foot_" + limb[-1]
                 mid0_ = (B["hips"] + B[ft]) * 0.5
                 mid1_ = (P["hips"] + P[ft]) * 0.5
                 pol[limb][i] = mid1_ + Rleg @ (pv - mid0_)
+        # the torso and back pushes come in over the first frames of the reaction, not at
+        # once (a guard pose has its hands and elbows near the chest)
+        if fr >= t0:
+            ramp = float(_smooth((fr - t0 + 1) / max(3.0, 0.15 * fps)))
+            if ramp < 1.0:
+                for h, v in raw_h.items():
+                    P[h] = v + (P[h] - v) * ramp
+                for limb, v in raw_pole.items():
+                    pol[limb][i] = v + (pol[limb][i] - v) * ramp
         for n in out:
             out[n][i] = P[n]
         for e in contacts:
             contacts[e][i] = feet_planted[e] and (fr < t0 + 1 or mode != "fall" or
                                                   float(P[e][2]) < B[e][2] + 0.005)
+
+    _smooth_arms(out, pol, rot_tr, frames, t0, fps, k, l_up + l_fore, B, hips, mode, l_up, l_fore)
 
     stretch = max((float((np.linalg.norm(out["hips"] - out[e], axis=1) / L).max())
                    for e in ("foot_L", "foot_R") if e in out), default=0.0)
@@ -766,6 +885,9 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
     for j, (e, _, _) in enumerate(steps):
         doc["events"].append({"frame": int(sched[j][1]), "type": "step", "point": e})
     doc.setdefault("rig", {})["leg_length"] = round(L, 4)
+    # the reaction leans the chest -> head line: on import the chest bone turns with it so
+    # the neck keeps its own bend (animio.apply_pose); other docs keep the chest as it is
+    doc["chest_follows_head"] = True
     doc["rig"]["mass"] = M
     labels = {f: "hit", int(t0): "reaction"}
     for k_ in doc["keys"]:

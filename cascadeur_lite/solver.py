@@ -632,6 +632,29 @@ def _rotate_about(arm, pb, pivot, R):
     _set_world(arm, pb, T @ R.to_matrix().to_4x4() @ T.inverted() @ Mw)
 
 
+def _twist_y(pb):
+    """Roll of a bone's local rotation about its own axis (swing-twist, twist about bone Y).
+    None where it is undefined (bone swung about 180 degrees from rest)."""
+    q = pb.matrix_basis.to_quaternion()
+    if q.w * q.w + q.y * q.y < 1e-4:
+        return None
+    return 2.0 * float(np.arctan2(q.y, q.w))
+
+
+def _keep_twist(context, arm, pb, tw0, pivot, child):
+    """Turn the bone about its own axis (pivot -> child head, so the child does not move)
+    back to the roll it had: IK swings a bone, a rig reading rotations sees no axial twist."""
+    tw1 = _twist_y(pb)
+    if tw0 is None or tw1 is None:
+        return
+    d = (tw0 - tw1 + np.pi) % (2 * np.pi) - np.pi
+    ax = child - pivot
+    if abs(d) < 1e-5 or ax.length < 1e-9:
+        return
+    _rotate_about(arm, pb, pivot, Quaternion(ax.normalized(), float(d)))
+    context.view_layer.update()
+
+
 def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_pole=None,
                 soft=False, floor=None, twist=0.0):
     """Analytic two-bone IK in world space, written as FK rotations.
@@ -701,12 +724,15 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
     K_new = H + u * a + bend * h
     A_new = H + u * d
 
+    tw_up, tw_lo = _twist_y(upper), _twist_y(lower)
     _rotate_about(arm, upper, H, (K - H).rotation_difference(K_new - H))
     context.view_layer.update()
+    _keep_twist(context, arm, upper, tw_up, H, W @ lower.head)
     K2 = W @ lower.head
     A2 = W @ end.head
     _rotate_about(arm, lower, K2, (A2 - K2).rotation_difference(A_new - K2))
     context.view_layer.update()
+    _keep_twist(context, arm, lower, tw_lo, K2, W @ end.head)
 
 
 def _smooth_lift(raw, r):

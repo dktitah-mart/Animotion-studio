@@ -11,6 +11,27 @@ foot_contacts). Metrics, all from joint positions, Y up, metres -> cm:
 Cases: fix (defaults), fix with own contacts (Kimodo contacts off), renamed armature, rig
 (build at frame 10, bake, compare with the clip), npz (Export NPZ, compared with the source NPZ).
 """
+
+# Blender may crash on its own exit (segfault, code 139) after a test has finished, so the
+# exit code would not say whether the test passed. The test runs under this guard instead and
+# leaves with 0 (passed) or 1 (failed) before Blender's teardown.
+if __name__ == "__main__" and not globals().get("_CL_GUARDED"):
+    import os as _os, sys as _sys, traceback as _tb
+    _ok = False
+    try:
+        with open(__file__, encoding="utf-8") as _fh:
+            _code = compile(_fh.read(), __file__, "exec")
+        exec(_code, {"__name__": "__main__", "__file__": __file__, "_CL_GUARDED": True,
+                     "__builtins__": __builtins__})
+        _ok = True
+    except SystemExit as _e:
+        _ok = _e.code in (None, 0)
+    except BaseException:
+        _tb.print_exc()
+    _sys.stdout.flush()
+    _sys.stderr.flush()
+    _os._exit(0 if _ok else 1)
+
 import json
 import os
 import sys

@@ -20,6 +20,10 @@ v0.7: third animator report: knee/elbow floor lift ramped over 3-4 frames (bend-
 run hops lower than physics left off the arc, whole fall forearm kept out of the torso, step
 head limited to 15 deg from the chest, include_q stored relative to the rest pose (q_space),
 key resampling compared with the slide-free motion (far fewer keys on ragdolls).
+v0.8: fourth animator report: two-bone IK keeps each bone's own twist (no roll of the upper
+arm/forearm when the floor fix turns the bend plane), fall arms rate-limited and smoothed out of
+the body (no 30-90 deg shoulder snaps), step head rate-limited and the chest bone follows the
+chest -> head line ("chest_follows_head"), Blender tests exit 0/1 by their result.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

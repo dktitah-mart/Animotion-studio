@@ -286,11 +286,81 @@ def _lifted(key, dz, keep=()):
     return out
 
 
-def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _lift=0.0):
+def _frame(u, s):
+    u = u.normalized()
+    s = s - u * s.dot(u)
+    if s.length < 1e-6:
+        return None
+    s.normalize()
+    return Matrix((s, u, s.cross(u))).transposed()
+
+
+def _chest_turn(arm, m, P, C, Hh, tgt):
+    """Turn of the chest bone that takes its head joint toward the head point. With both
+    shoulder points in the key it also matches the shoulder line, so the upper back keeps
+    its twist and the shoulders stay where the clip had them."""
+    q = (Hh - C).rotation_difference(tgt - C)
+    if "shoulder_L" not in P or "shoulder_R" not in P:
+        return q
+    W = arm.matrix_world
+    sh = []
+    for side in ("L", "R"):
+        _clav, up = _clavicle(arm, m, side)
+        if up is None:
+            return q
+        sh.append(W @ up.head)
+    F0 = _frame(Hh - C, sh[1] - sh[0])
+    F1 = _frame(tgt - C, Vector(P["shoulder_R"]) - Vector(P["shoulder_L"]))
+    if F0 is None or F1 is None:
+        return q
+    return (F1 @ F0.transposed()).to_quaternion()
+
+
+def _chest_share(arm, m, P, C, q):
+    """How much of the chest turn q (0..1) to use: the turn carries the shoulders, so it
+    is cut back where it would move a shoulder out of reach of its hand point (the hand
+    then fell short; the neck takes the rest of the head turn, as before 0.8)."""
+    W = arm.matrix_world
+    arms = []
+    for limb, roles in LIMBS.items():
+        if not limb.startswith("arm") or END_OF[limb] not in P:
+            continue
+        bones = [_pb(arm, m, r) for r in roles]
+        if any(b is None for b in bones):
+            continue
+        a, b, c = (W @ x.head for x in bones)
+        T = Vector(P[END_OF[limb]])
+        clav, _up = _clavicle(arm, m, limb[-1])
+        K = W @ clav.head if clav is not None else a
+        Ps = P.get("shoulder_" + limb[-1])
+        arms.append((K - C, a - K, None if Ps is None else Vector(Ps), T,
+                     0.995 * ((b - a).length + (c - b).length)))
+
+    def shoulder(qt, k, s, ps):
+        # where the shoulder joint ends up: carried by the chest, then the clavicle aimed
+        # at the shoulder point as apply_pose does next
+        K = C + qt @ k
+        if ps is None or (ps - K).length < 1e-6:
+            return K + qt @ s
+        return K + (ps - K).normalized() * s.length
+
+    d0 = [(T - shoulder(Quaternion(), k, s, ps)).length for k, s, ps, T, L in arms]
+    for t in (1.0, 0.75, 0.5, 0.25):
+        qt = Quaternion().slerp(q, t)
+        if all((T - shoulder(qt, k, s, ps)).length <= max(L, d) + 1e-4
+               for (k, s, ps, T, L), d in zip(arms, d0)):
+            return t
+    return 0.0
+
+
+def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _lift=0.0,
+               chest_follows_head=False):
     """Pose the armature from one key ({"p", "q", "pole"}). Returns the
     reach error per effector in metres (0 when the point was reached).
     floor: world height nothing may go under: knees and elbows bend away from
-    it, and if a joint is still under it the whole pose is lifted (once)."""
+    it, and if a joint is still under it the whole pose is lifted (once).
+    chest_follows_head: turn the chest bone with the chest -> head line when the key has
+    no chest rotation (set by docs with "chest_follows_head": true, e.g. hit reactions)."""
     if frame is not None:
         context.scene.frame_set(int(frame))
     f = context.scene.frame_current
@@ -317,6 +387,21 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
             solver._rotate_about(arm, spine, S, (C - S).rotation_difference(tgt - S))
             context.view_layer.update()
             touched.append(spine)
+    head_ = _pb(arm, m, "head")
+    if (chest_follows_head and chest is not None and "chest" not in Q and "head" in P
+            and head_ is not None and head_ != chest):
+        # 0.8: the chest bone turns with the chest -> head line, so a lean of the doc reaches
+        # the upper back and the neck keeps its own bend (it took the whole lean before, and
+        # a reaction's neck jerked 20-30 degrees a frame)
+        C = W @ chest.head
+        Hh = W @ head_.head
+        tgt = Vector(P["head"])
+        if (Hh - C).length > 1e-6 and (tgt - C).length > 1e-6:
+            q = _chest_turn(arm, m, P, C, Hh, tgt)
+            q = q.slerp(Quaternion(), 1.0 - _chest_share(arm, m, P, C, q))
+            solver._rotate_about(arm, chest, C, q)
+            context.view_layer.update()
+            touched.append(chest)        # keyed even when it barely turns
     if chest is not None and "chest" in Q:
         Mw = _world(arm, chest)
         _set_world(arm, chest, Matrix.LocRotScale(Mw.translation, Quaternion(Q["chest"]),
@@ -400,7 +485,8 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
             # hang in the air when the trunk is lifted off the floor)
             keep = ([e for e, h in on_floor if h < max(FLOOR_MARGIN, dz)]
                     if flat_sink <= 0.0 else [])
-            r = apply_pose(context, arm, m, _lifted(key, dz, keep), None, insert_keys, floor, dz)
+            r = apply_pose(context, arm, m, _lifted(key, dz, keep), None, insert_keys, floor, dz,
+                           chest_follows_head)
             r["_floor_lift"] = dz
             return r
     if insert_keys:
@@ -454,8 +540,9 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
     if floor is not None:
         floor = floor / (scene.unit_settings.scale_length or 1.0)
     lifted = []
+    cfh = bool(doc.get("chest_follows_head"))
     for f, k in todo:
-        r = apply_pose(context, arm, m, k, frame=f, floor=floor)
+        r = apply_pose(context, arm, m, k, frame=f, floor=floor, chest_follows_head=cfh)
         if "_floor_lift" in r:
             lifted.append((f, r.pop("_floor_lift")))
         for e, d in r.items():
