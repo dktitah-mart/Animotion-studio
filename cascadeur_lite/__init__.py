@@ -28,6 +28,12 @@ v0.9: fifth animator report: knee/elbow are pure hinges (axis learned from the r
 animation, kept in "cl_hinge"; the bend plane is set by the thigh/upper arm roll), the
 foot/hand rides with the shin/forearm in the floor fix, a hanging straight arm the hit does
 not touch keeps its shape in a step ("hold_limbs"), Fix report gives the bend plane turn.
+v0.10: sixth animator report: IK eases the bend plane onto the hinge and a part-weighted
+lock blends each bone's rotation (no clicks at contact release), a gap between two contacts
+slides the correction over, the locked foot keeps its heading by world twist, the floor
+turns a foot about the knee hinge, a hand comes onto its contact over the full fade, feet
+let go over a few frames when the body reaches the ground, and in a fall reaction the
+hips follow the torso ("follow_torso") with the feet keeping their angle to the shin.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

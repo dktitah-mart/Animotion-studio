@@ -354,7 +354,7 @@ def _chest_share(arm, m, P, C, q):
 
 
 def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _lift=0.0,
-               chest_follows_head=False, hold=()):
+               chest_follows_head=False, hold=(), turn=None):
     """Pose the armature from one key ({"p", "q", "pole"}). Returns the
     reach error per effector in metres (0 when the point was reached).
     floor: world height nothing may go under: knees and elbows bend away from
@@ -362,7 +362,11 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
     chest_follows_head: turn the chest bone with the chest -> head line when the key has
     no chest rotation (set by docs with "chest_follows_head": true, e.g. hit reactions).
     hold: end points ("hand_L", ...) whose limb keeps the FK it has (no IK, no floor fix);
-    the bones are still keyed, so an arm holds its shape and moves with the body."""
+    the bones are still keyed, so an arm holds its shape and moves with the body.
+    turn: {"hips": world Quaternion, "foot_L" / "foot_R": rotation relative to the shin}, used
+    where the key has no q for that point (import_anim fills it for docs with "follow_torso",
+    e.g. a fall)."""
+    turn = turn or {}
     if frame is not None:
         context.scene.frame_set(int(frame))
     f = context.scene.frame_current
@@ -372,10 +376,11 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
     POLE = key.get("pole") or {}
     touched = []
     hips = _pb(arm, m, "hips")
-    if hips is not None and ("hips" in P or "hips" in Q):
+    if hips is not None and ("hips" in P or "hips" in Q or "hips" in turn):
         Mw = _world(arm, hips)
         loc = Vector(P["hips"]) if "hips" in P else Mw.translation
-        rot = Quaternion(Q["hips"]) if "hips" in Q else Mw.to_quaternion()
+        rot = (Quaternion(Q["hips"]) if "hips" in Q
+               else Quaternion(turn["hips"]) if "hips" in turn else Mw.to_quaternion())
         _set_world(arm, hips, Matrix.LocRotScale(loc, rot, Mw.to_scale()))
         context.view_layer.update()
         touched.append(hips)
@@ -452,7 +457,16 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
                                floor=None if floor is None else floor + FLOOR_MARGIN)
             reach[end_name] = float(((W @ end_.head) - T).length)
             touched += [up_, lo_]
-        if (end_name not in Q and end_name in P and floor is not None
+        if end_name not in Q and end_name in turn:
+            # 0.10: a falling body's foot keeps the angle it had to the shin when the fall
+            # began (it used to snap flat onto the floor, as if standing, the frame it came
+            # near it: 35-95 deg in one frame, the ankle up to 115 deg past its rest angle).
+            # A toe that this puts under the floor is turned up by the floor fix below.
+            Mw = _world(arm, end_)
+            q = _world(arm, lo_).to_quaternion() @ Quaternion(turn[end_name])
+            _set_world(arm, end_, Matrix.LocRotScale(Mw.translation, q, Mw.to_scale()))
+            context.view_layer.update()
+        elif (end_name not in Q and end_name in P and floor is not None
                 and limb.startswith("leg")):
             # no foot rotation in the key: a foot down at the floor stands flat (as in the
             # rest pose) instead of keeping whatever turn the bone had before
@@ -491,7 +505,7 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
             keep = ([e for e, h in on_floor if h < max(FLOOR_MARGIN, dz)]
                     if flat_sink <= 0.0 else [])
             r = apply_pose(context, arm, m, _lifted(key, dz, keep), None, insert_keys, floor, dz,
-                           chest_follows_head, hold)
+                           chest_follows_head, hold, turn)
             r["_floor_lift"] = dz
             return r
     if insert_keys:
@@ -552,9 +566,33 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
     lifted = []
     cfh = bool(doc.get("chest_follows_head"))
     held = {e: int(v) for e, v in (doc.get("hold_limbs") or {}).items()}
+    ft = doc.get("follow_torso") or None
+    ft_ref = None
     for f, k in todo:
+        turn = None
+        if ft and f >= int(ft.get("from", 0)):
+            P_ = k.get("p") or {}
+            if "hips" in P_ and "chest" in P_:
+                dvec = Vector(P_["chest"]) - Vector(P_["hips"])
+                if ft_ref is None:
+                    # the pose as it stands when the reaction starts: what the turn is from
+                    context.scene.frame_set(int(f))
+                    ft_ref = {"dir": dvec.normalized(), "q": {}, "rel": {}}
+                    pb = _pb(arm, m, "hips")
+                    if pb is not None:
+                        ft_ref["q"]["hips"] = _world(arm, pb).to_quaternion()
+                    for limb in ("leg_L", "leg_R"):
+                        lo, en = _pb(arm, m, LIMBS[limb][1]), _pb(arm, m, LIMBS[limb][2])
+                        if lo is not None and en is not None:
+                            ft_ref["rel"][END_OF[limb]] = (_world(arm, lo).to_quaternion().inverted()
+                                                           @ _world(arm, en).to_quaternion())
+                if dvec.length > 1e-6:
+                    R = Quaternion().slerp(ft_ref["dir"].rotation_difference(dvec.normalized()),
+                                           float(ft.get("share", 0.8)))
+                    turn = {e: R @ q0 for e, q0 in ft_ref["q"].items()}
+                    turn.update(ft_ref["rel"])
         r = apply_pose(context, arm, m, k, frame=f, floor=floor, chest_follows_head=cfh,
-                       hold={e for e, f0 in held.items() if f >= f0})
+                       hold={e for e, f0 in held.items() if f >= f0}, turn=turn)
         if "_floor_lift" in r:
             lifted.append((f, r.pop("_floor_lift")))
         for e, d in r.items():

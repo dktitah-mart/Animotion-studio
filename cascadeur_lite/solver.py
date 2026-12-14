@@ -339,7 +339,7 @@ def ramp_signed(raw, r):
 
 
 def apply_floor(context, arm, up_, lo_, end_, floor, dz, turn, eps, clear, twist=0.0,
-                keep_rot=False):
+                keep_rot=False, foot=False):
     """Apply a planned limb floor fix at the current frame: move the end joint up by dz
     (negative: down), bending the knee/elbow away from the floor, then pitch the foot/hand
     up by `turn` about the end joint. 0.9: the foot/hand rides with the shin/forearm (the
@@ -381,6 +381,19 @@ def apply_floor(context, arm, up_, lo_, end_, floor, dz, turn, eps, clear, twist
         A = W @ end_.head
         v = limb_tip(arm, end_) - A
         L = v.length
+        hl = hinge_local(arm, up_, lo_) if foot else None
+        if L > 1e-6 and hl is not None:
+            # 0.10: a foot turns up about its ankle (the knee's hinge axis), toward the shin.
+            # The old turn was in the vertical plane through the toe; at push-off the toe
+            # points nearly straight down, that plane flipped and the foot clicked 35 deg.
+            ax = _world3(arm, lo_) @ hl
+            if ax.length > 1e-6:
+                ax = ax.normalized()
+                shin = (W @ lo_.head) - A
+                sg = 1.0 if (Quaternion(ax, 0.01) @ v).angle(shin) < v.angle(shin) else -1.0
+                _rotate_about(arm, end_, A, Quaternion(ax, sg * float(turn)))
+                context.view_layer.update()
+                return
         if L > 1e-6:
             h = Vector((v.x, v.y, 0.0))
             h = h.normalized() if h.length > 1e-9 else Vector((0, 1, 0))
@@ -771,6 +784,22 @@ def learn_hinges(context, arm, m, frames=None, min_bent=20.0, store=True):
     return out
 
 
+HINGE_BLEND_DEG = (5.0, 25.0)   # bend angle where the hinge direction hands over to the pose's own
+HINGE_IK_PULL = 1.0             # how far a fully weighted IK pulls the bend plane onto the hinge
+IK_BLEND_ROT = True
+
+
+def _slerp_dir(a, b, t, axis):
+    """Turn unit direction a toward b by fraction t about `axis` (both are perpendicular to it)."""
+    if t <= 0.0:
+        return a
+    if t >= 1.0:
+        return b
+    ang = np.arctan2(float(axis.dot(a.cross(b))), float(a.dot(b)))
+    q = Quaternion(axis.normalized(), float(ang * t))
+    return q @ a
+
+
 def _frame3(y, n):
     y = y.normalized()
     n = (n - y * n.dot(y)).normalized()
@@ -833,6 +862,21 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
     twist: turn the bend plane by this angle (radians) about the hip-ankle line first;
     fix() plans it over frames (mid_twist_plan) so the knee/elbow leaves the floor smoothly.
     """
+    if IK_BLEND_ROT and pole is None and 1e-4 < w < 1.0 - 1e-4 \
+            and hinge_local(arm, upper, lower) is not None:
+        # 0.10: a partial lock (the ramp into and out of a contact) solves the full lock and
+        # then turns each bone only part of the way there from its own animation. Solving
+        # for a part-way target instead let the bend plane (and with it the upper arm's
+        # twist) swing through angles neither end has: the hand release clicked 16-18 deg.
+        b0 = (upper.matrix_basis.copy(), lower.matrix_basis.copy())
+        two_bone_ik(context, arm, upper, lower, end, target, 1.0, pole, fallback_pole,
+                    soft, floor, twist)
+        for pb, m0 in zip((upper, lower), b0):
+            q = m0.to_quaternion().slerp(pb.matrix_basis.to_quaternion(), float(w))
+            loc = m0.translation.lerp(pb.matrix_basis.translation, float(w))
+            pb.matrix_basis = Matrix.LocRotScale(loc, q, m0.to_scale())
+        context.view_layer.update()
+        return
     W = arm.matrix_world
     H = W @ upper.head
     K = W @ lower.head
@@ -866,12 +910,27 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
             bend = (K - H) - (A - H).normalized() * (K - H).dot((A - H).normalized())
         if hw is not None:
             # 0.9: a limb that is (nearly) straight or bent the wrong way bends where its
-            # hinge lets it, not where the last few degrees of the pose happened to point
+            # hinge lets it, not where the last few degrees of the pose happened to point.
+            # 0.10: no switch at a fixed angle (that flipped the knee 17 cm in one frame when
+            # the source bent sideways): the hinge direction takes over smoothly as the limb
+            # straightens and as the IK weight w grows, so lock edges and near-straight frames
+            # change the bend plane a little each frame.
             n_cur = (K - H).cross(A - K)
             sin_b = n_cur.length / max((K - H).length * (A - K).length, 1e-9)
             nb = u.cross(hw)
-            if nb.length > 1e-6 and (sin_b < HINGE_STRAIGHT or n_cur.dot(hw) < 0.0):
-                bend = nb
+            nb = nb - u * nb.dot(u)
+            if nb.length > 1e-6:
+                nb = nb.normalized()
+                g = bend - u * bend.dot(u)
+                if g.length < 1e-6 or n_cur.dot(hw) < 0.0:
+                    bend = nb
+                else:
+                    g = g.normalized()
+                    s0, s1 = np.sin(np.radians(HINGE_BLEND_DEG[0])), np.sin(np.radians(HINGE_BLEND_DEG[1]))
+                    t = min(max((sin_b - s0) / (s1 - s0), 0.0), 1.0)
+                    straight = 1.0 - t * t * (3.0 - 2.0 * t)
+                    al = max(straight, min(max(float(w), 0.0), 1.0) * HINGE_IK_PULL)
+                    bend = _slerp_dir(g, nb, al, u)
         if bend.length < 1e-3 * l1 and fallback_pole is not None:
             bend = (Vector(fallback_pole) - H)
     bend = bend - u * bend.dot(u)
@@ -961,7 +1020,30 @@ def _yaw(q):
     return float(np.arctan2(v.y, v.x))
 
 
-def lock_targets(pts, c, fade, tol, pivot=None):
+def _ground_release(g, fade):
+    """Per-frame lock factor: 0 on the ground, 1 off it, ramping down over fade+1 frames
+    after the body reaches the ground and up over as many before it gets up."""
+    step = 1.0 / (max(int(fade), 1) + 1)
+    d = np.where(g, 0.0, 1.0)
+    for t in range(1, len(d)):
+        d[t] = max(d[t], d[t - 1] - step)
+    for t in range(len(d) - 2, -1, -1):
+        d[t] = max(d[t], d[t + 1] - step)
+    return d
+
+
+def _yaw_to(q_ref, q_cur):
+    """Turn about world up that brings q_cur's heading to q_ref's (the twist about Z of
+    q_ref q_cur^-1). 0.10: works for a foot bone that points down, where the heading of
+    one bone axis is undefined and used to flip the locked foot 50 deg in one frame."""
+    r = q_ref @ q_cur.inverted()
+    if r.w < 0.0:
+        r = -r
+    a = 2.0 * float(np.arctan2(r.z, r.w))
+    return (a + np.pi) % (2 * np.pi) - np.pi
+
+
+def lock_targets(pts, c, fade, tol, pivot=None, fi=None):
     """Pivot lock: the foot (or hand) keeps its own roll from heel to toe, only the point it
     stands on stops sliding. pts = [end point (ankle/wrist), tip point (toe/finger)].
     pivot: (heel down, toe down) masks from Kimodo; without them the toe is the pivot
@@ -971,6 +1053,7 @@ def lock_targets(pts, c, fade, tol, pivot=None):
     F = len(end)
     corr = {}
     tip_floor = np.percentile(tip[:, UP], 2)
+    corr_end = {}
     for a, b in contacts.intervals(c):
         cc = np.zeros((b - a + 1, 3))
         for t in range(a + 1, b + 1):
@@ -983,8 +1066,20 @@ def lock_targets(pts, c, fade, tol, pivot=None):
             step[UP] = 0.0
             cc[t - a] = cc[t - a - 1] - step
         cc -= cc.mean(axis=0)                  # spread the fix over the whole contact
-        for t in range(max(0, a - contacts.fade_in(fade)), min(F, b + fade + 1)):
+        fi_ = contacts.fade_in(fade) if fi is None else int(fi)
+        for t in range(max(0, a - fi_), min(F, b + fade + 1)):
+            if t < a and t in corr and corr[t][0][1] < a:
+                # 0.10: a short gap between two contacts: slide from the last contact's
+                # correction to this one's over the gap (it used to switch in one frame,
+                # which moved the foot 19 cm between frames 27 and 28 on v5_limp)
+                (pa, pb), _ = corr[t]
+                prev_end = corr_end[(pa, pb)]
+                k = (t - pb) / float(a - pb)
+                corr[t] = ((a, b) if k >= 0.5 else (pa, pb), prev_end * (1.0 - k) + cc[0] * k)
+                corr.setdefault("_gap", {})[t] = ((pa, pb), (a, b), k)
+                continue
             corr[t] = ((a, b), cc[min(max(t, a), b) - a])
+        corr_end[(a, b)] = cc[-1]
     return corr
 
 
@@ -1016,17 +1111,24 @@ def fix(context, arm, m, s, info=None):
             limb = LIMBS["leg_" + e[-1]] if e.startswith("foot") else LIMBS["arm_" + e[-1]]
             if not all(r in m for r in limb):
                 continue
-            w = contacts.lock_weights(c, s.fade)
+            # 0.10: a hand comes onto its contact over the full fade (a foot keeps the short
+            # landing ramp): the hand lock turned the wrist 15 deg in one frame on the way in
+            fi = s.fade if e.startswith("hand") else None
+            w = contacts.lock_weights(c, s.fade, fi)
             w[~info["any"]] = 0.0   # never pull a limb down while the body is airborne
             g = info.get("ground")
-            if g is not None:       # lying or rolling: feet drag with the body, do not pin them
-                w[g] = 0.0
+            if g is not None and np.any(g):
+                # lying or rolling: feet drag with the body, do not pin them. 0.10: the lock
+                # lets go over a few frames after the body reaches the ground, not in one
+                # (the foot jumped 18 cm in one frame on the ragdoll clip v1_base); the
+                # contact frames before it stay fully locked
+                w = w * _ground_release(g, s.fade)
             pts = list(info["eff"][e].values())
             corr = lock_targets(pts, c, s.fade, s.height_tol * s.tol_scale,
-                                info.get("pivots", {}).get(e))
+                                info.get("pivots", {}).get(e), fi)
             yaw_ref = {}
             for a, b in contacts.intervals(c):
-                yaw_ref[(a, b)] = _yaw(info["mats"][e][(a + b) // 2].to_quaternion())
+                yaw_ref[(a, b)] = info["mats"][e][(a + b) // 2].to_quaternion()
             locks[e] = (limb, w, corr, pts[0], yaw_ref)
 
     # floor on the limbs: which limbs need it, and on which frames a foot or hand that was
@@ -1062,6 +1164,12 @@ def fix(context, arm, m, s, info=None):
                                       np.clip(low[:, UP] + lift - floor, 0.0, None))
                 raise_, turn = floor_plan(info["segs"][limb[2]][:, 0], low, dz - down, floor,
                                           eps, 0.02 * s.tol_scale, ref)
+                if turn.any():
+                    # 0.10: the toe/finger turn ramps in and out over a few frames (a toe
+                    # rolling through the floor at push-off turned the foot 15 deg for one
+                    # frame: a 35 deg click). Not into frames where the foot/hand is locked.
+                    free = 1.0 - locks[e][1] if e in locks else np.ones_like(turn)
+                    turn = np.maximum(turn, _smooth_lift(turn, ramp_r) * np.clip(free, 0.0, 1.0))
                 # no smoothing of the raise: it follows the motion (continuous), and
                 # spreading it would lift a planted foot off the floor on the frames around.
                 # The knee/elbow is lifted by turning the bend plane, planned here and
@@ -1103,7 +1211,14 @@ def fix(context, arm, m, s, info=None):
                 two_bone_ik(context, arm, up_, lo_, end_, target, float(w[i]), soft=True)
                 if s.lock_rotation:
                     # yaw only: the foot keeps its heel-toe roll, it just stops spinning
-                    dyaw = (yaw_ref[iv] - _yaw(end_rot_before) + np.pi) % (2 * np.pi) - np.pi
+                    gap = corr.get("_gap", {}).get(i)
+                    if gap is not None:
+                        # between two close contacts the foot turns from one stance to the next
+                        d0 = _yaw_to(yaw_ref[gap[0]], end_rot_before)
+                        d1 = _yaw_to(yaw_ref[gap[1]], end_rot_before)
+                        dyaw = d0 + ((d1 - d0 + np.pi) % (2 * np.pi) - np.pi) * gap[2]
+                    else:
+                        dyaw = _yaw_to(yaw_ref[iv], end_rot_before)
                     q = Quaternion((0.0, 0.0, 1.0), dyaw * float(w[i])) @ end_rot_before
                     Mw = W @ end_.matrix
                     _set_world(arm, end_, Matrix.LocRotScale(Mw.translation, q, Mw.to_scale()))
@@ -1114,7 +1229,8 @@ def fix(context, arm, m, s, info=None):
             up_, lo_, end_ = (pbs[m[r]] for r in limb)
             apply_floor(context, arm, up_, lo_, end_, floor, float(raise_[i] - down[i]),
                         float(turn[i]), eps, 0.02 * s.tol_scale, float(tw[i]),
-                        keep_rot=e in locks and locks[e][1][i] > 0 and i in locks[e][2])
+                        keep_rot=e in locks and locks[e][1][i] > 0 and i in locks[e][2],
+                        foot=e.startswith("foot"))
             for pb in (up_, lo_, end_):     # every frame, so the keys stay continuous
                 _key_bone(pb, f)
     scene.frame_set(frames[0])

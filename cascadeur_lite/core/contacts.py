@@ -121,14 +121,14 @@ def _ramp(k, fade):
     return t * t * (3 - 2 * t)
 
 
-def lock_weights(mask, fade=2):
+def lock_weights(mask, fade=2, fi=None):
     """Per-frame lock weight: 1 inside a contact, smooth ramp outside
-    (fade_in(fade) frames before it, fade frames after it)."""
+    (fi frames before it, default fade_in(fade); fade frames after it)."""
     n = len(mask)
     w = mask.astype(float)
     if fade <= 0:
         return w
-    fi = fade_in(fade)
+    fi = fade_in(fade) if fi is None else int(fi)
     for s, e in intervals(mask):
         for k in range(1, fi + 1):
             if s - k >= 0:

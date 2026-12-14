@@ -927,6 +927,13 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
     # the reaction leans the chest -> head line: on import the chest bone turns with it so
     # the neck keeps its own bend (animio.apply_pose); other docs keep the chest as it is
     doc["chest_follows_head"] = True
+    if mode == "fall":
+        # 0.10: the pelvis (and the feet) turn with the falling torso, 80 % of its turn, on
+        # import; the spine takes the rest. Before, the pelvis stayed upright and the lower
+        # back alone bent 95-110 degrees.
+        doc["follow_torso"] = {"from": int(t0), "share": 0.8}
+    else:
+        doc.pop("follow_torso", None)
     if mode == "step" and hang:
         # on import these arms keep the shape they had at the hit (FK, no IK): the points
         # above say where the hands go with the body, the elbow bend is not touched
