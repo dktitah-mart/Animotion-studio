@@ -847,7 +847,7 @@ def _hinge_pose(context, arm, upper, lower, end, H, K, A, K_new, A_new, hl):
 
 
 def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_pole=None,
-                soft=False, floor=None, twist=0.0):
+                soft=False, floor=None, twist=0.0, reach_soft=None):
     """Analytic two-bone IK in world space, written as FK rotations.
 
     Keeps the current bend plane (knee/elbow direction) and bone twist,
@@ -861,6 +861,9 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
     (a body lying on the floor bends its knees and elbows up, not into the floor).
     twist: turn the bend plane by this angle (radians) about the hip-ankle line first;
     fix() plans it over frames (mid_twist_plan) so the knee/elbow leaves the floor smoothly.
+    reach_soft: (0.11) from this share of the full length on the limb straightens gradually
+    whatever the animation had, and never quite fully: near full reach a centimetre of
+    target movement bent or straightened the elbow 10-45 degrees in one frame.
     """
     if IK_BLEND_ROT and pole is None and 1e-4 < w < 1.0 - 1e-4 \
             and hinge_local(arm, upper, lower) is not None:
@@ -870,7 +873,7 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
         # twist) swing through angles neither end has: the hand release clicked 16-18 deg.
         b0 = (upper.matrix_basis.copy(), lower.matrix_basis.copy())
         two_bone_ik(context, arm, upper, lower, end, target, 1.0, pole, fallback_pole,
-                    soft, floor, twist)
+                    soft, floor, twist, reach_soft)
         for pb, m0 in zip((upper, lower), b0):
             q = m0.to_quaternion().slerp(pb.matrix_basis.to_quaternion(), float(w))
             loc = m0.translation.lerp(pb.matrix_basis.translation, float(w))
@@ -894,6 +897,10 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
         d_anim = (A - H).length
         if d > ls and d > d_anim:
             d = max(min(d_anim, d), ls + (L - ls) * (1.0 - np.exp(-(d - ls) / (L - ls))))
+    if reach_soft is not None:
+        ls, le = float(reach_soft) * L, L
+        if d > ls and le > ls:
+            d = ls + (le - ls) * (1.0 - np.exp(-(d - ls) / (le - ls)))
     d = min(max(d, abs(l1 - l2) + 1e-5), L - 1e-5)
     u = d_vec.normalized()
     a = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
@@ -939,24 +946,57 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
         side = u.cross(bend)
         bend = bend * float(np.cos(twist)) + side * float(np.sin(twist))
     if floor is not None and h > 1e-6 and (H + u * a + bend * h).z < floor:
-        side = u.cross(bend)
-        best = None
-        for k in range(1, 37):                     # smallest turn, 5 degrees a step
-            for sgn in (1, -1):
-                th = sgn * k * np.pi / 36
-                bt = bend * float(np.cos(th)) + side * float(np.sin(th))
-                if (H + u * a + bt * h).z >= floor:
-                    best = bt
-                    break
-            if best is not None:
-                break
-        if best is None:                           # as high as it goes
-            up = Vector((0, 0, 1)) - u * u.z
-            best = up.normalized() if up.length > 1e-9 else bend
-        bend = best
+        bend = _floor_bend(H, u, a, h, bend, floor, L)
     K_new = H + u * a + bend * h
     A_new = H + u * d
     _hinge_pose(context, arm, upper, lower, end, H, K, A, K_new, A_new, hl)
+
+
+FLOOR_TURN_H = (0.05, 0.25)   # 0.11: bend-circle radius / limb length where the floor turn is
+                              # not allowed at all / allowed up to a half turn
+
+
+FLOOR_TIE_DEG = 10.0   # 0.11: the positive turn is kept unless the negative one is this much shorter
+
+
+def _floor_bend(H, u, a, h, bend, floor, L):
+    """The bend direction turned about the hip-ankle (shoulder-wrist) line, the least that
+    puts the knee/elbow at `floor`. 0.11: solved exactly instead of in 5 degree steps, and
+    the turn allowed shrinks smoothly as the limb straightens: a nearly straight arm lying
+    on the floor has its elbow only a few cm off the line, and turning its bend plane 60-90
+    degrees in one frame to gain a centimetre twisted the whole arm (the shoulder jumped
+    100 degrees, the hand 46). Where the full turn is not allowed it turns as far as
+    allowed toward the highest point. When the two turns that reach the floor height are
+    about as long (the knee/elbow straight under its own line), the same side is taken each
+    frame (the positive one, unless the other is FLOOR_TIE_DEG shorter): picking the shorter
+    of two nearly equal turns let the knee swap sides from one frame to the next."""
+    side = u.cross(bend)
+    c = H + u * a
+    R = float(np.hypot(bend.z, side.z))
+    if R * h < 1e-9:
+        return bend
+    t = min(max((h / max(L, 1e-9) - FLOOR_TURN_H[0]) / (FLOOR_TURN_H[1] - FLOOR_TURN_H[0]), 0.0), 1.0)
+    th_max = np.pi * t * t * (3.0 - 2.0 * t)
+    if th_max < 1e-6:
+        return bend
+    psi = float(np.arctan2(side.z, bend.z))      # turn that puts the knee/elbow highest
+    cth = (floor - c.z) / (h * R)
+    if cth >= 1.0:
+        th = psi
+    else:
+        dl = float(np.arccos(max(cth, -1.0)))
+        cands = [float(np.remainder(psi - dl + np.pi, 2 * np.pi) - np.pi),
+                 float(np.remainder(psi + dl + np.pi, 2 * np.pi) - np.pi)]
+        pos = [x for x in cands if x >= 0.0]; neg = [x for x in cands if x < 0.0]
+        tp = min(pos) if pos else None; tn = max(neg) if neg else None
+        if tp is None:
+            th = tn
+        elif tn is None:
+            th = tp
+        else:
+            th = tp if tp <= -tn + np.radians(FLOOR_TIE_DEG) else tn
+    th = float(np.clip(th, -th_max, th_max))
+    return bend * float(np.cos(th)) + side * float(np.sin(th))
 
 
 def _smooth_lift(raw, r):
@@ -1030,6 +1070,40 @@ def _ground_release(g, fade):
     for t in range(len(d) - 2, -1, -1):
         d[t] = max(d[t], d[t + 1] - step)
     return d
+
+
+ANKLE_DEV_DEG = (6.0, 12.0, 35.0, 60.0)   # 0.11: locked foot: ankle off the source by this, softly capped
+
+
+def _cap_ankle(context, arm, lo_, end_, rel_src, w=1.0):
+    """0.11: a locked foot keeps its world rotation while the IK moves the shin, so the
+    ankle takes the whole change of the shin. On a limp (v5_limp) that bent it 47-56 degrees
+    where the source had 31, and when the lock let go the knee dropped 55 degrees in two
+    frames. The ankle now stays within ANKLE_DEV_DEG of the angle it had in the source: up
+    to the first value as the lock asks, then softly toward the second; past that the foot
+    turns with the shin (the heel lifts or the toe rises, as a real foot does at the end of
+    the ankle's range)."""
+    W = arm.matrix_world
+    q_sh = (W @ lo_.matrix).to_quaternion()
+    q_ft = (W @ end_.matrix).to_quaternion()
+    rel = q_sh.inverted() @ q_ft
+    dev = float(rel_src.rotation_difference(rel).angle)
+    dev = min(dev, 2 * np.pi - dev)
+    c0, c1, c2, c3 = (np.radians(x) for x in ANKLE_DEV_DEG)
+    if dev <= c0 or c1 <= c0 or dev >= c3:
+        return
+    allowed = c0 + (c1 - c0) * (1.0 - np.exp(-(dev - c0) / (c1 - c0)))
+    if dev > c2:
+        # a lock that turns the shin a long way (a knee flip, a fall) is not an ankle limit:
+        # there the foot keeps its world rotation as before 0.11 (the cap would roll it
+        # through the floor); the cap fades out between the third and fourth value
+        t = (dev - c2) / (c3 - c2)
+        allowed = allowed + (dev - allowed) * t * t * (3.0 - 2.0 * t)
+    # the cap goes in and out with the lock weight
+    rel_new = rel.slerp(rel_src.slerp(rel, float(allowed / dev)), min(max(float(w), 0.0), 1.0))
+    Mw = W @ end_.matrix
+    _set_world(arm, end_, Matrix.LocRotScale(Mw.translation, q_sh @ rel_new, Mw.to_scale()))
+    context.view_layer.update()
 
 
 def _yaw_to(q_ref, q_cur):
@@ -1208,6 +1282,7 @@ def fix(context, arm, m, s, info=None):
                 iv, cc = corr[i]
                 target = Vector(end_pts[i] + cc + shift[i] * np.array([0, 0, 1.0]))
                 end_rot_before = (W @ end_.matrix).to_quaternion()
+                rel_before = (W @ lo_.matrix).to_quaternion().inverted() @ end_rot_before
                 two_bone_ik(context, arm, up_, lo_, end_, target, float(w[i]), soft=True)
                 if s.lock_rotation:
                     # yaw only: the foot keeps its heel-toe roll, it just stops spinning
@@ -1223,6 +1298,8 @@ def fix(context, arm, m, s, info=None):
                     Mw = W @ end_.matrix
                     _set_world(arm, end_, Matrix.LocRotScale(Mw.translation, q, Mw.to_scale()))
                     context.view_layer.update()
+                if e.startswith("foot"):
+                    _cap_ankle(context, arm, lo_, end_, rel_before, float(w[i]))
             for pb in (up_, lo_, end_):
                 _key_bone(pb, f)
         for e, (limb, down, raise_, turn, tw) in floors.items():

@@ -273,13 +273,26 @@ def _lowest(arm):
     return min((W @ pb.head).z for pb in arm.pose.bones)
 
 
+KEEP_ZONE = 0.15   # 0.11: a foot or hand this far (m) above FLOOR_MARGIN goes up with the body in full
+
+
+def _keep_share(h):
+    """How much of a floor lift a foot or hand whose tip is h above the floor goes up with
+    the body: none on the floor, all from KEEP_ZONE above FLOOR_MARGIN. 0.10 kept a point on
+    the floor or lifted it in full at FLOOR_MARGIN, which snapped the arm when the lift and
+    the hand height crossed (the elbow bent 45 degrees in one frame)."""
+    t = min(max((h - FLOOR_MARGIN) / KEEP_ZONE, 0.0), 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
 def _lifted(key, dz, keep=()):
     """The key with the body raised by dz. Foot and hand points in `keep` (on the floor)
-    stay where they are and the limb reaches down to them; poles go up with the body."""
+    stay where they are and the limb reaches down to them; poles go up with the body.
+    keep may be a dict {point: share of dz it goes up by}."""
     out = {k: v for k, v in key.items()}
-    ends = set(keep)
+    share = dict(keep) if isinstance(keep, dict) else {e: 0.0 for e in keep}
     if key.get("p"):
-        out["p"] = {n: (list(v) if n in ends else [v[0], v[1], v[2] + dz])
+        out["p"] = {n: [v[0], v[1], v[2] + dz * share.get(n, 1.0)]
                     for n, v in key["p"].items()}
     if key.get("pole"):
         out["pole"] = {n: [v[0], v[1], v[2] + dz] for n, v in key["pole"].items()}
@@ -354,7 +367,7 @@ def _chest_share(arm, m, P, C, q):
 
 
 def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _lift=0.0,
-               chest_follows_head=False, hold=(), turn=None):
+               chest_follows_head=False, hold=(), turn=None, min_lift=0.0, soft_arms=None):
     """Pose the armature from one key ({"p", "q", "pole"}). Returns the
     reach error per effector in metres (0 when the point was reached).
     floor: world height nothing may go under: knees and elbows bend away from
@@ -365,7 +378,11 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
     the bones are still keyed, so an arm holds its shape and moves with the body.
     turn: {"hips": world Quaternion, "foot_L" / "foot_R": rotation relative to the shin}, used
     where the key has no q for that point (import_anim fills it for docs with "follow_torso",
-    e.g. a fall)."""
+    e.g. a fall).
+    min_lift: lift the pose at least this much off the floor (import_anim smooths the floor
+    lift over frames with it).
+    soft_arms: share of the arm length from which the arms straighten gradually (docs with
+    "soft_arms", e.g. a fall; see solver.two_bone_ik reach_soft)."""
     turn = turn or {}
     if frame is not None:
         context.scene.frame_set(int(frame))
@@ -454,7 +471,8 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
             pole = Vector(POLE[limb]) if limb in POLE else None
             solver.two_bone_ik(context, arm, up_, lo_, end_, T, 1.0, pole=pole,
                                fallback_pole=_default_pole(limb, H, T, fwd),
-                               floor=None if floor is None else floor + FLOOR_MARGIN)
+                               floor=None if floor is None else floor + FLOOR_MARGIN,
+                               reach_soft=soft_arms if limb.startswith("arm") else None)
             reach[end_name] = float(((W @ end_.head) - T).length)
             touched += [up_, lo_]
         if end_name not in Q and end_name in turn:
@@ -496,16 +514,23 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
                 touched += bones
             flat_sink = max(flat_sink, fs)
             if fs <= 0.0:
-                on_floor.append((END_OF[limb], solver.limb_tip(arm, bones[2]).z - floor))
+                h_ = solver.limb_tip(arm, bones[2]).z - floor
+                if limb.startswith("leg"):
+                    # 0.11: a foot whose ankle is down counts as down even when its toe is
+                    # turned up (a falling body's foot keeps its angle to a shin that the
+                    # knee's floor turn twisted; the toe then pointed up and the whole foot
+                    # went up 11 cm with the lifted body and stayed hanging there)
+                    h_ = min(h_, (W @ bones[2].head).z - solver.rest_ankle_height(arm, bones[2]) - floor)
+                on_floor.append((END_OF[limb], h_))
     if floor is not None and _lift == 0.0:
-        dz = max(floor - solver.trunk_low_live(arm, m), flat_sink)
+        dz = max(floor - solver.trunk_low_live(arm, m), flat_sink, min_lift)
         if dz > 0.005:
             # feet and hands down near the floor stay there (a lying body's legs do not
             # hang in the air when the trunk is lifted off the floor)
-            keep = ([e for e, h in on_floor if h < max(FLOOR_MARGIN, dz)]
-                    if flat_sink <= 0.0 else [])
+            keep = ({e: _keep_share(h) for e, h in on_floor if _keep_share(h) < 1.0}
+                    if flat_sink <= 0.0 else {})
             r = apply_pose(context, arm, m, _lifted(key, dz, keep), None, insert_keys, floor, dz,
-                           chest_follows_head, hold, turn)
+                           chest_follows_head, hold, turn, soft_arms=soft_arms)
             r["_floor_lift"] = dz
             return r
     if insert_keys:
@@ -568,7 +593,22 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
     held = {e: int(v) for e, v in (doc.get("hold_limbs") or {}).items()}
     ft = doc.get("follow_torso") or None
     ft_ref = None
+    turns = {}
+    sa_doc = doc.get("soft_arms")
+    def _soft_at(f):
+        # "soft_arms": a share, or {"from", "share", "ramp"}: eased in from frame "from"
+        if not sa_doc:
+            return None
+        if not isinstance(sa_doc, dict):
+            return float(sa_doc)
+        t = (f - float(sa_doc.get("from", 0)) + 1) / max(1.0, float(sa_doc.get("ramp", 1)))
+        if t <= 0.0:
+            return None
+        t = min(t, 1.0)
+        return 1.0 - (1.0 - float(sa_doc.get("share", 1.0))) * t * t * (3.0 - 2.0 * t)
+
     for f, k in todo:
+        sa = _soft_at(f)
         turn = None
         if ft and f >= int(ft.get("from", 0)):
             P_ = k.get("p") or {}
@@ -591,13 +631,40 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
                                            float(ft.get("share", 0.8)))
                     turn = {e: R @ q0 for e, q0 in ft_ref["q"].items()}
                     turn.update(ft_ref["rel"])
+        turns[f] = turn
         r = apply_pose(context, arm, m, k, frame=f, floor=floor, chest_follows_head=cfh,
-                       hold={e for e, f0 in held.items() if f >= f0}, turn=turn)
+                       hold={e for e, f0 in held.items() if f >= f0}, turn=turn, soft_arms=sa)
         if "_floor_lift" in r:
             lifted.append((f, r.pop("_floor_lift")))
         for e, d in r.items():
             if d > worst.get(e, (0, None))[0]:
                 worst[e] = (d, f)
+    if lifted and frames == "all" and len(todo) > 2:
+        # 0.11: the floor lift is eased in and out over a few frames. Each frame lifted the
+        # body by just what it needed, so a body coming down onto the floor jumped up and
+        # down a few cm from frame to frame (0 - 5 - 0 - 2 cm): the shoulder dropped 7 cm in
+        # one frame onto a hand already on the floor and the arm straightened 45 degrees.
+        fl = [f for f, _ in todo]
+        raw = np.zeros(len(fl))
+        pos = {f: i for i, f in enumerate(fl)}
+        for f, dz in lifted:
+            raw[pos[f]] = dz
+        fps_ = float(doc.get("fps", 30))
+        sm = solver._smooth_lift(raw, max(2, int(round(0.1 * fps_))))
+        lift_at = dict(lifted)
+        for (f, k), dz in zip(todo, sm):
+            if dz <= raw[pos[f]] + 1e-4:
+                continue
+            sa = _soft_at(f)
+            r = apply_pose(context, arm, m, k, frame=f, floor=floor, chest_follows_head=cfh,
+                           hold={e for e, f0 in held.items() if f >= f0}, turn=turns.get(f),
+                           min_lift=float(dz), soft_arms=sa)
+            if "_floor_lift" in r:
+                lift_at[f] = r.pop("_floor_lift")
+            for e, d in r.items():
+                if d > worst.get(e, (0, None))[0]:
+                    worst[e] = (d, f)
+        lifted = sorted(lift_at.items())
     if write_contacts and doc.get("contacts"):
         fr = list(range(a, b + 1))
         masks = aj.contact_masks(doc, fr)

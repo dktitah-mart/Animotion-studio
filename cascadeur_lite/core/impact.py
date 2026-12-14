@@ -213,6 +213,16 @@ def _turn_limited(a, b, amax):
     return _rot(ax / float(np.linalg.norm(ax)), amax) @ a
 
 
+def _elbow_angle(d, l1, l2):
+    """Elbow bend (0 = straight) for shoulder-wrist distance d."""
+    c = (l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2)
+    return math.pi - math.acos(min(max(c, -1.0), 1.0))
+
+
+def _elbow_dist(bend, l1, l2):
+    return math.sqrt(max(l1 * l1 + l2 * l2 + 2 * l1 * l2 * math.cos(bend), 0.0))
+
+
 def _smooth_arms(out, pol, rot_tr, frames, t0, fps, k, reach, B, hips, mode, l1=None, l2=None,
                  skip=()):
     """Hands and elbows move smoothly against the chest: the per-frame torso and back pushes
@@ -249,6 +259,7 @@ def _smooth_arms(out, pol, rot_tr, frames, t0, fps, k, reach, B, hips, mode, l1=
         S_ = np.array([(out["hips"][i] + rot_tr[i] @ (B[sh] - hips)) if sh in B else ch[i]
                        for i in range(n)])
         prev = None
+        prev_el = None
         for i in range(max(i0 - 1, 0), n):
             v = rot_tr[i].T @ (out[h][i] - S_[i])
             d = float(np.linalg.norm(v))
@@ -259,6 +270,15 @@ def _smooth_arms(out, pol, rot_tr, frames, t0, fps, k, reach, B, hips, mode, l1=
                 u = _turn_limited(prev, u, amax)
             prev = u
             d = min(d, 0.985 * reach)
+            if l1 and l2:
+                # 0.11: the elbow opens and closes no faster than the shoulder turns (the
+                # shoulder coming down to a hand already on the floor straightened the arm
+                # 45-50 degrees in one frame)
+                el = _elbow_angle(d, l1, l2)
+                if prev_el is not None and i >= i0:
+                    el = min(max(el, prev_el - amax), prev_el + amax)
+                    d = _elbow_dist(el, l1, l2)
+                prev_el = el
             out[h][i] = S_[i] + rot_tr[i] @ (u * d)
             if mode == "fall":
                 out[h][i][2] = max(out[h][i][2], 0.04 * k)
@@ -289,8 +309,82 @@ def _smooth_arms(out, pol, rot_tr, frames, t0, fps, k, reach, B, hips, mode, l1=
                         d_loc = rot_tr[i].T @ _unit(E - S)
             prev = d_loc
         if mode == "fall":
+            _elbow_lift(out[h], pol[limb], S_, i0, n, l1, l2, k, fps)
             for i in range(i0, n):
                 pol[limb][i][2] = max(pol[limb][i][2], 0.03 * k)
+
+
+SOFT_ARMS = 0.92         # 0.11: fall docs: arms straighten gradually from this share of their length
+ELBOW_LIFT = 0.0         # 0.11: a lying body's elbow stays this far (x leg scale) above the floor
+ELBOW_TURN_DEG = 12.0    # and its bend plane turns for it no faster than this per frame at 30 fps
+
+
+def _elbow_lift(H_, pol_, S_, i0, n, l1, l2, k, fps):
+    """0.11: the elbow is turned up out of the floor in the plan, over several frames, before
+    the shoulder comes down to it. Before, the elbow kept its bend plane until the shoulder
+    lay on the floor; the solver then turned it up in one frame (the shoulder jumped 60-100
+    degrees and the hand with it). The turn about the shoulder-wrist line that keeps the
+    elbow ELBOW_LIFT above the floor is found for each frame (the shoulder counted at the
+    floor at least), then spread so it never changes by more than ELBOW_TURN_DEG a frame:
+    it starts early and ends late instead of jumping. The wrist does not move."""
+    if ELBOW_LIFT <= 0.0:
+        return
+    emin = ELBOW_LIFT * k
+    rate = math.radians(ELBOW_TURN_DEG) * 30.0 / fps
+    need = np.zeros(n)
+    circ = [None] * n
+    for i in range(i0, n):
+        S = np.array(S_[i], float)
+        S[2] = max(S[2], 0.0)
+        H = np.asarray(H_[i], float)
+        v = H - S
+        dist = float(np.linalg.norm(v))
+        if dist < 1e-9:
+            continue
+        u = v / dist
+        dc = min(max(dist, abs(l1 - l2) + 1e-4), l1 + l2 - 1e-4)
+        a_ = (l1 * l1 - l2 * l2 + dc * dc) / (2 * dc)
+        hh = math.sqrt(max(l1 * l1 - a_ * a_, 0.0))
+        b0 = (pol_[i] - S) - u * float((pol_[i] - S) @ u)
+        nb = float(np.linalg.norm(b0))
+        if nb < 1e-9 or hh < 1e-6:
+            continue
+        b0 = b0 / nb
+        b1 = np.cross(u, b0)
+        c = S + u * a_
+        circ[i] = (c, hh, b0, b1)
+        if c[2] + hh * b0[2] >= emin:
+            continue
+        R = math.hypot(b0[2], b1[2])
+        if hh * R < 1e-6:
+            continue
+        psi = math.atan2(b1[2], b0[2])
+        cth = (emin - c[2]) / (hh * R)
+        if cth >= 1.0:
+            phi = psi            # cannot reach the height: as high as it goes
+        else:
+            dl = math.acos(max(cth, -1.0))
+            cands = [math.remainder(psi - dl, 2 * math.pi), math.remainder(psi + dl, 2 * math.pi)]
+            phi = min(cands, key=abs)
+        need[i] = phi
+    if not np.any(need):
+        return
+    idx = np.arange(n)
+    phi = np.zeros(n)
+    for sgn in (1.0, -1.0):
+        p = np.maximum(sgn * need, 0.0)
+        nz = np.nonzero(p)[0]
+        if not len(nz):
+            continue
+        env = np.max(p[nz][None, :] - rate * np.abs(idx[:, None] - nz[None, :]), axis=1)
+        phi += sgn * np.maximum(env, 0.0)
+    for i in range(i0, n):
+        if circ[i] is None or abs(phi[i]) < 1e-6:
+            continue
+        c, hh, b0, b1 = circ[i]
+        bend = math.cos(phi[i]) * b0 + math.sin(phi[i]) * b1
+        E = c + bend * hh
+        pol_[i] = E + bend * 0.3 * (l1 + l2)
 
 
 def _smooth(s):
@@ -932,8 +1026,12 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
         # import; the spine takes the rest. Before, the pelvis stayed upright and the lower
         # back alone bent 95-110 degrees.
         doc["follow_torso"] = {"from": int(t0), "share": 0.8}
+        # 0.11: the arms straighten gradually near full reach (no elbow snap when the body
+        # lands and the shoulder moves a few cm against a hand on the floor)
+        doc["soft_arms"] = {"from": int(t0), "share": SOFT_ARMS, "ramp": max(3, int(round(0.2 * fps)))}
     else:
         doc.pop("follow_torso", None)
+        doc.pop("soft_arms", None)
     if mode == "step" and hang:
         # on import these arms keep the shape they had at the hit (FK, no IK): the points
         # above say where the hands go with the body, the elbow bend is not touched

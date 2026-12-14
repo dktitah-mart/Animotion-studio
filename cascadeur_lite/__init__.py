@@ -34,6 +34,11 @@ slides the correction over, the locked foot keeps its heading by world twist, th
 turns a foot about the knee hinge, a hand comes onto its contact over the full fade, feet
 let go over a few frames when the body reaches the ground, and in a fall reaction the
 hips follow the torso ("follow_torso") with the feet keeping their angle to the shin.
+v0.11: seventh animator report: the knee/elbow floor turn is solved exactly, shrinks as the
+limb straightens and keeps one side; the floor lift is smoothed over a few frames and feet
+and hands near the floor go up with it by a share; in a fall reaction the arms stop short
+of full reach ("soft_arms") and the planned elbow angle is rate-limited; a locked foot's
+ankle stays near its source angle.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

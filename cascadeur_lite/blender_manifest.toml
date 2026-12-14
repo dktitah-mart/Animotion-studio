@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "cascadeur_lite"
-version = "0.10.0"
+version = "0.11.0"
 name = "Cascadeur Lite"
 tagline = "Physics clean-up, IK/FK rig and hit reactions for animation"
 maintainer = "Vladimir"
