@@ -141,8 +141,21 @@ def _rig_foot(foot, slope_deg=0.0):
         return None
     bf, ah, th = (float(x) for x in foot)
     c = np.array([0.0, BALL[1] + bf, BALL[2] + ah - th])
-    up = _rx(-slope_deg) @ np.array([0.0, 0.0, th]) if slope_deg else np.array([0.0, 0.0, th])
-    return lambda p, R: p + R @ c + up
+    Rs = _rx(-slope_deg) if slope_deg else np.eye(3)
+    up = Rs @ np.array([0.0, 0.0, th])
+    ch = c + np.array([0.0, 0.0, th])           # the same point at a flat foot
+
+    def ankle(p, R):
+        # 0.25: toes up (heel strike, the end of the swing) the foot turns as one piece about
+        # the heel; the toe joint lifts instead of the heel sinking into the floor (the floor
+        # fix then flattened a 16 degree strike to 10). Both ways meet at a flat foot.
+        # Not downhill (the foot heading down the slope): there the higher ankle at the strike
+        # over-reaches the leg (the rig's toe joint then dipped 1 cm and slid 2 cm).
+        fw = R @ np.array([0.0, -1.0, 0.0])
+        if fw[1] * slope_deg <= 0.5 and (Rs.T @ fw)[2] > 0.0:
+            return p + R @ ch
+        return p + R @ c + up
+    return ankle
 
 
 def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
@@ -290,7 +303,7 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
             feet = {s: (p - shift, R, on) for s, (p, R, on) in feet.items()}
         ya = var["yaw"](g)
         yaw_h = -5.0 * sp["turn"] * ya * math.cos(2 * math.pi * u)
-        roll_h = -3.0 * math.sin(2 * math.pi * (u - 0.06))
+        roll_h = -5.0 * math.sin(2 * math.pi * (u - 0.06))   # 0.25: was 3 (read as a stiff pelvis)
         yaw_c = 4.5 * sp["turn"] * ya * math.cos(2 * math.pi * u)
         lv = lean + var["lean"](g)
         Rh = _rz(yaw_h) @ _ry(roll_h) @ _rx(0.55 * lv)          # the lean starts at the hips
@@ -368,6 +381,7 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     d["keys"] = keys
     d["loop"] = True
     d["contacts"] = {"foot_" + s: _ranges(on_frames[s]) for s in "LR"}
+    d["toe_roll"] = True                     # 0.25: the toes bend at push-off (animio.apply_pose)
     d["walk"] = {"speed_mps": round(v, 4), "cycle_s": round(T, 4), "step_m": step_m,
                  "in_place": bool(in_place), "frames_per_cycle": n, "cycles": K,
                  "variation": float(variation), "seed": int(seed),
@@ -501,10 +515,10 @@ def _speed_params(speed, gait, step_m, cycle_s):
         sm = step_m * k
         x = max(0.0, min(1.0, (v - v0) / 0.6))     # 0 at the relaxed walk, 1 at about 1.7 m/s
         out.update(step_m=sm, cycle_s=2.0 * sm / v, stance_add=-0.04 * x, lean=1.5 * x,
-                   arm_scale=1.0 + 0.6 * x, strike_pitch=16.0 + 4.0 * x, push_pitch=36.0 + 6.0 * x,
-                   lift=0.055 + 0.02 * x, flat_frac=0.09 / 0.62, rise_frac=0.40 / 0.62,
+                   arm_scale=1.0 + 0.6 * x, strike_pitch=20.0 + 4.0 * x, push_pitch=36.0 + 6.0 * x,
+                   lift=0.055 + 0.02 * x, flat_frac=0.12 / 0.62, rise_frac=0.40 / 0.62,
                    lift_at=0.27, lift_w=0.19, ahead=0.34 / (2 * 0.62 * 0.62),
-                   h_mid=0.935 + 0.004 * x, h_low=0.905 - 0.012 * x, turn=1.0 + 0.3 * x, elbow=0.0)
+                   h_mid=0.935 + 0.004 * x, h_low=0.89 - 0.012 * x, turn=1.0 + 0.3 * x, elbow=0.0)
     else:
         sm = 0.5 * LEG * 2.3 * fr ** 0.3            # step = half the stride
         x = max(0.0, min(1.0, (fr - FR_RUN) / 0.5))
@@ -600,7 +614,8 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
     while on each (at ease: off the standing leg toward the middle and back; on guard: between
     the front and the back foot), the pelvis dips while it moves, and the knees give a little
     all the time (slow at ease, about once a second on guard, deeper when tired); the chest,
-    head and hands follow the pelvis a moment later."""
+    head follow the pelvis a moment later. With spring on (0.25) the shoulders do not shrug on
+    their own: the trunk breathes as one piece and the arms and hands move with it."""
     al = float(arm_length or ARM_LENGTH)
     so = {s: np.asarray((shoulder_offset or SHOULDER_OFFSET)[s], float) for s in "LR"}
     n = int(round(seconds * fps))
@@ -680,7 +695,10 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
                 ch = ch + np.array([0.0, 0.0, bounce(ph) - 0.9 * bounce(ph - 0.5)])
             Rh = _rz(4.0 + 1.0 * sway) @ _ry(4.0 - sp_ * 2.5 * ws) @ _rx(-2.0 + 0.15 * lean)    # hip out over the right leg
             Rc = _rz(-3.0 + 0.6 * sway) @ _ry(-2.5 - side) @ _rx(0.5 + 0.6 * lean - 1.5 * inhale * a)
-            sh = {s: ch + Rc @ so[s] + np.array([0, 0.004 * inhale, 0.014 * inhale * a]) for s in "LR"}
+            if sp_:                          # the shoulders ride on the chest, no shrug of their own
+                sh = {s: ch + Rc @ so[s] for s in "LR"}
+            else:
+                sh = {s: ch + Rc @ so[s] + np.array([0, 0.004 * inhale, 0.014 * inhale * a]) for s in "LR"}
             p = {"hips": hips, "chest": ch, "shoulder_L": sh["L"], "shoulder_R": sh["R"],
                  "foot_L": fL, "foot_R": fR}
             p["head"] = ch + _rz(-1.5 + 2.0 * math.sin(ph + 0.6)) @ _rx(NECK_PITCH_STAND + 0.6 * (lean + hfwd)) @ (HEAD_OFF + np.array([0.0, 0.0, 0.004 * inhale]))
@@ -693,8 +711,9 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
                     hand = sh[s] + Rc @ np.array([0.06, -0.12, -al * 0.86]) + np.array([0, 0, 0.012 * inhale])
                 else:
                     hand = sh[s] + Rc @ np.array([lat, -0.04, -al * 0.93]) + np.array([0, 0, 0.012 * inhale])
-                if sp_:                      # the hanging hands lag the shoulders
-                    hand = hand + np.array([0.0, 0.0, 0.9 * bounce(ph - 0.5) - 0.8 * bounce(ph - 0.9)])
+                if sp_:                      # the arms move with the trunk: the hand is fixed in the chest frame
+                    off = np.array([0.06, -0.12, -al * 0.86]) if (s == "L" and e["shield_L"]) else np.array([lat, -0.04, -al * 0.93])
+                    hand = sh[s] + Rc @ off
                 p["hand_" + s] = hand
                 pole["arm_" + s] = (sh[s] + hand) / 2 + Rc @ np.array([lat * 3, 0.25, 0])
                 hip = hips + _rz(4.0) @ np.array([0.1 if s == "L" else -0.1, 0, 0])
@@ -714,7 +733,22 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
                 dh = dh0 + np.array([0.0, 0.0, -bounce(ph)])
                 dc = dh0 * 0.8 + np.array([0.0, 0.0, -0.9 * bounce(ph - 0.5)]) + a * np.array([0, -0.006 * inhale, 0.016 * inhale])
             p = {}
-            for k, v in P0.items():
+            if sp_:                          # the trunk breathes as one piece: chest, shoulders, arms and
+                c0 = P0["chest"]             # hands move together, the chest opening up on the in-breath
+                Rb = _rx(-2.0 * inhale * a)
+                for k, v in P0.items():
+                    if k.startswith("foot"):
+                        p[k] = v
+                    elif k == "hips":
+                        p[k] = v + dh
+                    elif k == "head":
+                        p[k] = v + dc * 0.7
+                    elif k in ("chest", "shoulder_L", "shoulder_R") or k.startswith("hand"):
+                        p[k] = c0 + dc + Rb @ (v - c0)
+                    else:
+                        p[k] = v
+                pole = {k: (v + dh * 0.5 if k.startswith("leg") else c0 + dc + Rb @ (v - c0)) for k, v in Q0.items()}
+            for k, v in (P0.items() if not sp_ else ()):
                 if k.startswith("foot"):
                     p[k] = v
                 elif k == "hips":
@@ -727,7 +761,8 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
                     p[k] = v + dc * 0.8
                 else:
                     p[k] = v
-            pole = {k: (v + dh * 0.5 if k.startswith("leg") else v + dc) for k, v in Q0.items()}
+            if not sp_:
+                pole = {k: (v + dh * 0.5 if k.startswith("leg") else v + dc) for k, v in Q0.items()}
             q = {}
             look = np.array([0.0, -1.0, -0.05])
         key = {"frame": f, "interp": "linear", "label": "in" if b > 0 else "out",

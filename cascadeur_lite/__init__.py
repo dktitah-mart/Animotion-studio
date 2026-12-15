@@ -73,6 +73,8 @@ v0.22: gait transitions (core/transitions.py, api.walk_transition): start, stop,
 v0.23: slopes and stairs (make_walk(slope=..., stairs="up"|"down")).
 v0.24: the rig's own foot (no toe slide at push-off), transitions on slopes, stances that
 spring in the knees with weight shifts (make_breath(spring=1.0)).
+v0.25: heel-to-toe roll with the toes bending at push-off ("toe_roll"), more pelvis rise and
+list in the walk, stance arms that move with the trunk.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

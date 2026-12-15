@@ -721,3 +721,49 @@ if __name__ == "__main__":
         if k.startswith("test_"):
             v()
             print("ok", k)
+
+
+def test_025_roll_pelvis_arms():
+    """0.25: walks carry "toe_roll" (the toes bend at push-off on the rig) and a steeper heel
+    strike; the pelvis rises and falls 3+ cm and lists 4+ degrees each way; on the rig's foot,
+    the heel rocker turns about the heel (both ways meet at a flat foot); stances with spring
+    move the shoulders and hands with the chest (no shrug of their own)."""
+    import json, math
+    from core import gait, transitions as tr
+    foot = (0.151, 0.088, 0.044)
+    d = gait.make_walk(foot=foot)
+    assert d["toe_roll"] is True
+    assert tr.make_transition("stop", foot=foot)["toe_roll"] is True
+    z = [k["p"]["hips"][2] for k in d["keys"]]
+    assert max(z) - min(z) > 0.03
+    # heel strike: the foot's toe up about 20 degrees at the first frame
+    w, x, y, zq = d["keys"][0]["q"]["foot_L"]
+    fz = 2 * (y * zq + x * w) * -1.0        # z of R @ (0, -1, 0)
+    assert math.degrees(math.asin(fz)) > 17.0
+    # pelvis list from the hips quaternion: roll about the forward axis
+    rolls = []
+    for k in d["keys"]:
+        w, x, y, zq = k["q"]["hips"]
+        xz = 2 * (x * zq - y * w)           # z of R @ (1, 0, 0)
+        rolls.append(math.degrees(math.asin(xz)))
+    assert max(rolls) > 4.0 and min(rolls) < -4.0
+    # rig foot: continuous at a flat foot, heel pivot for toes up on level ground
+    rf = gait._rig_foot(foot)
+    p = np.array([0.0, 0.0, gait.SOLE])
+    a0 = rf(p, np.eye(3))
+    assert np.allclose(a0, rf(p, gait._rx(1e-4)), atol=1e-5) and np.allclose(a0, rf(p, gait._rx(-1e-4)), atol=1e-5)
+    piv = p + gait.HEEL
+    Rt = gait._rx(-20.0)                     # toes up
+    a1 = rf(piv + Rt @ (-gait.HEEL), Rt)
+    assert abs(np.linalg.norm(a1 - piv) - np.linalg.norm(a0 - piv)) < 1e-9   # turned about the heel
+    # stances: shoulders and hands ride with the chest
+    root = os.path.join(os.path.dirname(__file__), "..")
+    P = json.load(open(os.path.join(root, "cascadeur_lite", "examples", "poses_legionary.json")))
+    for style, kw in (("ease", {}), ("guard", {"pose": P["poses"]["guard"]})):
+        b = gait.make_breath(style, **kw)
+        for part in ("shoulder_L", "shoulder_R", "hand_L", "hand_R"):
+            dist = [np.linalg.norm(np.subtract(k["p"][part], k["p"]["chest"])) for k in b["keys"]]
+            assert max(dist) - min(dist) < 0.004, (style, part, max(dist) - min(dist))
+        b0 = gait.make_breath(style, spring=0.0, **kw)   # spring off: the 0.23 stance
+        sh = [np.linalg.norm(np.subtract(k["p"]["shoulder_L"], k["p"]["chest"])) for k in b0["keys"]]
+        assert max(sh) - min(sh) > 0.004

@@ -406,6 +406,49 @@ FLOOR_MARGIN = 0.03   # knees and elbows keep this far above the floor (joint ra
 CLAV_REACH_DEG = 12.0  # 0.14: a hand out of reach of a shorter arm turns the clavicle up to this
 CLAV_REACH_GAP = 0.06  # only for a hand this close to reach: a proportion gap, not a far target
 _CLAV_REACH = 0.0      # the limit while import_anim runs a doc made on a longer-armed rig
+_TOE_ROLL = False       # 0.25: set by import_anim for docs with "toe_roll" (walks, transitions)
+TOE_ROLL_MAX = 60.0    # degrees the toes may bend up at push-off
+
+
+def _toe_roll(context, arm, m, side, floor):
+    """0.25: the toes bend up at the toe joint while the heel rises, so they stay on the floor
+    and the foot rolls over the ball (they turned with the foot before and dug into the floor,
+    and the floor fix then took back half the heel rise). Full bend while the toe joint is
+    down at the floor, none from 5.5 cm above its rest height (the swing). The toe bone is
+    set back to rest first, so nothing carries over from the frame before."""
+    toe, foot = _pb(arm, m, "toe_" + side), _pb(arm, m, "foot_" + side)
+    if toe is None or foot is None:
+        return None
+    if toe.rotation_mode == "QUATERNION":
+        toe.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+    elif toe.rotation_mode == "AXIS_ANGLE":
+        toe.rotation_axis_angle = (0.0, 0.0, 1.0, 0.0)
+    else:
+        toe.rotation_euler = (0.0, 0.0, 0.0)
+    context.view_layer.update()
+    W = arm.matrix_world
+    rb, fb = toe.bone, foot.bone
+    rv = (W @ rb.tail_local) - (W @ rb.head_local)
+    if rv.length < 1e-6:
+        return toe
+    want = math.asin(max(-1.0, min(1.0, rv.z / rv.length)))
+    h_rest = (W @ rb.head_local).z - (W @ fb.head_local).z + solver.rest_ankle_height(arm, foot)
+    H = W @ toe.head
+    v = (W @ toe.tail) - H
+    if v.length < 1e-6:
+        return toe
+    x = ((H.z - (floor or 0.0)) - h_rest - 0.015) / 0.04
+    w = 1.0 if x <= 0 else 0.0 if x >= 1 else 1.0 - x * x * (3 - 2 * x)
+    cur = math.asin(max(-1.0, min(1.0, v.z / v.length)))
+    if w <= 0.0 or cur >= want:
+        return toe
+    axis = v.cross(Vector((0.0, 0.0, 1.0)))
+    if axis.length < 1e-6:
+        return toe
+    ang = min(want - cur, math.radians(TOE_ROLL_MAX)) * w
+    solver._rotate_about(arm, toe, H, Quaternion(axis.normalized(), ang))
+    context.view_layer.update()
+    return toe
 
 
 def _clavicle_reach(context, arm, clav, up_, lo_, end_, T, lim_deg):
@@ -688,6 +731,10 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
             context.view_layer.update()
         if end_name in P or end_name in Q:
             touched.append(end_)
+        if _TOE_ROLL and limb.startswith("leg") and (end_name in P or end_name in Q):
+            t_ = _toe_roll(context, arm, m, end_name[-1], floor)
+            if t_ is not None:
+                touched.append(t_)
     flat_sink, on_floor = 0.0, []
     for role, o in (key.get("orient") or {}).items():
         # 0.15: hand and head turns ({"fwd": [x, y, z], "up": [x, y, z] or absent, "w": 1})
@@ -759,8 +806,9 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
     prop = {}
     if retarget:
         doc, prop = aj.adapt_proportions(doc, proportions(arm, m))
-    global _CLAV_REACH
+    global _CLAV_REACH, _TOE_ROLL
     _CLAV_REACH = 0.0
+    _TOE_ROLL = bool(doc.get("toe_roll"))
     if retarget:
         src_arm = (doc.get("rig") or {}).get("arm_length")
         dst_arm = proportions(arm, m).get("arm_length")
@@ -945,6 +993,7 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
             lifted = sorted(lift_at.items())
     solver.BEND_MEM = None
     _CLAV_REACH = 0.0
+    _TOE_ROLL = False
     if write_contacts and doc.get("contacts"):
         fr = list(range(a, b + 1))
         masks = aj.contact_masks(doc, fr)

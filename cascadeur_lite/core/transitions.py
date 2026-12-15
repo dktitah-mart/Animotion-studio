@@ -468,6 +468,7 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
     d["keys"] = keys
     d["loop"] = False
     d["contacts"] = {"foot_" + s: _gait._ranges(on_frames[s]) for s in "LR"}
+    d["toe_roll"] = True                     # 0.25: the toes bend at push-off (animio.apply_pose)
     d["root"] = root_out
     d["rig"]["arm_length"] = steady["rig"]["arm_length"]
     step_len = []
