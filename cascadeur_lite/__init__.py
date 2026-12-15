@@ -85,6 +85,7 @@ v0.28: stances, combat idle and strikes on raised hips with the rig's own spine 
 guard crouches, at ease the knees stay soft); stairs fixed; liveliness sliders ("live":
 all, arms, trunk, pelvis, head) in the API, the panel, api.live_variants and
 tools/live_grid.py; a new clip starts from the rest pose.
+v0.28.1: ragdoll from the moment of the hit (ragdoll_fall blend= and pin=).
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

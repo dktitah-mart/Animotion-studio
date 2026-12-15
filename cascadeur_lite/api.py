@@ -730,13 +730,16 @@ def combat_idle(armature=None, frames=(1, 60), pose="guard", library=None, root=
     return out
 
 
-def ragdoll_fall(armature=None, start="auto", end=None, settle=1.5, floor=None, share=0.55):
+def ragdoll_fall(armature=None, start="auto", end=None, settle=1.5, floor=None, share=0.55,
+                 blend=0, pin=0):
     """0.15: the end of a fall goes to physics. The animation sets the path and direction;
     from `start` ("auto": the first frame the chest has dropped below `share` of its height)
     rigid bodies take over with the speed the animation gave them, hit the floor and
     settle; the result is keyed every frame up to `end` (default: start + settle seconds,
     and the action is extended if it is shorter). Returns {start, end, rest_frame,
-    max_jump_deg, bodies}."""
+    max_jump_deg, bodies}. 0.28.1: start can be the hit itself: `blend` frames ease the trunk,
+    head and arms from the animation into physics (a sagging body, not cut strings) and `pin`
+    frames keep the pelvis and legs on the animation, feet on the ground, before they go too."""
     from . import ragdoll as rd
     arm = _armature(armature)
     m = _map(arm)
@@ -754,7 +757,8 @@ def ragdoll_fall(armature=None, start="auto", end=None, settle=1.5, floor=None, 
         p = getattr(sc, "cascadeur_lite", None)
         floor = p.floor_height if p is not None else 0.0
     sc.frame_end = max(sc.frame_end, int(end))
-    return rd.ragdoll(arm, m, start, int(end), floor=floor, leg_length=animio.leg_length(arm, m))
+    return rd.ragdoll(arm, m, start, int(end), floor=floor, leg_length=animio.leg_length(arm, m),
+                      blend=blend, pin=pin)
 
 
 def live_variants(kind="walk", variants=(0.6, 1.0, 1.4), folder=None, armature=None, **kw):

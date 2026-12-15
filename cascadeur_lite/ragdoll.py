@@ -99,9 +99,23 @@ def _make_body(name, shape, L, r, coll_index):
     return ob
 
 
+LOWER = ("hips", "thigh_L", "thigh_R", "shin_L", "shin_R")
+
+
+def _smooth(t):
+    t = min(max(t, 0.0), 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
 def ragdoll(arm, m, start, end, floor=0.0, insert_keys=True, gravity=9.81, keep_helpers=False,
-            leg_length=None):
+            leg_length=None, blend=0, pin=0, pin_follow=False):
     """Hand the armature to physics from frame `start` to `end` and key the result.
+    0.28.1: `blend` frames: the trunk, head and arms go from the animation to physics
+    gradually (a hit body sags, it does not drop like a puppet with cut strings); `pin`
+    frames: the pelvis and legs keep following the animation that long after `start` (the
+    feet stay on the ground, the trunk already hangs on them), then go to physics too. They
+    hold the pose of the hit (pin_follow=False, the default: the legs give way under the
+    weight, they are not thrown) or keep following the animation (pin_follow=True).
     Returns {"start", "end", "bodies", "rest_frame": first frame it lies still or None,
     "max_jump_deg": the biggest turn of any body between two frames right after the hand-off
     (a jolt check)}."""
@@ -159,10 +173,18 @@ def ragdoll(arm, m, start, end, floor=0.0, insert_keys=True, gravity=9.81, keep_
     view.update()
 
     # kinematic: follow the bones up to the hand-off, keyed so Bullet sees their speed
-    for f in range(f0, start + 1):
+    # (0.28.1: the pelvis and legs up to start + pin)
+    pin = max(0, int(pin))
+    rel = {role: start + (pin if role in LOWER else 0) for role in bodies}
+    for f in range(f0, start + pin + 1):
         sc.frame_set(f)
         view.update()
+        if f > start and not pin_follow:
+            sc.frame_set(start)
+            view.update()
         for role, b in bodies.items():
+            if f > rel[role]:
+                continue
             Bw = _bone_world(arm, b["pb"])
             Mb = Matrix.LocRotScale(Bw.translation, Bw.to_quaternion(), Vector((1, 1, 1)))
             b["ob"].matrix_world = Mb @ b["off"].inverted()
@@ -170,9 +192,9 @@ def ragdoll(arm, m, start, end, floor=0.0, insert_keys=True, gravity=9.81, keep_
             b["ob"].keyframe_insert("rotation_euler", frame=f)
             b["ob"].rigid_body.kinematic = True
             b["ob"].rigid_body.keyframe_insert("kinematic", frame=f)
-    for b in bodies.values():
+    for role, b in bodies.items():
         b["ob"].rigid_body.kinematic = False
-        b["ob"].rigid_body.keyframe_insert("kinematic", frame=start + 1)
+        b["ob"].rigid_body.keyframe_insert("kinematic", frame=rel[role] + 1)
 
     # joints, measured from the pose at the hand-off
     sc.frame_set(start)
@@ -223,6 +245,29 @@ def ragdoll(arm, m, start, end, floor=0.0, insert_keys=True, gravity=9.81, keep_
                       pb.rotation_euler.copy(), pb.location.copy())
             for pb in arm.pose.bones if pb.name not in body_bones}
 
+    # 0.28.1: the animation's own pose after the hand-off, for the blend and the pinned feet
+    blend = max(0, int(blend))
+    anim = {}
+    if blend or pin:
+        for f in range(start + 1, end + 1):
+            sc.frame_set(f)
+            view.update()
+            anim[f] = {"w": {r: _bone_world(arm, bodies[r]["pb"]).to_quaternion() for r in bodies},
+                       "loc": {n: (arm.pose.bones[n].rotation_quaternion.copy()
+                                   if arm.pose.bones[n].rotation_mode == "QUATERNION" else None,
+                                   arm.pose.bones[n].rotation_euler.copy(),
+                                   arm.pose.bones[n].location.copy()) for n in held}}
+        if pin:                     # the feet keep the turn they have when the legs let go
+            fp = min(start + pin, end) if pin_follow else start
+            feet = {pb.name for r in ("foot_L", "foot_R", "toe_L", "toe_R")
+                    for pb in [_pb(arm, m, r)] if pb is not None}
+            for n in feet & set(held):
+                held[n] = anim[fp]["loc"][n] if fp in anim else held[n]
+        else:
+            feet = set()
+    else:
+        feet = set()
+
     # run it frame by frame and read it back (a fresh cache: the joints are new)
     rbw.point_cache.frame_start = f0 - 1
     rbw.point_cache.frame_start = f0
@@ -243,8 +288,20 @@ def ragdoll(arm, m, start, end, floor=0.0, insert_keys=True, gravity=9.81, keep_
     from . import solver
     for f in range(start + 1, end + 1):
         sc.frame_set(f)
+        wu = _smooth((f - start) / float(blend)) if blend else 1.0      # trunk, head, arms
         for name, (q, e_, loc) in held.items():
             pb = arm.pose.bones[name]
+            src = anim.get(f, {}).get("loc", {}).get(name)
+            w = 0.0 if (name in feet and f <= start + pin) else wu
+            if name in feet and not pin_follow:
+                w = 1.0             # held at the pose of the hit
+            if src is not None and w < 1.0:
+                if q is not None:
+                    pb.rotation_quaternion = src[0].slerp(q, w)
+                else:
+                    pb.rotation_euler = src[1].to_quaternion().slerp(e_.to_quaternion(), w).to_euler(pb.rotation_mode)
+                pb.location = src[2].lerp(loc, w)
+                continue
             if q is not None:
                 pb.rotation_quaternion = q
             else:
@@ -257,7 +314,10 @@ def ragdoll(arm, m, start, end, floor=0.0, insert_keys=True, gravity=9.81, keep_
             Mb = mats[f][r] @ b["off"]
             cur = arm.matrix_world @ pb.matrix
             t = Mb.translation if r == "hips" else cur.translation
-            pb.matrix = arm.matrix_world.inverted() @ Matrix.LocRotScale(t, Mb.to_quaternion(), cur.to_scale())
+            qr = Mb.to_quaternion()
+            if r not in LOWER and wu < 1.0 and f in anim:
+                qr = anim[f]["w"][r].slerp(qr, wu)
+            pb.matrix = arm.matrix_world.inverted() @ Matrix.LocRotScale(t, qr, cur.to_scale())
             view.update()
             track[r].append(Mb.to_quaternion())
         if insert_keys:

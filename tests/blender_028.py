@@ -88,6 +88,31 @@ def main():
     for tag, lv in (("live2", 2.0), ("live05", 0.5), ("arms2", {"arms": 2.0})):
         e, k = walk_check(tag, live=lv)
         assert e < 0.01 and k > 3.0, (tag, e, k)
+    # 0.28.1: ragdoll from the hit: during the pin the feet stay where they stood, no jolt,
+    # and the body comes down on the floor
+    from cascadeur_lite.core import impact
+    from cascadeur_lite.core import strikes
+    a, m = load()
+    W = a.matrix_world
+    sc = bpy.context.scene
+    d = strikes.make_strike("thrust")
+    api.combat_idle(a.name, frames=(1, 70), attacker=d)
+    api.hit_reaction(d, victim=a.name, mode="fall")
+    hit = int(impact.find_event(d)["frame"]) + 1
+    sc.frame_set(hit)
+    feet0 = {s: (W @ a.pose.bones[m["foot_" + s]].head).copy() for s in "LR"}
+    r = api.ragdoll_fall(a.name, start=hit, settle=2.0, blend=8, pin=6)
+    assert r["max_jump_deg"] < 45, r
+    for f in range(hit + 1, hit + 7):
+        sc.frame_set(f)
+        for s in "LR":
+            mv = (W @ a.pose.bones[m["foot_" + s]].head - feet0[s]).length
+            assert mv < 0.02, (f, s, mv)
+    sc.frame_set(r["end"])
+    hz = (W @ a.pose.bones[m["hips"]].head).z
+    assert hz < 0.35, hz
+    assert not any(o.name.startswith("CL_rd") for o in bpy.data.objects)
+    out["ragdoll_hit"] = (r["max_jump_deg"], r["rest_frame"], round(hz, 2))
     print("PASS blender_028", out)
 
 
