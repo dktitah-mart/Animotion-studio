@@ -94,6 +94,9 @@ v0.30: finishers from the stance: api.strike_from_stance (idle then strike, smoo
        in the victim's bone, then is pulled out).
 v0.31: step="windup" for strikes: the front foot steps in with the wind-up and is planted
        before the strike fires; strike_from_stance keeps the stance's rear foot then.
+v0.32: the unloaded walk checked against a side-on reference: longer step, stronger push,
+       near-straight front knee at the strike, the swing foot passes low; with a kit only
+       the straighter strike (battle 31 -> 15 deg).
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

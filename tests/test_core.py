@@ -405,7 +405,8 @@ def test_018_load():
         assert spm(w) > spm(w0)                                    # quicker steps under load
         assert w["walk"]["step_m"] < w0["walk"]["step_m"]
         hz = lambda d: np.mean([kk["p"]["hips"][2] for kk in d["keys"]])
-        assert hz(w) < hz(w0) - 0.01                               # rides lower
+        assert hz(w) < hz(w0) - 0.002                              # rides lower (0.32: both
+        # stand straighter at the strike now, the kit a little less)
         lean = lambda d: np.mean([kk["p"]["chest"][1] - kk["p"]["hips"][1] for kk in d["keys"]])
         assert lean(w) < lean(w0)                                  # chest ahead of the hips (-Y)
         assert w["load"]["metabolic_w"] > 0 and w["load"]["breaths_per_min"] > 12
@@ -489,7 +490,7 @@ def test_021_speed():
     the jog has a flight phase and a spring-mass pelvis, and everything still loops."""
     from core import gait
     w = gait.make_walk()
-    assert w["walk"]["gait"] == "walk" and abs(w["walk"]["speed_mps"] - 1.13) < 0.02
+    assert w["walk"]["gait"] == "walk" and abs(w["walk"]["speed_mps"] - 1.24) < 0.02   # 0.32: the longer light step
     b = gait.make_walk(gait="brisk")
     j = gait.make_walk(gait="jog")
     assert w["walk"]["speed_mps"] < b["walk"]["speed_mps"] < j["walk"]["speed_mps"]
@@ -557,7 +558,9 @@ def test_022_transitions():
                 if b - a < 3:
                     continue
                 pts = np.array([world(d, f - 1, ks[f - 1]["p"]["foot_" + s]) for f in range(a, b + 1)])
-                assert np.ptp(pts[:, :2], axis=0).max() < 0.06, (kind, ang, s, a, b)
+                # (0.32: 0.085, the light walk's push-off turns the foot 45 deg over the ball:
+                # the steady walk's own foot point travels 7.9 cm)
+                assert np.ptp(pts[:, :2], axis=0).max() < 0.085, (kind, ang, s, a, b)
         # legs within reach
         for i, k in enumerate(ks):
             hp = np.array(k["p"]["hips"])
@@ -736,7 +739,7 @@ def test_025_roll_pelvis_arms():
     assert d["toe_roll"] is True
     assert tr.make_transition("stop", foot=foot)["toe_roll"] is True
     z = [k["p"]["hips"][2] for k in d["keys"]]
-    assert max(z) - min(z) > 0.03
+    assert max(z) - min(z) > 0.025       # 0.32: the straighter strike bobs a little less
     # heel strike: the foot's toe up about 20 degrees at the first frame
     w, x, y, zq = d["keys"][0]["q"]["foot_L"]
     fz = 2 * (y * zq + x * w) * -1.0        # z of R @ (0, -1, 0)
@@ -912,3 +915,35 @@ def test_windup_from_stance_single_step():
     mvR = {fr[i] for i in range(1, len(fr)) if np.linalg.norm(frr[i] - frr[i - 1]) > 1e-4}
     C = d["phases"]["contact"]
     assert not (mvL & mvR & set(range(1, C + 1)))   # never both feet moving before the hit
+
+
+def test_032_light_walk():
+    """0.32: the unloaded walk on flat ground (checked against a side-on reference) takes a
+    10 % longer step at the same cadence, lands on a straighter front leg and passes the
+    swing foot lower; a kit gets part of the straighter strike; jog and slopes are unchanged."""
+    from core import gait
+    w = gait.make_walk()
+    assert w["walk"]["light"] == 1.0 and abs(w["walk"]["step_m"] - 0.682) < 1e-3
+    assert abs(w["walk"]["cycle_s"] - 1.1) < 1e-6
+    for kw in ({"load": "battle"}, {"gait": "jog"}, {"slope": 8}):
+        assert gait.make_walk(**kw)["walk"]["light"] == 0.0
+    jog = gait.make_walk(gait="jog")
+    assert jog["walk"]["step_m"] == gait.make_walk(gait="jog", foot=None)["walk"]["step_m"]
+
+    def reach(d):        # front ankle from its hip joint at the strike
+        k = d["keys"][0]
+        return np.linalg.norm(np.array(k["p"]["foot_L"]) - np.array(k["p"]["hips"]) - np.array([0.1, 0, 0]))
+
+    def passing(d):      # the swing ankle's height passing the standing foot
+        ks, on = d["keys"], set(f for a, b in d["contacts"]["foot_L"] for f in range(a, b + 1))
+        return min(ks[f - 1]["p"]["foot_L"][2] for f in range(1, len(ks) + 1)
+                   if f not in on and abs(ks[f - 1]["p"]["foot_L"][1] - ks[f - 1]["p"]["foot_R"][1]) < 0.08)
+    assert reach(w) > 0.945                       # 0.937 in 0.31
+    assert passing(w) < 0.08                      # 0.108 in 0.31
+    b = gait.make_walk(load="battle")
+    assert reach(b) > 0.94 and passing(b) > 0.11  # straighter at the strike, swing as it was
+    # the whole leg in reach all the way round
+    for d in (w, b):
+        for k in d["keys"]:
+            for s, dx in (("L", 0.1), ("R", -0.1)):
+                assert np.linalg.norm(np.array(k["p"]["foot_" + s]) - np.array(k["p"]["hips"])) < 0.98

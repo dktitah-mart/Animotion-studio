@@ -62,6 +62,31 @@ ARM_BEND_MIN = 12.0
 ARM_BEND_BACK = 0.92
 # 0.27: the chest turns against the pelvis with the arms (was 4.5: the trunk read as stiff)
 CHEST_YAW_DEG = 7.5
+# 0.32: the unloaded walk on flat ground, checked against a side-on reference: the step was
+# short (0.69 of the leg, 0.75 to 0.8 is usual), the push-off weak (the sole 34 deg up at
+# toe-off, about 50 in the reference), the swing foot high (toes 7 cm up passing the other
+# foot, 2 to 4 cm is usual) and the front knee bent 21 deg at the heel strike (near straight,
+# about 5 deg). A light walk ("light" = 1 without a load, 0 from LIGHT_KG of kit) gets a
+# longer step at the same cadence (LIGHT_STEP), a stronger push (LIGHT_PUSH deg more, the
+# heel up LIGHT_RISE of the cycle earlier) and a swing foot that drops after the toe-off
+# toward the ground line (LIGHT_SKIM, from SKIM_FROM of the swing: right after the toe-off
+# the knee still folds). At the strike the legs may reach STRIKE_LEG_REACH of their length
+# (the front leg, fading over STRIKE_REACH_FADE of the cycle, and the back one on its toes)
+# and the pelvis target is raised by STRIKE_REACH, so the front knee lands near straight
+# and bends a little in the weight acceptance after it. A loaded walk gets LOAD_STRIKE_W of
+# that (the battle kit's knee was 31 deg at the strike, about 15 now; its dip stays).
+LIGHT_KG = 6.0
+LIGHT_STEP = 0.10
+LIGHT_PUSH = 12.0
+LIGHT_RISE = -0.03
+LIGHT_SKIM = 1.0
+SKIM_FROM = 0.25
+STRIKE_REACH = 0.06
+STRIKE_LEG_REACH = 1.012
+STRIKE_REACH_FADE = 0.1
+LOAD_STRIKE_W = 0.7
+STRIKE_LIST_EXP = 1.0
+PELVIS_TRIM = 0.004   # 0.32: a list above 1 lifts the standing hip joint more than the template
 
 
 def _ry(deg):
@@ -97,7 +122,7 @@ def _r3(v):
 
 def _foot_state(u, side_x, toe_out, stride, y_strike, stance=0.62, strike_pitch=16.0,
                 push_pitch=36.0, lift=0.055, nxt=None, flat_at=0.09, rise_at=0.40,
-                lift_at=0.27, lift_w=0.19, gz=None, slope=0.0):
+                lift_at=0.27, lift_w=0.19, gz=None, slope=0.0, skim=0.0):
     """Foot point and rotation of one foot at gait phase u (0 = its heel strike), in the
     travelling frame. nxt = (side_x, toe_out, y_strike) of the next step when steps differ
     (variation). 0.23: gz = (ground height under this step, under the next step, "up" |
@@ -138,6 +163,12 @@ def _foot_state(u, side_x, toe_out, stride, y_strike, stance=0.62, strike_pitch=
         p[2] = p0[2] + (p1[2] - p0[2]) * _smooth(s / 0.55)
     elif mode == "down":           # stairs down: forward over the edge first, then lowers
         p[2] = p0[2] + (p1[2] - p0[2]) * _smooth((s - 0.4) / 0.6)
+    if skim and mode is None:      # 0.32: the foot drops after the toe-off instead of easing
+        # down along the line toe-off -> strike (both raised), so it passes the other foot low
+        zg = z0 + (z1 - z0) * k + SOLE
+        sk = (s - SKIM_FROM) / (1.0 - SKIM_FROM - 0.15)
+        if 0.0 < sk < 1.0:         # not right after the toe-off: there the knee still folds
+            p[2] -= skim * math.sin(math.pi * sk) ** 2 * max(p[2] - zg, 0.0)
     # the ankle is highest early in the swing (the knee folds), then the foot comes down
     # and skims the ground under the body before reaching for the next strike
     p[2] += lift * (math.exp(-((s - lift_at) / lift_w) ** 2) + 0.25 * math.sin(math.pi * s))
@@ -206,9 +237,14 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         step_m, cycle_s = sp["step_m"], sp["cycle_s"]
     so = {s: np.asarray((shoulder_offset or SHOULDER_OFFSET)[s], float) for s in "LR"}
     e = _load.effects(load, body_kg)
+    # 0.32: light = 1 for an unloaded walk on flat ground (0 with a kit, running, slopes, stairs)
+    light = 0.0 if (run or gnd) else max(0.0, 1.0 - float(e.get("load_kg", 0.0)) / LIGHT_KG)
+    ls = 1.0 + LIGHT_STEP * light            # longer step, same cadence
+    # the straighter leg at the strike: full for a light walk, part of it with a kit
+    skw = light if light > 0.0 else (0.0 if (run or gnd) else LOAD_STRIKE_W)
     v0 = 2.0 * step_m / cycle_s
-    step_m = step_m * e["step_scale"]
-    cycle_s = 2.0 * step_m / (v0 * e["speed_scale"])
+    step_m = step_m * e["step_scale"] * ls
+    cycle_s = 2.0 * step_m / (v0 * e["speed_scale"] * ls)
     stance_f = e["stance_frac"] + sp["stance_add"]
     lean, side, hfwd = e["trunk_lean_deg"] + sp["lean"], e["side_bend_deg"], e["head_forward_deg"]
     LV = _live.parse(live)                   # 0.28: liveliness sliders (core/live.py)
@@ -218,10 +254,12 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     # the pelvis list lifts the standing hip: above 1 it grows slowly (the leg would lock)
     kr = min(LV["pelvis"], 1.0) + 0.3 * max(LV["pelvis"] - 1.0, 0.0)
     fk = dict(stance=stance_f, strike_pitch=sp["strike_pitch"] * e["strike_pitch_scale"],
-              push_pitch=sp["push_pitch"] + e["push_pitch_add"], lift=sp["lift"],
+              push_pitch=sp["push_pitch"] + e["push_pitch_add"] + LIGHT_PUSH * light,
+              lift=sp["lift"],
               flat_at=sp["flat_frac"] * (0.62 + sp["stance_add"]),
               rise_at=sp["rise_frac"] * (0.62 + sp["stance_add"]),
-              lift_at=sp["lift_at"], lift_w=sp["lift_w"])
+              lift_at=sp["lift_at"], lift_w=sp["lift_w"], skim=LIGHT_SKIM * light)
+    fk["rise_at"] += LIGHT_RISE * light
     n = int(round(cycle_s * fps))
     T = n / float(fps)
     stride = 2.0 * step_m
@@ -239,6 +277,7 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     h_mid, h_low = sp["h_mid"], sp["h_low"]  # pelvis height: mid-stance / double support
     h_mid -= e["pelvis_drop_m"]              # (running: lowest at mid-stance, see state)
     h_low -= e["pelvis_drop_m"] + e["strike_knee_m"]
+    h_low += STRIKE_REACH * skw              # 0.32: the reach limit below decides the strike
 
     grade = gnd["grade"] if gnd else 0.0     # root height gained per metre travelled
 
@@ -303,7 +342,15 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
             ankle = rf(p, R) if rf else p + R @ np.array([0, 0, ANKLE])
             d = ankle - hip
             horiz = math.hypot(d[0], d[1])
-            L = leg * sp.get("reach", REACH)
+            L = leg * sp.get("reach", REACH) * (1.0 - PELVIS_TRIM * max(0.0, LV["pelvis"] - 1.0))
+            if skw and on:                   # 0.32: the front leg reaches further at the strike
+                us = u if s == "L" else (u - 0.5) % 1.0
+                w = max(0.0, 1.0 - us / STRIKE_REACH_FADE)
+                if us > 0.4:                 # and the back leg on its toes while the front one lands
+                    w = min(1.0, (us - 0.4) / 0.08)
+                if w > 0.0:
+                    L = leg * (sp.get("reach", REACH) + (STRIKE_LEG_REACH - sp.get("reach", REACH)) * skw * w
+                                 * min(1.0, LV["pelvis"]) ** STRIKE_LIST_EXP)   # (less list: lower hip)
             # 0.28: on stairs also the foot just off the lower tread behind the body (it
             # overreached at the push-off once the pelvis sat at the hip joints)
             if (on or p[2] < ground_under.get((f_, s), 0.0) + SOLE + 0.03
@@ -438,7 +485,7 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
                  "in_place": bool(in_place), "frames_per_cycle": n, "cycles": K,
                  "variation": float(variation), "seed": int(seed),
                  "gait": sp["name"], "froude": round(v * v / (9.81 * leg), 3), "running": run,
-                 "duty_factor": round(stance_f, 3),
+                 "duty_factor": round(stance_f, 3), "light": round(light, 4),
                  "hips_lowered_max_m": round(drop_max, 4)}
     if rf:
         d["walk"]["foot"] = [round(float(x), 4) for x in foot]
