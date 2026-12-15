@@ -316,6 +316,7 @@ def _smooth_arms(out, pol, rot_tr, frames, t0, fps, k, reach, B, hips, mode, l1=
                 pol[limb][i][2] = max(pol[limb][i][2], 0.03 * k)
 
 
+BEND_TURN_ON = True      # 0.13: _bend_turn_limited on (a switch for comparisons)
 FALL_SPINE_DEG = 8.0     # 0.13: a fall's lower back bends at most this far past its pose at the hit
 BEND_STRAIGHT = (0.03, 0.15)   # 0.13: elbow circle radius / arm length: straight below, free side above
 
@@ -327,6 +328,8 @@ def _bend_turn_limited(H, pole, S_, rot_tr, i0, n, amax, l1, l2, onset=3.0):
     first frame rolled a hanging arm 30-80 degrees against the frame before. A straight arm
     has no side of its own, so it keeps the side it had and turns a quarter as fast, and over
     the first `onset` frames the limit grows from 30 percent (the reaction eases in)."""
+    if not BEND_TURN_ON:
+        return
     reach = l1 + l2
     prev = None
     for i in range(max(i0 - 1, 0), n):
@@ -619,7 +622,7 @@ def place_victim(attacker, pose, event=None, part=None, library=None, leg_length
 # ------------------------------------------------------------------ reaction
 
 def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
-          duration=None, tol=0.01, fall_speed=None):
+          duration=None, tol=0.01, fall_speed=None, spine_max_deg=None):
     """Victim reaction to the attacker's impact event.
 
     victim: a doc whose pose at the impact frame is the starting pose
@@ -976,7 +979,20 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
                 if e not in B:
                     continue
                 side = 1 if e.endswith("L") else -1
-                lie = hips_end - d * 0.85 * L + lat_dir * side * 0.14 * k
+                # on the victim's own side (lat_dir points to its right in a hit from the
+                # front, which crossed the legs from mid-fall to the end)
+                # keep the order the feet had across the push at the hit; with the feet
+                # in line along it (a side-on guard) go by the body's own left
+                fo = (float(np.dot(B["foot_L"] - B["foot_R"], lat_dir))
+                      if "foot_L" in B and "foot_R" in B else 0.0)
+                fl = _flat(Rt_end @ vleft)
+                if abs(fo) > 0.05 * k:
+                    own = lat_dir * (1.0 if fo > 0 else -1.0)
+                elif float(np.linalg.norm(fl)) > 0.3:
+                    own = _unit(fl)
+                else:   # lying on its side: spread across the body, keep the order
+                    own = lat_dir * (1.0 if float(np.dot(vleft, lat_dir)) >= 0 else -1.0)
+                lie = hips_end - d * 0.85 * L + own * side * 0.14 * k
                 lie[2] = 0.07 * k
                 sl = np.clip((s - 0.12) / 0.88, 0.0, 1.0)
                 pos = B[e] + (lie - B[e]) * _smooth(sl)
@@ -1076,7 +1092,11 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
         # import; the spine takes the rest. Before, the pelvis stayed upright and the lower
         # back alone bent 95-110 degrees.
         # 0.13: and the lower back takes at most FALL_SPINE_DEG of it
-        doc["follow_torso"] = {"from": int(t0), "share": 0.8, "spine_max_deg": FALL_SPINE_DEG}
+        # 0.14: spine_max_deg per call; 90 or more is the 0.12 behaviour (no cap)
+        cap = FALL_SPINE_DEG if spine_max_deg is None else float(spine_max_deg)
+        doc["follow_torso"] = {"from": int(t0), "share": 0.8}
+        if cap < 90.0:
+            doc["follow_torso"]["spine_max_deg"] = cap
         # 0.11: the arms straighten gradually near full reach (no elbow snap when the body
         # lands and the shoulder moves a few cm against a hand on the floor)
         doc["soft_arms"] = {"from": int(t0), "share": SOFT_ARMS, "ramp": max(3, int(round(0.2 * fps)))}
@@ -1359,7 +1379,7 @@ PRESETS = {
 
 
 def hit(attacker, victim=None, event=None, gain=1.0, mode="auto", pose="guard",
-        library=None, body_mass=None, tol=0.01):
+        library=None, body_mass=None, tol=0.01, spine_max_deg=None):
     """Attacker + victim in one go: places the victim if none is given
     (pose from library), builds the reaction, and adds the same hit-stop
     to the attacker so both clips share one timeline.
@@ -1367,7 +1387,8 @@ def hit(attacker, victim=None, event=None, gain=1.0, mode="auto", pose="guard",
     ev = find_event(attacker, event)
     if victim is None:
         victim = place_victim(attacker, pose, ev, library=library)
-    vdoc, info = react(attacker, victim, ev, gain, mode, body_mass, tol=tol)
+    vdoc, info = react(attacker, victim, ev, gain, mode, body_mass, tol=tol,
+                       spine_max_deg=spine_max_deg)
     att = attacker
     hs = int(ev.get("hitstop", 0) or 0)
     if hs:

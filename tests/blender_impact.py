@@ -34,6 +34,7 @@ import os
 import sys
 
 import bpy
+from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -139,6 +140,20 @@ for name, kind, gain in (("sway", "thrust", 1.0), ("step", "bash", 1.6), ("fall"
     assert sc.frame_end >= f_end
     if name == "fall":
         assert h1.z < 0.45, h1.z
+        # 0.14: the feet keep the order they had across the push at the hit (they were
+        # laid on the push's left and right, so a hit from the front crossed them mid-fall)
+        W_ = lambda n: vic.matrix_world @ vic.pose.bones["mixamorig:" + n].head
+        push = h1 - h0
+        push.z = 0.0
+        lat = Vector((0.0, 0.0, 1.0)).cross(push.normalized())
+        sc.frame_set(f0)
+        s0 = (W_("LeftFoot") - W_("RightFoot")).dot(lat)
+        crossed = []
+        for fr in range(f0, f_end + 1):
+            sc.frame_set(fr)
+            if (W_("LeftFoot") - W_("RightFoot")).dot(lat) * s0 < 0:
+                crossed.append(fr)
+        assert not crossed, ("legs crossed in the fall", crossed[:5], len(crossed))
     else:
         assert h1.z > 0.7, h1.z
     assert all(v < 0.12 for e, v in unreached.items() if e.startswith("foot")), unreached
@@ -247,6 +262,28 @@ bad = [(f, maxdiff(V1, V2, f)) for f in range(a0, fi) if maxdiff(V1, V2, f) > 1e
 assert not bad, ("turn_fall changed frames before it", bad)
 results["turn_fall"] = {k: tf.get(k) for k in ("yaw_deg", "frame", "end")}
 print("turn_fall", results["turn_fall"])
+
+# 0.14: fit_pair points without bones: an empty made with add_point, a mesh's nearest
+# vertex ("closest") and a point short of the bone's middle ("radius")
+ap = api.add_point("Rig", "CL_tip_test", bone="hand_R", local=(0.0, 0.25, 0.0))
+assert ap["created"] and bpy.data.objects["CL_tip_test"].parent_bone, ap
+assert not api.add_point("Rig", "CL_tip_test")["created"]
+fp = api.fit_pair("Rig", "Victim", [{"frame": fi, "point": {"object": "CL_tip_test"},
+                                     "target": {"bone": "head", "radius": 0.1}}])
+assert fp["hits"][0]["miss_cm"] - abs(fp["hits"][0]["height_miss_cm"]) < 1.0, fp
+bpy.ops.mesh.primitive_cube_add(size=0.2)
+shield = bpy.context.active_object
+shield.name = "CL_shield_test"
+mR = mapping.get_map(att, bpy.data.texts)
+shield.parent, shield.parent_type, shield.parent_bone = att, "BONE", mR["hand_R"]
+bpy.context.view_layer.update()
+sc.frame_set(fi)
+shield.matrix_world = (att.matrix_world @ att.pose.bones[mR["hand_L"]].matrix)
+fp2 = api.fit_pair("Rig", "Victim", [{"frame": fi, "point": {"object": "CL_shield_test", "closest": True},
+                                      "target": "chest"}])
+assert fp2["hits"][0]["miss_cm"] - abs(fp2["hits"][0]["height_miss_cm"]) < 1.0, fp2
+results["points"] = {"empty": fp["hits"][0], "closest": fp2["hits"][0]}
+print("points", results["points"])
 
 with open(os.path.join(OUT, "impact_report.json"), "w") as fh:
     json.dump(results, fh, indent=1)

@@ -788,25 +788,95 @@ def turn_fall(armature=None, yaw=30.0, frame=None, ramp=0.4, release=0.2):
             "path_waited_deg": round(math.degrees(waited), 1)}
 
 
-def _point(arm, m, spec):
+def _point(arm, m, spec, toward=None):
     """World point of a point spec: a role ("hand_R", "head", "chest") or a bone name, or a
     dict {"bone": role or name, "along": metres along the bone from its head (a sword
-    tip: "along": 0.9), "local": [x, y, z] in the bone's own axes, metres}."""
+    tip: "along": 0.9), "local": [x, y, z] in the bone's own axes, metres}.
+    0.14: {"object": name} is an object's or an empty's origin (a shield, a sword, or a
+    point made with add_point), "local" then in the object's axes, metres; "closest": true
+    on a mesh object takes its vertex nearest to the other side's point (the shield rim
+    or the blade edge that meets the target). A plain string that is no bone or role but
+    an object's name works too. "radius": metres from the point toward the other side
+    (the face is ~0.1 in front of the head's middle, the belly ~0.12 from the spine)."""
     from mathutils import Vector
     if isinstance(spec, str):
-        spec = {"bone": spec}
-    name = spec.get("bone", "chest")
-    name = m.get(name, name)
-    if name not in arm.pose.bones:
-        raise ValueError(f"no bone or role {spec.get('bone')!r} on {arm.name}")
-    b = arm.pose.bones[name]
-    Mw = arm.matrix_world @ b.matrix
+        spec = ({"object": spec} if spec not in arm.pose.bones and spec not in m
+                and spec in bpy.data.objects else {"bone": spec})
+    if spec.get("object"):
+        ob = bpy.data.objects.get(spec["object"])
+        if ob is None:
+            raise ValueError(f"no object {spec['object']!r}")
+        Mw = ob.matrix_world
+        if spec.get("closest") and ob.type == "MESH" and toward is not None:
+            dg = bpy.context.evaluated_depsgraph_get()
+            me = ob.evaluated_get(dg).to_mesh()
+            try:
+                tw = Vector(toward)
+                best = min((Mw @ v.co for v in me.vertices), key=lambda c: (c - tw).length,
+                           default=Mw.to_translation())
+            finally:
+                ob.evaluated_get(dg).to_mesh_clear()
+            c = Vector(best)
+        else:
+            c = Mw.to_translation() + Mw.to_3x3().normalized() @ Vector(spec.get("local", (0.0, 0.0, 0.0)))
+    else:
+        name = spec.get("bone", "chest")
+        name = m.get(name, name)
+        if name not in arm.pose.bones:
+            raise ValueError(f"no bone or role {spec.get('bone')!r} on {arm.name}")
+        b = arm.pose.bones[name]
+        Mw = arm.matrix_world @ b.matrix
+        s = 1.0 / max(max(arm.matrix_world.to_scale()), 1e-9)
+        loc = Vector(spec.get("local", (0.0, 0.0, 0.0))) * s
+        loc.y += float(spec.get("along", 0.0)) * s
+        if spec.get("bone") == "head" and "along" not in spec and "local" not in spec:
+            loc.y += 0.5 * b.length              # the middle of the head, not the neck joint
+        c = Mw @ loc
+    r = float(spec.get("radius", 0.0))
+    if r and toward is not None:
+        dv = Vector(toward) - c
+        if dv.length > 1e-6:
+            c = c + dv.normalized() * min(r, dv.length)
+    return c
+
+
+def add_point(armature, name, bone="hand_R", local=(0.0, 0.0, 0.0)):
+    """0.14: an empty that follows a bone, for fit_pair points the rig has no bone for
+    (the shield rim, the blade tip): made at the bone's head + local (bone axes, metres),
+    then moved by hand to the rim or tip once per rig and used as {"object": name}.
+    An empty that already exists under that name is kept where it is."""
+    from mathutils import Matrix, Vector
+    arm = _armature(armature)
+    m = _map(arm)
+    bn = m.get(bone, bone)
+    if bn not in arm.pose.bones:
+        raise ValueError(f"no bone or role {bone!r} on {arm.name}")
+    ob = bpy.data.objects.get(name)
+    if ob is not None:
+        return {"object": ob.name, "bone": ob.parent_bone, "created": False}
+    ob = bpy.data.objects.new(name, None)
+    ob.empty_display_type = "SPHERE"
+    ob.empty_display_size = 0.03
+    (arm.users_collection[0] if arm.users_collection else bpy.context.scene.collection).objects.link(ob)
+    ob.parent = arm
+    ob.parent_type = "BONE"
+    ob.parent_bone = bn
+    bpy.context.view_layer.update()
+    pb = arm.pose.bones[bn]
     s = 1.0 / max(max(arm.matrix_world.to_scale()), 1e-9)
-    loc = Vector(spec.get("local", (0.0, 0.0, 0.0))) * s
-    loc.y += float(spec.get("along", 0.0)) * s
-    if spec.get("bone") == "head" and "along" not in spec and "local" not in spec:
-        loc.y += 0.5 * b.length              # the middle of the head, not the neck joint
-    return Mw @ loc
+    ob.matrix_world = arm.matrix_world @ pb.matrix @ Matrix.Translation(Vector(local) * s)
+    bpy.context.view_layer.update()
+    return {"object": ob.name, "bone": bn, "created": True}
+
+
+def _pair_points(A, mA, V, mV, h):
+    """One hit's two points; "closest" and "radius" look at the other side's point."""
+    import numpy as np
+    ps, ts = h.get("point", "hand_R"), h.get("target", "chest")
+    q0 = _point(V, mV, ts)
+    p = _point(A, mA, ps, toward=q0)
+    q = _point(V, mV, ts, toward=p)
+    return np.array(p), np.array(q)
 
 
 def fit_pair(attacker, victim, hits, move="victim", turn=False, keep_floor=True):
@@ -836,8 +906,7 @@ def fit_pair(attacker, victim, hits, move="victim", turn=False, keep_floor=True)
     pts, wts = [], []
     for h in hits:
         sc.frame_set(int(h["frame"]))
-        p = np.array(_point(A, mA, h.get("point", "hand_R")))
-        q = np.array(_point(V, mV, h.get("target", "chest")))
+        p, q = _pair_points(A, mA, V, mV, h)
         off = np.array(h.get("offset", (0.0, 0.0, 0.0)), float)
         # the moved one's point and where it must go
         if mov is V:
@@ -871,11 +940,28 @@ def fit_pair(attacker, victim, hits, move="victim", turn=False, keep_floor=True)
         M = M @ T @ Matrix.Rotation(ang, 4, "Z") @ T.inverted()
     mov.matrix_world = M @ mov.matrix_world
     bpy.context.view_layer.update()
+    # 0.14: "radius" and "closest" points depend on where the other side is: refine
+    if any(isinstance(h.get(k), dict) and (h[k].get("radius") or h[k].get("closest"))
+           for h in hits for k in ("point", "target")):
+        for _ in range(4):
+            res = []
+            for h in hits:
+                sc.frame_set(int(h["frame"]))
+                p, q = _pair_points(A, mA, V, mV, h)
+                off = np.array(h.get("offset", (0.0, 0.0, 0.0)), float)
+                res.append((p - off - q) if mov is V else (q + off - p))
+            dt = (np.array(res) * w[:, None]).sum(0)
+            if keep_floor:
+                dt[2] = 0.0
+            if float(np.linalg.norm(dt)) < 1e-4:
+                break
+            t = t + dt
+            mov.matrix_world = Matrix.Translation(Vector(dt)) @ mov.matrix_world
+            bpy.context.view_layer.update()
     out = []
     for h in hits:
         sc.frame_set(int(h["frame"]))
-        p = np.array(_point(A, mA, h.get("point", "hand_R")))
-        q = np.array(_point(V, mV, h.get("target", "chest")))
+        p, q = _pair_points(A, mA, V, mV, h)
         off = np.array(h.get("offset", (0.0, 0.0, 0.0)), float)
         e = p - q - off
         out.append({"frame": int(h["frame"]), "miss_cm": round(100 * float(np.linalg.norm(e)), 1),
@@ -886,7 +972,8 @@ def fit_pair(attacker, victim, hits, move="victim", turn=False, keep_floor=True)
 
 def hit_reaction(attacker, victim=None, gain=1.0, mode="auto", kind=None, event=None,
                  library=None, pose="guard", frames="all", attacker_armature=None,
-                 victim_out=None, attacker_out=None, hitstop=None, speed=None, step=None):
+                 victim_out=None, attacker_out=None, hitstop=None, speed=None, step=None,
+                 spine_max_deg=None):
     """Impulse of the attacker's impact event into the victim's reaction.
 
     attacker: JSON doc or path (needs an "impact" event).
@@ -903,6 +990,8 @@ def hit_reaction(attacker, victim=None, gain=1.0, mode="auto", kind=None, event=
     JSON round trip). Hit-stop is added only with attacker_armature, by moving the keys
     of both actions, so the two stay on one timeline. step (0.13, "add" only): "auto" or
     metres: a step back with both feet along the push, the clip goes on moved by it.
+    spine_max_deg (0.14, fall): how far the lower back may bend past its pose at the
+    hit, the pelvis takes the rest of the turn; default 8, 90 or more = no cap (0.12).
     Returns info (mode, impulse, dv, steps, ...) and the docs or paths."""
     att = aj.load(attacker)
     ev = dict(impact.find_event(att, event))
@@ -921,7 +1010,8 @@ def hit_reaction(attacker, victim=None, gain=1.0, mode="auto", kind=None, event=
         arm = _armature(victim)
         vdoc, _ = animio.export_anim(bpy.context, arm, _map(arm), keys="all", include_q=False,
                                      frame_range=tuple(aj.frame_range(att)))
-    att2, vdoc2, info = impact.hit(att, vdoc, ev, gain, mode, pose, library)
+    att2, vdoc2, info = impact.hit(att, vdoc, ev, gain, mode, pose, library,
+                                   spine_max_deg=spine_max_deg)
     out = {"info": info}
     if victim:
         out["import"] = animio.import_anim(bpy.context, _armature(victim), _map(_armature(victim)),

@@ -47,6 +47,9 @@ the victim's own motion, keys changed only from the hit on (frames before it sta
 v0.13: shield and block presets on top of the victim's own motion (hit_preset), a step back
 with the feet replanted, batch runs from the command line (tools/batch.py), fit_pair and
 turn_fall for paired scenes; Kimodo contacts dropped where the foot is clearly up.
+v0.14: a fall keeps the feet on their own sides (the legs crossed mid-fall), fit_pair points
+on objects, empties and mesh edges with a surface radius (add_point), the clavicle closes a
+shorter arm's gap on retarget, batch leaves before the bpy module's teardown.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """
@@ -538,6 +541,32 @@ class CL_OT_turn_fall(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class CL_OT_add_point(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.add_point"
+    bl_label = "Add pair point"
+    bl_description = ("An empty that follows the active bone (pose mode) or the right hand: move it "
+                      "to the shield rim or the blade tip once, then use it in fit_pair as "
+                      "{\"object\": name}")
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        from . import api
+        arm = _arm(context)
+        if arm is None:
+            self.report({"ERROR"}, "Select the armature")
+            return {"CANCELLED"}
+        pb = context.active_pose_bone
+        bone = pb.name if pb is not None and pb.id_data == arm else "hand_R"
+        name = f"CL_point_{arm.name}_{bone.split(':')[-1]}"
+        try:
+            out = api.add_point(arm.name, name, bone=bone)
+        except ValueError as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"{out['object']} on {out['bone']}" + ("" if out["created"] else " (already there)"))
+        return {"FINISHED"}
+
+
 class CL_OT_export_kimodo_npz(bpy.types.Operator, ExportHelper):
     bl_idname = "cascadeur_lite.export_kimodo_npz"
     bl_label = "Export Kimodo NPZ"
@@ -658,9 +687,10 @@ class CL_PT_panel(bpy.types.Panel):
         row = col.row(align=True)
         row.prop(p, "fall_yaw")
         row.operator("cascadeur_lite.turn_fall", text="", icon="DRIVER_ROTATIONAL_DIFFERENCE")
+        col.operator("cascadeur_lite.add_point", icon="EMPTY_AXIS")
 
 
-CLASSES = (CL_Props, CL_OT_import_kimodo, CL_OT_import_kimodo_glb, CL_OT_load_kimodo_npz, CL_OT_analyze, CL_OT_fix, CL_OT_build_rig, CL_OT_snap, CL_OT_spread_edit, CL_OT_bake, CL_OT_export_json, CL_OT_import_json, CL_OT_hit_reaction, CL_OT_hit_preset, CL_OT_turn_fall, CL_OT_export_kimodo_npz, CL_PT_panel)
+CLASSES = (CL_Props, CL_OT_import_kimodo, CL_OT_import_kimodo_glb, CL_OT_load_kimodo_npz, CL_OT_analyze, CL_OT_fix, CL_OT_build_rig, CL_OT_snap, CL_OT_spread_edit, CL_OT_bake, CL_OT_export_json, CL_OT_import_json, CL_OT_hit_reaction, CL_OT_hit_preset, CL_OT_turn_fall, CL_OT_add_point, CL_OT_export_kimodo_npz, CL_PT_panel)
 
 
 def register():

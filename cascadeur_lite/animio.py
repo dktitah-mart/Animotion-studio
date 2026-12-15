@@ -267,6 +267,47 @@ def _key(pb, f):
 
 
 FLOOR_MARGIN = 0.03   # knees and elbows keep this far above the floor (joint radius)
+CLAV_REACH_DEG = 12.0  # 0.14: a hand out of reach of a shorter arm turns the clavicle up to this
+CLAV_REACH_GAP = 0.06  # only for a hand this close to reach: a proportion gap, not a far target
+_CLAV_REACH = 0.0      # the limit while import_anim runs a doc made on a longer-armed rig
+
+
+def _clavicle_reach(context, arm, clav, up_, lo_, end_, T, lim_deg):
+    """0.14: the target rig's arm is shorter than the source's (mh_roman_3 0.515 m against
+    SOMA's 0.53-0.55): a straight arm left the hand 1-4 cm short. Turn the clavicle toward
+    the hand point just enough for the shoulder joint to make up the gap (at most lim_deg),
+    the way a reaching arm lifts its shoulder. Returns the angle in degrees."""
+    W = arm.matrix_world
+    S, E, H = W @ up_.head, W @ lo_.head, W @ end_.head
+    L = ((E - S).length + (H - E).length) * 0.999
+    gap = (T - S).length - L
+    if gap <= 1e-4 or gap > CLAV_REACH_GAP:
+        return 0.0      # in reach, or far out of it for another reason (left as before)
+    C = W @ clav.head
+    v = S - C
+    ax = v.cross(T - C)
+    if ax.length < 1e-9 or v.length < 1e-6:
+        return 0.0
+    ax.normalize()
+    def f(a):
+        return (T - (C + Quaternion(ax, a) @ v)).length - L
+    hi = math.radians(lim_deg)
+    if f(hi) >= gap - 1e-4:
+        return 0.0
+    if f(hi) > 0.0:
+        a = hi
+    else:
+        lo = 0.0
+        for _ in range(30):
+            mid = 0.5 * (lo + hi)
+            if f(mid) > 0.0:
+                lo = mid
+            else:
+                hi = mid
+        a = hi
+    solver._rotate_about(arm, clav, C, Quaternion(ax, a))
+    context.view_layer.update()
+    return math.degrees(a)
 
 
 def _lowest(arm):
@@ -473,6 +514,13 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
             T = Vector(P[end_name])
             H = W @ up_.head
             pole = Vector(POLE[limb]) if limb in POLE else None
+            # only with the key's shoulder point: the clavicle is aimed from it anew every
+            # frame, so a turn made for one frame does not stay on the next
+            if _CLAV_REACH and limb.startswith("arm") and "shoulder_" + limb[-1] in P:
+                clav, _u = _clavicle(arm, m, limb[-1])
+                if clav is not None and _clavicle_reach(context, arm, clav, up_, lo_, end_, T,
+                                                        _CLAV_REACH):
+                    touched.append(clav)
             solver.two_bone_ik(context, arm, up_, lo_, end_, T, 1.0, pole=pole,
                                fallback_pole=_default_pole(limb, H, T, fwd),
                                floor=None if floor is None else floor + FLOOR_MARGIN,
@@ -566,6 +614,14 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
     prop = {}
     if retarget:
         doc, prop = aj.adapt_proportions(doc, proportions(arm, m))
+    global _CLAV_REACH
+    _CLAV_REACH = 0.0
+    if retarget:
+        src_arm = (doc.get("rig") or {}).get("arm_length")
+        dst_arm = proportions(arm, m).get("arm_length")
+        if src_arm and dst_arm and float(src_arm) > float(dst_arm) * 1.003:
+            _CLAV_REACH = CLAV_REACH_DEG
+            prop = dict(prop, arm_short_m=round(float(src_arm) - float(dst_arm), 4))
     doc = q_from_rest(doc, arm, m)
     scene = context.scene
     act0 = arm.animation_data.action if arm.animation_data else None
@@ -738,6 +794,7 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
                         worst[e] = (d, f)
             lifted = sorted(lift_at.items())
     solver.BEND_MEM = None
+    _CLAV_REACH = 0.0
     if write_contacts and doc.get("contacts"):
         fr = list(range(a, b + 1))
         masks = aj.contact_masks(doc, fr)

@@ -1,4 +1,4 @@
-"""Cascadeur Lite batch runner (0.13): one reaction preset over many clips at once.
+"""Cascadeur Lite batch runner (0.13, 0.14): one reaction preset over many clips at once.
 
     blender -b --python cascadeur_lite/tools/batch.py -- --preset shield_push_back \\
         --frame 20 --strength 1.2 --out out/ clips/*.glb
@@ -189,6 +189,10 @@ def main(argv=None):
 
 if __name__ == "__main__":
     code = main()
-    if not bpy.app.background or "--" in sys.argv:
-        sys.exit(code)
+    if not bpy.app.binary_path:
+        # 0.14: the bpy module crashes in its own teardown (Segfault 139 after the report
+        # was written), so a python run leaves without it; the report and clips are on disk
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(code)
     sys.exit(code)
