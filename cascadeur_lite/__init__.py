@@ -81,6 +81,10 @@ v0.27: walking arms swing further back than forward; the spine and neck keep the
 curve ("spine_rest"); the head nods and rolls a little with the step.
 v0.27.1: the walking elbow never locks straight ("arm_bend_min"), the arm goes further back,
 the chest turns more against the pelvis.
+v0.28: stances, combat idle and strikes on raised hips with the rig's own spine curve (the
+guard crouches, at ease the knees stay soft); stairs fixed; liveliness sliders ("live":
+all, arms, trunk, pelvis, head) in the API, the panel, api.live_variants and
+tools/live_grid.py; a new clip starts from the rest pose.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """
@@ -175,6 +179,18 @@ class CL_Props(bpy.types.PropertyGroup):
                                                 ("R", "Right", "")], default="auto")
     preset_step: BoolProperty(name="Step", default=True, description="Step back (the presets "
                               "that have one); off: the feet stay as in the clip")
+    # 0.28: liveliness sliders (core/live.py), used by Walk cycle, Breathing stance, Phased
+    # strike and Living guard
+    live_all: FloatProperty(name="Liveliness", default=1.0, min=0.0, max=2.0,
+                            description="Scales all of the parts below (1 = the tuned default)")
+    live_arms: FloatProperty(name="Arms", default=1.0, min=0.0, max=2.0,
+                             description="Arm swing in the walk, hand drift in a stance, wind-up and follow-through of a strike")
+    live_trunk: FloatProperty(name="Trunk", default=1.0, min=0.0, max=2.0,
+                              description="Shoulders turning against the pelvis, the breath in the chest, the coil of a strike")
+    live_pelvis: FloatProperty(name="Pelvis and legs", default=1.0, min=0.0, max=2.0,
+                               description="Pelvis turn, list, sway and bob; the legs' spring in a stance")
+    live_head: FloatProperty(name="Head", default=1.0, min=0.0, max=2.0,
+                             description="Head nod and roll with the step, its drift in a stance")
     fall_yaw: FloatProperty(name="Turn fall, deg", default=30.0, min=-180.0, max=180.0,
                             description="Turn the fall line from the current frame (+ to the left)")
     use_contact_hints: BoolProperty(
@@ -661,6 +677,76 @@ class CL_OT_look_at(bpy.types.Operator):
         return {"FINISHED"}
 
 
+def _live(context):
+    p = context.scene.cascadeur_lite
+    return {"all": p.live_all, "arms": p.live_arms, "trunk": p.live_trunk,
+            "pelvis": p.live_pelvis, "head": p.live_head}
+
+
+class CL_OT_walk(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.walk"
+    bl_label = "Walk cycle"
+    bl_description = ("0.28: a looping gait cycle on the active armature with the liveliness sliders "
+                      "(api.walk): walk, brisk, jog, with a load, on a slope or stairs")
+    bl_options = {"REGISTER", "UNDO"}
+    gait: bpy.props.EnumProperty(name="Gait", items=(
+        ("walk", "Walk", "Relaxed walk"), ("brisk", "Brisk", "Brisk walk"), ("jog", "Jog", "Easy jog")))
+    load: bpy.props.EnumProperty(name="Load", items=(
+        ("none", "None", "No kit"), ("battle", "Battle", "Armour, shield and pilum"),
+        ("march", "March", "Armour and the pack on the pilum")))
+    ground: bpy.props.EnumProperty(name="Ground", items=(
+        ("flat", "Flat", ""), ("up12", "Slope up 12°", ""), ("down12", "Slope down 12°", ""),
+        ("stairs_up", "Stairs up", ""), ("stairs_down", "Stairs down", "")))
+
+    @classmethod
+    def poll(cls, context):
+        return context.active_object is not None and context.active_object.type == "ARMATURE"
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self)
+
+    def execute(self, context):
+        from . import api
+        kw = {"gait": self.gait, "live": _live(context)}
+        if self.load != "none":
+            kw["load"] = self.load
+        kw.update({"up12": {"slope": 12.0}, "down12": {"slope": -12.0}, "stairs_up": {"stairs": "up"},
+                   "stairs_down": {"stairs": "down"}}.get(self.ground, {}))
+        try:
+            out = api.walk(context.active_object.name, **kw)
+        except (ValueError, KeyError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        self.report({"INFO"}, out["note"] or "walk cycle")
+        return {"FINISHED"}
+
+
+class CL_OT_breathing_stance(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.breathing_stance"
+    bl_label = "Breathing stance"
+    bl_description = ("0.28: a looping stance that breathes, with the liveliness sliders "
+                      "(api.breathing_stance): at ease or in guard")
+    bl_options = {"REGISTER", "UNDO"}
+    style: bpy.props.EnumProperty(name="Stance", items=(
+        ("ease", "At ease", "Weight on the right leg, slow breath"),
+        ("guard", "Guard", "Combat guard, fast breath")))
+    seconds: bpy.props.FloatProperty(name="Loop, s", default=8.0, min=2.0, max=30.0)
+
+    @classmethod
+    def poll(cls, context):
+        return context.active_object is not None and context.active_object.type == "ARMATURE"
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self)
+
+    def execute(self, context):
+        from . import api
+        out = api.breathing_stance(context.active_object.name, style=self.style, seconds=self.seconds,
+                                   live=_live(context))
+        self.report({"INFO"}, out["note"] or "breathing stance")
+        return {"FINISHED"}
+
+
 class CL_OT_combat_idle(bpy.types.Operator):
     bl_idname = "cascadeur_lite.combat_idle"
     bl_label = "Living guard"
@@ -689,7 +775,7 @@ class CL_OT_combat_idle(bpy.types.Operator):
             except Exception:
                 att = None
         out = api.combat_idle(context.active_object.name, frames=(sc.frame_start, sc.frame_end),
-                              attacker=att, react=self.react)
+                              attacker=att, react=self.react, live=_live(context))
         self.report({"INFO"}, out["note"])
         return {"FINISHED"}
 
@@ -749,7 +835,8 @@ class CL_OT_strike(bpy.types.Operator):
         from . import api
         try:
             out = api.strike(self.kind, frame=context.scene.frame_current,
-                             armature=context.active_object.name, speed=self.speed)
+                             armature=context.active_object.name, speed=self.speed,
+                             live=_live(context))
         except (ValueError, KeyError) as exc:
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
@@ -908,13 +995,21 @@ class CL_PT_panel(bpy.types.Panel):
         row.operator("cascadeur_lite.turn_fall", text="", icon="DRIVER_ROTATIONAL_DIFFERENCE")
         col.operator("cascadeur_lite.add_point", icon="EMPTY_AXIS")
         col.operator("cascadeur_lite.blade_block", icon="MOD_PHYSICS")
+        col.separator()
+        col.label(text="Liveliness (walk, stance, strike, guard)")
+        col.prop(p, "live_all", slider=True)
+        for n in ("live_arms", "live_trunk", "live_pelvis", "live_head"):
+            col.prop(p, n, slider=True)
+        row = col.row(align=True)
+        row.operator("cascadeur_lite.walk", icon="MOD_DYNAMICPAINT")
+        row.operator("cascadeur_lite.breathing_stance", icon="ARMATURE_DATA")
         col.operator("cascadeur_lite.strike", icon="FORCE_FORCE")
         col.operator("cascadeur_lite.combat_idle", icon="ARMATURE_DATA")
         col.operator("cascadeur_lite.look_at", icon="HIDE_OFF")
         col.operator("cascadeur_lite.ragdoll_fall", icon="PHYSICS")
 
 
-CLASSES = (CL_Props, CL_OT_import_kimodo, CL_OT_import_kimodo_glb, CL_OT_load_kimodo_npz, CL_OT_analyze, CL_OT_fix, CL_OT_build_rig, CL_OT_snap, CL_OT_spread_edit, CL_OT_bake, CL_OT_export_json, CL_OT_import_json, CL_OT_hit_reaction, CL_OT_hit_preset, CL_OT_turn_fall, CL_OT_add_point, CL_OT_blade_block, CL_OT_strike, CL_OT_look_at, CL_OT_combat_idle, CL_OT_ragdoll_fall, CL_OT_lock_feet, CL_OT_export_kimodo_npz, CL_PT_panel)
+CLASSES = (CL_Props, CL_OT_import_kimodo, CL_OT_import_kimodo_glb, CL_OT_load_kimodo_npz, CL_OT_analyze, CL_OT_fix, CL_OT_build_rig, CL_OT_snap, CL_OT_spread_edit, CL_OT_bake, CL_OT_export_json, CL_OT_import_json, CL_OT_hit_reaction, CL_OT_hit_preset, CL_OT_turn_fall, CL_OT_add_point, CL_OT_blade_block, CL_OT_walk, CL_OT_breathing_stance, CL_OT_strike, CL_OT_look_at, CL_OT_combat_idle, CL_OT_ragdoll_fall, CL_OT_lock_feet, CL_OT_export_kimodo_npz, CL_PT_panel)
 
 
 def register():

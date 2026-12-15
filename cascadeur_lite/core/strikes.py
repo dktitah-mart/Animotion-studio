@@ -113,7 +113,7 @@ def _ease_v(D, T_frames, fps, k=1.5):
 def make_strike(kind="thrust", fps=30, start=1, leg_length=0.9, side=None,
                 arm_length=None, shoulder_offset=None, target=None, lunge=None,
                 speed=1.0, anticipation=None, follow=None, recover=None, hold_end=6,
-                name=None):
+                name=None, live=None):
     """Return a cascadeur-lite/anim doc for one strike.
     leg_length: scales the whole template (it is written for 0.9 m and scaled by
     animjson.scale_doc). arm_length / shoulder_offset: the rig's own, in the same
@@ -137,6 +137,8 @@ def make_strike(kind="thrust", fps=30, start=1, leg_length=0.9, side=None,
     n_rec = int(round((recover or spec["recover"]) * sp))
     lag = spec["lag"]
     lunge = spec["lunge"] if lunge is None else float(lunge)
+    from . import live as _live
+    LV = _live.parse(live)                      # 0.28: trunk = coil/lean, arms = wind-up/follow
 
     g = spec["guard"]
     f_g = start + 3                             # guard held a moment (it breathes in the hold)
@@ -169,7 +171,8 @@ def make_strike(kind="thrust", fps=30, start=1, leg_length=0.9, side=None,
 
     for tr, key, k_lag in ((yaw_h, "yaw_h", 1), (yaw_c, "yaw_c", 0), (lean, "lean", 0)):
         tr.at(start, g[key] * o if "yaw" in key else g[key]).at(f_g, g[key] * o if "yaw" in key else g[key])
-        val = (lambda d: d[key] * o if "yaw" in key else d[key])
+        g0 = g[key] * o if "yaw" in key else g[key]
+        val = (lambda d: g0 + ((d[key] * o if "yaw" in key else d[key]) - g0) * LV["trunk"])
         tr.at(A, val(a))
         d = val(c) - val(a)
         tr.at(C - k_lag * lag, val(c), v_in=d / (n_str / fps) * 0.9, v_out=d / (n_str / fps) * 0.25)
@@ -237,7 +240,7 @@ def make_strike(kind="thrust", fps=30, start=1, leg_length=0.9, side=None,
     gl = loc(f_g, M(g["hand_strike"]))
     put(start, loc(start, M(g["hand_strike"])))
     put(f_g, gl)
-    chamber = M(a["hand_strike"])
+    chamber = M(g["hand_strike"]) + (M(a["hand_strike"]) - M(g["hand_strike"])) * LV["arms"]
     ch_l = loc(A, chamber)
     put(A + 1, ch_l)                           # still loading while the pelvis starts
     t0 = max(A + 1 + lag, C - spec.get("ext", 4))
@@ -251,7 +254,7 @@ def make_strike(kind="thrust", fps=30, start=1, leg_length=0.9, side=None,
     vin = (ext / np.linalg.norm(ext)) * v_ext
     vout = (Rc(C).T @ vdir) * v_ext * spec["keep_after"]
     put(C, c_l, vin=vin, vout=vout)
-    hand_f = hand_c + vdir * spec["follow_dist"] + M(fo.get("hand_d", (0, 0, 0)))
+    hand_f = hand_c + (vdir * spec["follow_dist"] + M(fo.get("hand_d", (0, 0, 0)))) * LV["arms"]
     put(F, loc(F, hand_f))
     hand_r = M(r["hand_strike"]) + np.array([0, -lunge * r.get("stay", 0.85), 0])
     put(R, loc(R, hand_r))
@@ -385,6 +388,11 @@ def make_strike(kind="thrust", fps=30, start=1, leg_length=0.9, side=None,
                     "target": spec["impact_target"], "hitstop": spec["hitstop"]}]
     d["props"] = {"weapon": {"hand": "R", "mass": 1.0}, "shield": {"hand": "L", "mass": 8.0}}
     d["rig"]["arm_length"] = al
+    d["rig"]["hip_drop"] = 0.0              # 0.28: hips point level with the hip joints
+    _live.stamp(d, LV)
+    # 0.28: the spine keeps the rig's rest curve; only the turn and lean from this template's
+    # neutral chest and head offsets go on it (see animio.apply_pose)
+    d["spine_rest"] = {"chest": [0.0, -0.02, 0.37], "head": [0.0, -0.035, 0.26]}
     d["phases"] = {"guard": [start, f_g], "anticipation": [f_g, A], "acceleration": [ts, C],
                    "contact": C, "follow_through": [C, F], "recovery": [F, R]}
     fr_, vv = speed_profile(d, spec["impact_point"])
@@ -457,9 +465,9 @@ _SPEC = {
                     "protract": 0.07, "other_rel": (0.2, -0.36, 0.12)},
         "follow_pose": {"hips_d": (0, -0.04, -0.015), "yaw_h": 20.0, "yaw_c": 34.0, "lean": 17.0,
                         "protract": 0.06, "hand_d": (0, 0, -0.03), "other_rel": (0.2, -0.36, 0.12)},
-        "recover_pose": {"hips": (0, 0.0, 0.85), "yaw_h": 0.0, "yaw_c": 0.0, "lean": 7.0,
+        "recover_pose": {"hips": (0, 0.0, 0.82), "yaw_h": 0.0, "yaw_c": 0.0, "lean": 7.0,   # 0.28: 0.85 locked the back knee once the pelvis sat at the hip joints
                          "hand_strike": (-0.2, -0.22, 1.05), "other_rel": (0.13, -0.5, 0.17),
-                         "stay": 0.8, "drag": 0.0},
+                         "stay": 0.72, "drag": 0.0},
     },
     "cut": {
         "side": "R", "anticipation": 10, "strike": 6, "follow": 7, "recover": 16, "lag": 1,
@@ -525,7 +533,7 @@ _SPEC = {
                     "protract": 0.08, "other_rel": (-0.2, -0.1, -0.2)},
         "follow_pose": {"hips_d": (0.0, -0.05, -0.01), "yaw_h": -15.0, "yaw_c": -22.0, "lean": 15.0,
                         "protract": 0.07, "hand_d": (0, 0, 0), "other_rel": (-0.2, -0.1, -0.2)},
-        "recover_pose": {"hips": (0, 0.0, 0.85), "yaw_h": 0.0, "yaw_c": 0.0, "lean": 7.0,
+        "recover_pose": {"hips": (0, 0.0, 0.82), "yaw_h": 0.0, "yaw_c": 0.0, "lean": 7.0,
                          "hand_strike": (0.12, -0.52, 1.42), "other_rel": (-0.18, -0.19, -0.18),
                          "stay": 0.8, "drag": 0.0},
     },

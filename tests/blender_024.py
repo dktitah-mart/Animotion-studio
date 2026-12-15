@@ -95,7 +95,8 @@ def main():
                     ks[s].append(knee(a, m, s))
             rng[spg] = max(np.ptp(ks[s]) for s in "LR")
         # the knees work: several degrees more than the breathing alone
-        assert rng[1.0] > rng[0.0] + 2.5 and rng[1.0] < 20.0, (style, rng)
+        # (0.28: the guard now stands in a crouch, so its knees travel a little further)
+        assert rng[1.0] > rng[0.0] + 2.5 and rng[1.0] < 26.0, (style, rng)
         out[style + ("_tired" if kw else "")] = (round(rng[0.0], 1), round(rng[1.0], 1))
     print("PASS blender_024", out)
 

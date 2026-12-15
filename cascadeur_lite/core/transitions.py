@@ -476,6 +476,8 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
         d["spine_rest"] = steady["spine_rest"]    # 0.27: the rig's own spine curve, as in the walk
     if steady.get("arm_bend_min"):
         d["arm_bend_min"] = steady["arm_bend_min"]
+    if steady.get("live"):
+        d["live"] = steady["live"]               # 0.28: the liveliness sliders it was made with
     step_len = []
     allst = sorted([(e_[0], s, e_[2]) for s in "LR" for e_ in steps[s] if e_[0] is not None], key=lambda x: x[0])
     for (ta_, sa, pa), (tb_, sb, pb) in zip(allst, allst[1:]):

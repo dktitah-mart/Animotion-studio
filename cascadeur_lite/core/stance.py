@@ -28,9 +28,13 @@ def _smooth(t):
     return t * t * (3 - 2 * t)
 
 
-def plant(pose, leg_length=0.9, hip_half=0.1):
+GUARD_CROUCH = 0.02  # 0.28: m (0.9 m leg) the hips sit below the reach in a combat stance
+
+
+def plant(pose, leg_length=0.9, hip_half=0.1, crouch=0.0):
     """The pose with both feet on the floor and in the legs' reach: a foot above SOLE is
-    put down, and the hips (with the body above them) go down until each leg reaches."""
+    put down, and the hips (with the body above them) go down until each leg reaches.
+    crouch (0.28): metres more, so the straighter leg keeps a bend (both knees give)."""
     p = copy.deepcopy(pose)
     P = {k: np.asarray(v, float) for k, v in p["p"].items()}
     for s in "LR":
@@ -51,6 +55,7 @@ def plant(pose, leg_length=0.9, hip_half=0.1):
         if np.linalg.norm(d) > L:
             need = hip[2] - (ankle[2] + math.sqrt(max(L * L - horiz * horiz, 0.0)))
             drop = max(drop, need)
+    drop += float(crouch) * leg_length / 0.9
     if drop > 0:
         for k in P:
             if not k.startswith("foot"):
@@ -71,7 +76,7 @@ def make_idle(pose, start=1, end=60, fps=30, seed=0, react_at=None, react="shiel
     "pole"; root space, facing -Y). Returns {"keys": [...], "planted": drop, ...} in root
     space; animjson.pose_to_world puts each key in the world."""
     rng = np.random.default_rng(seed)
-    base = plant(pose, leg_length)
+    base = plant(pose, leg_length, crouch=GUARD_CROUCH)
     P0 = {k: np.asarray(v, float) for k, v in base["p"].items()}
     Q0 = {k: np.asarray(v, float) for k, v in (base.get("pole") or {}).items()}
     ph = rng.uniform(0, 2 * math.pi, 6)
@@ -138,8 +143,12 @@ def make_idle(pose, start=1, end=60, fps=30, seed=0, react_at=None, react="shiel
 
 
 def idle_doc(pose, start=1, end=60, fps=30, root=(0, 0, 0), heading_deg=0.0,
-             leg_length=0.9, name="combat_idle", **kw):
-    """make_idle as a full anim doc in the world (both feet in contact all through)."""
+             leg_length=0.9, name="combat_idle", live=None, **kw):
+    """make_idle as a full anim doc in the world (both feet in contact all through).
+    live (0.28, core/live.py): trunk and pelvis scale the idle's motion, arms the hands' drift."""
+    from . import live as _live
+    LV = _live.parse(live)
+    kw["intensity"] = kw.get("intensity", 1.0) * 0.5 * (LV["trunk"] + LV["pelvis"])
     out = make_idle(pose, start, end, fps, leg_length=0.9, **kw)
     scale = leg_length / 0.9 if leg_length else 1.0
     d = aj.new_doc(fps=fps, frame_range=(start, end), leg_length=leg_length or 0.9, name=name)
@@ -147,8 +156,14 @@ def idle_doc(pose, start=1, end=60, fps=30, root=(0, 0, 0), heading_deg=0.0,
     for k in out["keys"]:
         w = aj.pose_to_world(k, root, heading_deg, scale)
         keys.append({"frame": k["frame"], "interp": k["interp"], "label": k["label"], **w})
+    if LV["arms"] != 1.0:
+        from .gait import _live_hands
+        _live_hands(keys, LV["arms"])
     d["keys"] = keys
     d["contacts"] = {"foot_L": [[start, end]], "foot_R": [[start, end]]}
+    _live.stamp(d, LV)
+    d["rig"]["hip_drop"] = 0.0              # 0.28: hips point level with the hip joints
+    d["spine_rest"] = {"chest": [0.0, -0.012, 0.33], "head": [0.0, -0.062, 0.255], "lift": 1.0}   # gait.CHEST_OFF / HEAD_OFF
     d["note"] = (f"combat idle: breathing, weight shifts; feet planted (hips lowered "
                  f"{out['planted_drop'] * scale:.3f} m to reach)"
                  + (f"; answers the wind-up from frame {kw['react_at']} ({kw.get('react', 'shield')})"

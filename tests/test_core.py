@@ -782,7 +782,7 @@ def test_026_straight_standing_leg():
     assert d["rig"]["hip_drop"] == 0.0
     assert max(z) > 0.97 and max(z) - min(z) > 0.025, (min(z), max(z))
     assert gait.make_walk(gait="jog")["rig"]["hip_drop"] == 0.0
-    assert "hip_drop" not in gait.make_walk(stairs="up")["rig"]      # stairs: not yet
+    assert gait.make_walk(stairs="up")["rig"]["hip_drop"] == 0.0          # 0.28: stairs too
     assert tr.make_transition("stop")["rig"]["hip_drop"] == 0.0
 
 
@@ -806,3 +806,46 @@ def test_027_arms_back_head_nod():
     fz = [k["orient"]["head"]["fwd"][2] for k in d["keys"]]
     ux = [k["orient"]["head"]["up"][0] for k in d["keys"]]
     assert 0.01 < max(fz) - min(fz) < 0.06 and max(ux) - min(ux) > 0.01, (fz, ux)
+
+
+def test_028_stances_strikes_live():
+    """0.28: stances and strikes put the hips point at the hip joints (rig hip_drop 0) and keep
+    the rig's spine curve (spine_rest); a guard keeps a crouch of its own; the liveliness
+    sliders (core/live.py) scale the motion and are written into the doc."""
+    import json
+    import numpy as np
+    import pytest
+    from core import gait, strikes, stance, live, transitions as tr
+    lib = json.load(open(os.path.join(os.path.dirname(__file__), "..", "cascadeur_lite", "examples",
+                                      "poses_legionary.json")))
+    guard = lib["poses"]["guard"]
+    docs = [gait.make_breath("ease"), gait.make_breath("guard", pose=guard),
+            stance.idle_doc(guard), strikes.make_strike("thrust"), strikes.make_strike("cut")]
+    for d in docs:
+        assert d["rig"]["hip_drop"] == 0.0 and d["spine_rest"]["chest"], d["name"] if "name" in d else d
+    assert stance.GUARD_CROUCH > 0.01
+    assert stance.plant(guard, crouch=0.02)["_drop"] - stance.plant(guard)["_drop"] == pytest.approx(0.02, abs=1e-4)
+    # sliders
+    assert live.parse(None) == {p: 1.0 for p in live.PARTS}
+    assert live.parse({"all": 2.0, "arms": 0.5})["arms"] == 1.0
+    with pytest.raises(ValueError):
+        live.parse({"legs": 1.0})
+    assert "live" not in gait.make_walk()
+
+    def hand_span(d, s="hand_R"):
+        h = np.array([k["p"][s] for k in d["keys"]])
+        return float(np.ptp(h, axis=0).max())
+
+    def yaw_span(d):
+        return float(np.ptp([np.degrees(2 * np.arctan2(k["q"]["chest"][3], k["q"]["chest"][0]))
+                             for k in d["keys"]]))
+    w0, w1 = gait.make_walk(), gait.make_walk(live={"arms": 1.6, "trunk": 2.0})
+    assert w1["live"]["trunk"] == 2.0
+    assert hand_span(w1) > hand_span(w0) * 1.15 and yaw_span(w1) > yaw_span(w0) * 1.8
+    w2 = gait.make_walk(live=0.0)
+    assert yaw_span(w2) < 0.1
+    assert tr.make_transition("start", live=1.4)["live"]["head"] == 1.4
+    b0, b1 = gait.make_breath("guard", pose=guard), gait.make_breath("guard", pose=guard, live={"arms": 2.0})
+    assert hand_span(b1) > hand_span(b0) * 1.8
+    s0, s1 = strikes.make_strike("cut"), strikes.make_strike("cut", live={"trunk": 1.5})
+    assert yaw_span(s1) > yaw_span(s0) * 1.3

@@ -418,6 +418,8 @@ def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, impor
     0.24: the rig's own foot (toe joint ahead of the ankle, ankle and toe heights) is read
     from the armature, so the toe joint stays planted at push-off (the jog slid 3-4 cm);
     foot=None turns that off, foot=(ball_fwd, ankle_h, toe_h) in template units sets it.
+    0.28: live = liveliness sliders (core/live.py): 1.3, or {"all": 1.1, "arms": 1.5, "trunk":
+    1.2, "pelvis": 0.8, "head": 1.0}; api.live_variants tries several in one call.
     Returns {"doc", "note", "speed_mps", "import"}."""
     from .core import gait
     arm = _armature(armature)
@@ -559,7 +561,7 @@ def bake_props(armature, doc, objects=None):
 
 def breathing_stance(armature=None, style="ease", seconds=8.0, intensity=1.0, pose="guard",
                      library=None, import_anim=True, load=None, body_kg=70.0, exertion=None,
-                     overlap=0.0, props=False, prop_objects=None, spring=1.0):
+                     overlap=0.0, props=False, prop_objects=None, spring=1.0, live=None):
     """0.17: a standing stance that breathes and loops (core/gait.py make_breath). style
     "ease": at ease, weight on the right leg, two slow breaths per loop; "guard": the
     library combat pose (`pose`), fast breathing. 0.18: load (a core.load kit) bends the
@@ -579,7 +581,7 @@ def breathing_stance(armature=None, style="ease", seconds=8.0, intensity=1.0, po
         pz = lib["poses"][pose]
     doc = gait.make_breath(style, seconds=seconds, fps=bpy.context.scene.render.fps, pose=pz,
                            arm_length=al, shoulder_offset=so, intensity=intensity,
-                           load=load, body_kg=body_kg, exertion=exertion, spring=spring)
+                           load=load, body_kg=body_kg, exertion=exertion, spring=spring, live=live)
     doc = aj.scale_doc(doc, k0)
     _secondary(doc, overlap, props, load)
     out = {"doc": doc, "note": doc.get("note")}
@@ -695,7 +697,7 @@ def look_at(target, armature=None, frames=None, delay=3.0, max_yaw=75.0, max_up=
 
 def combat_idle(armature=None, frames=(1, 60), pose="guard", library=None, root=(0, 0, 0),
                 heading_deg=0.0, attacker=None, react="shield", react_at=None,
-                reaction_time=0.2, seed=0, intensity=1.0, import_anim=True):
+                reaction_time=0.2, seed=0, intensity=1.0, import_anim=True, live=None):
     """0.15: a living guard instead of a statue: breathing, weight shifts, knee bounce,
     feet planted on the floor (a foot the library pose leaves hanging is put down and the
     hips lowered so the leg reaches it). attacker: the attacker's doc (a phased strike):
@@ -721,7 +723,7 @@ def combat_idle(armature=None, frames=(1, 60), pose="guard", library=None, root=
                 react_at = None          # no strike in it: just the living guard
     doc = stance.idle_doc(pz, int(frames[0]), int(frames[1]), fps, root, heading_deg,
                           leg_length=animio.leg_length(arm, m), name=f"{pose}_idle",
-                          seed=seed, react_at=react_at, react=react, intensity=intensity)
+                          seed=seed, react_at=react_at, react=react, intensity=intensity, live=live)
     out = {"doc": doc, "note": doc["note"], "react_at": react_at}
     if import_anim:
         out["import"] = import_json(doc, armature=arm.name, frames="keys")
@@ -753,6 +755,46 @@ def ragdoll_fall(armature=None, start="auto", end=None, settle=1.5, floor=None, 
         floor = p.floor_height if p is not None else 0.0
     sc.frame_end = max(sc.frame_end, int(end))
     return rd.ragdoll(arm, m, start, int(end), floor=floor, leg_length=animio.leg_length(arm, m))
+
+
+def live_variants(kind="walk", variants=(0.6, 1.0, 1.4), folder=None, armature=None, **kw):
+    """0.28: the same clip at several liveliness settings, for an agent to compare. kind:
+    "walk" (api.walk; gait=, load=, slope=, stairs= in kw), "start" | "stop" | "turn"
+    (api.walk_transition), "ease" | "guard" (api.breathing_stance), "idle" (api.combat_idle),
+    "thrust" | "cut" | "shield_bash" (api.strike). variants: a list of live values (a number
+    or a dict, see core/live.py), or a dict of lists such as {"arms": [1, 1.5], "trunk": [1, 2]}
+    for every combination. Nothing is imported onto the rig; with folder each doc is saved
+    as <kind>_<label>.json. Returns [{"live", "label", "doc", "path"}]."""
+    import itertools
+    import os
+    from .core import live as _live
+    if isinstance(variants, dict):
+        names = list(variants)
+        vs = [dict(zip(names, combo)) for combo in itertools.product(*(variants[n] for n in names))]
+    else:
+        vs = list(variants)
+    out = []
+    for v in vs:
+        _live.parse(v)                                   # a bad part fails before any work
+        if kind == "walk":
+            doc = walk(armature, import_anim=False, live=v, **kw)["doc"]
+        elif kind in ("start", "stop", "turn"):
+            doc = walk_transition(armature, kind=kind, import_anim=False, live=v, **kw)["doc"]
+        elif kind in ("ease", "guard"):
+            doc = breathing_stance(armature, style=kind, import_anim=False, live=v, **kw)["doc"]
+        elif kind == "idle":
+            doc = combat_idle(armature, import_anim=False, live=v, **kw)["doc"]
+        else:
+            doc = strike(kind, armature=armature, import_anim=False, live=v, **kw)["doc"]
+        label = (f"{v:g}" if isinstance(v, (int, float))
+                 else "_".join(f"{k}{float(x):g}" for k, x in v.items())).replace(".", "p")
+        path = None
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+            path = os.path.join(folder, f"{kind}_{label}.json")
+            aj.dump(doc, path)
+        out.append({"live": v, "label": label, "doc": doc, "path": path})
+    return out
 
 
 def resample(doc_or_path, n_keys=None, tol=None, peaks=True):

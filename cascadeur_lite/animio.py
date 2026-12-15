@@ -645,6 +645,10 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
             context.view_layer.update()
         touched.append(spine)
         dC = (W @ chest.head) - Vector(P["chest"])
+        if _SPINE_REST.get("lift") and c0.length > 1e-6 and v.length > 1e-6:
+            # 0.28: in a stance the breath lifts the chest along the trunk; the rig's spine keeps
+            # its length, so the shoulders and hands keep that lift (the trunk breathes, no shrug)
+            dC = dC + v.normalized() * (v.length - c0.length) * float(_SPINE_REST["lift"])
         P = dict(P)
         for n in ("shoulder_L", "shoulder_R", "hand_L", "hand_R"):
             if n in P and n not in hold:
@@ -877,6 +881,11 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
             act.use_fake_user = False
             old.use_fake_user = True
         arm.animation_data.action = act
+        # 0.28: a new clip starts from the rest pose, not from whatever pose the last clip
+        # left on the bones (a second stance after another one could lock a knee)
+        for pb in arm.pose.bones:
+            pb.matrix_basis = Matrix.Identity(4)
+        context.view_layer.update()
     if frames == "all":
         dense = aj.evaluate(doc)
         todo = [(int(round(f)), aj.key_from_dense(dense, i)) for i, f in enumerate(dense["frames"])]

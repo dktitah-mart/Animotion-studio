@@ -33,6 +33,7 @@ import numpy as np
 from . import animjson as aj
 from .strikes import _rz, _rx, _quat, SHOULDER_OFFSET, ARM_LENGTH
 from . import load as _load
+from . import live as _live
 
 SOLE = 0.04             # point height of a flat foot (library convention)
 ANKLE = 0.045           # ankle above the foot point
@@ -49,6 +50,7 @@ H_MID, H_LOW = 1.0, 0.94       # were 0.935 / 0.89 (with REACH: a knee never und
 # further back makes the neck bend back and the chest look pushed out.
 CHEST_OFF = np.array([0.0, -0.012, 0.33])
 HEAD_OFF = np.array([0.0, -0.062, 0.255])
+EASE_CROUCH = 0.012     # 0.28: at ease the knees stay soft (hips raised 4.4 cm by hip_drop 0)
 # the head point turns forward with the chest: the neck is short, so a head point 1.5 cm
 # too far back bends it back 25 deg (the "chest out, hollow back" look)
 NECK_PITCH_WALK, NECK_PITCH_STAND = 3.0, 1.8
@@ -174,7 +176,7 @@ def _rig_foot(foot, slope_deg=0.0):
 def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
               shoulder_offset=None, arm_swing=17.0, name="walk_free", load=None, body_kg=70.0,
               terrain="road", cycles=1, variation=0.0, seed=0, speed=None, gait=None,
-              slope=0.0, stairs=None, stair_rise=0.17, stair_tread=0.29, foot=None):
+              slope=0.0, stairs=None, stair_rise=0.17, stair_tread=0.29, foot=None, live=None):
     """One relaxed gait cycle (left heel strike to the next one), keyed every frame,
     frame N+1 = frame 1. See the module docstring. load: a kit (core.load.KITS name or item
     list); its weight changes posture and timing as core.load.effects() describes.
@@ -209,7 +211,12 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     cycle_s = 2.0 * step_m / (v0 * e["speed_scale"])
     stance_f = e["stance_frac"] + sp["stance_add"]
     lean, side, hfwd = e["trunk_lean_deg"] + sp["lean"], e["side_bend_deg"], e["head_forward_deg"]
-    arm_swing = arm_swing * e["arm_swing_scale"] * sp["arm_scale"]
+    LV = _live.parse(live)                   # 0.28: liveliness sliders (core/live.py)
+    # above 1 the swing grows half as fast (the gain on the swing makes a doubled one a windmill)
+    ka = LV["arms"] if LV["arms"] <= 1.0 else 1.0 + 0.5 * (LV["arms"] - 1.0)
+    arm_swing = arm_swing * e["arm_swing_scale"] * sp["arm_scale"] * ka
+    # the pelvis list lifts the standing hip: above 1 it grows slowly (the leg would lock)
+    kr = min(LV["pelvis"], 1.0) + 0.3 * max(LV["pelvis"] - 1.0, 0.0)
     fk = dict(stance=stance_f, strike_pitch=sp["strike_pitch"] * e["strike_pitch_scale"],
               push_pitch=sp["push_pitch"] + e["push_pitch_add"], lift=sp["lift"],
               flat_at=sp["flat_frac"] * (0.62 + sp["stance_add"]),
@@ -251,14 +258,19 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         hip_y = -v * g * T
         hips = np.array([0.0, hip_y, 0.0])
         # sway toward the standing foot, highest over it (mid-stance at u .31 / .81)
-        hips[0] = (0.021 * e["sway_scale"] * var["sway"](g) * math.sin(2 * math.pi * (u - 0.06))
+        hips[0] = (0.021 * e["sway_scale"] * LV["pelvis"] * var["sway"](g) * math.sin(2 * math.pi * (u - 0.06))
                    + 0.002 * side + var["shift"](g))
         hips[1] += 0.006 * math.sin(4 * math.pi * (u - 0.06))   # slows at mid-stance
         if run:     # spring-mass: the pelvis sinks into the stance, rises in the flight
             c = 0.5 * (h_mid + h_low)
-            hips[2] = c - 0.5 * (h_mid - h_low) * var["bob"](g) * math.cos(4 * math.pi * (u - 0.5 * stance_f))
+            hips[2] = c - 0.5 * (h_mid - h_low) * LV["pelvis"] * var["bob"](g) * math.cos(4 * math.pi * (u - 0.5 * stance_f))
         else:       # inverted pendulum: highest over the standing foot
             hips[2] = h_low + (h_mid - h_low) * var["bob"](g) * 0.5 * (1 + math.cos(4 * math.pi * (u - 0.31)))
+            if LV["pelvis"] != 1.0:          # 0.28: more bob grows down from its top (the
+                # straight standing leg stays as it is); less settles toward the middle
+                top = h_low + (h_mid - h_low) * var["bob"](g)
+                piv = top if LV["pelvis"] > 1.0 else top - 0.5 * (h_mid - h_low) * var["bob"](g)
+                hips[2] = piv - (piv - hips[2]) * LV["pelvis"]
         hips[2] += zline(-v * g * T)
         feet = {}
         for s, off in (("L", 0.0), ("R", 0.5)):
@@ -285,13 +297,17 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         z = hips[2]
         for s, (p, R, on) in feet.items():
             # 0.26: with the pelvis list (the standing side's hip joint sits higher)
-            hip = hips + (_rz(-5.0 * math.cos(2 * math.pi * u)) @ _ry(-5.0 * math.sin(2 * math.pi * (u - 0.06)))
+            hip = hips + (_rz(-5.0 * LV["pelvis"] * math.cos(2 * math.pi * u))
+                          @ _ry(-5.0 * kr * math.sin(2 * math.pi * (u - 0.06)))
                           @ np.array([0.1 if s == "L" else -0.1, 0, 0]))
             ankle = rf(p, R) if rf else p + R @ np.array([0, 0, ANKLE])
             d = ankle - hip
             horiz = math.hypot(d[0], d[1])
             L = leg * sp.get("reach", REACH)
-            if on or p[2] < ground_under.get((f_, s), 0.0) + SOLE + 0.03:
+            # 0.28: on stairs also the foot just off the lower tread behind the body (it
+            # overreached at the push-off once the pelvis sat at the hip joints)
+            if (on or p[2] < ground_under.get((f_, s), 0.0) + SOLE + 0.03
+                    or (gnd and gnd["mode"] and d[1] > 0.0)):
                 z = min(z, ankle[2] + math.sqrt(max(L * L - horiz * horiz, 0.0)))
         hz.append(z)
     # smooth the clamp around the loop (above the ground line, which loops)
@@ -320,9 +336,9 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
             hips = hips - shift
             feet = {s: (p - shift, R, on) for s, (p, R, on) in feet.items()}
         ya = var["yaw"](g)
-        yaw_h = -5.0 * sp["turn"] * ya * math.cos(2 * math.pi * u)
-        roll_h = -5.0 * math.sin(2 * math.pi * (u - 0.06))   # 0.25: was 3 (read as a stiff pelvis)
-        yaw_c = CHEST_YAW_DEG * sp["turn"] * ya * math.cos(2 * math.pi * u)   # 0.27: was 4.5
+        yaw_h = -5.0 * sp["turn"] * LV["pelvis"] * ya * math.cos(2 * math.pi * u)
+        roll_h = -5.0 * kr * math.sin(2 * math.pi * (u - 0.06))   # 0.25: was 3 (read as a stiff pelvis)
+        yaw_c = CHEST_YAW_DEG * sp["turn"] * LV["trunk"] * ya * math.cos(2 * math.pi * u)   # 0.27: was 4.5
         lv = lean + var["lean"](g)
         Rh = _rz(yaw_h) @ _ry(roll_h) @ _rx(0.55 * lv)          # the lean starts at the hips
         Rt = _ry(-side) @ _rx(lv)                       # trunk lean from the load
@@ -339,8 +355,8 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         # 0.27: the head nods with the step, a beat after the pelvis goes down (it rides the
         # trunk's bob and the neck only half takes it up, so the eyes stay on the road), and
         # rolls a little over the standing leg after the pelvis list
-        nod = HEAD_NOD_DEG * (hz_mid - hz[(i - nod_lag) % N]) / max(hz_amp, 1e-4)
-        roll_hd = HEAD_ROLL_DEG * math.sin(2 * math.pi * (u - 0.14))
+        nod = HEAD_NOD_DEG * LV["head"] * (hz_mid - hz[(i - nod_lag) % N]) / max(hz_amp, 1e-4)
+        roll_hd = HEAD_ROLL_DEG * LV["head"] * math.sin(2 * math.pi * (u - 0.14))
         p["head"] = ch + _rz(yaw_c * 0.15 + 0.3 * gl) @ _ry(-0.5 * side + roll_hd) @ _rx(NECK_PITCH_WALK + 0.81 * lv + 0.3 * hfwd + nod) @ HEAD_OFF
         q = {"hips": _quat(Rh), "chest": _quat(Rc)}
         for s, (fp, R, on) in feet.items():
@@ -416,9 +432,8 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     # 0.26: the hips point here is level with the hip joints (the clamp above puts the joints
     # there); a rig whose pelvis bone sits higher gets its trunk raised by the difference on
     # import (animjson.adapt_proportions), not legs 4-5 cm short and bent all the way
-    # (stairs: not yet; the trailing leg on the lower tread overreached at the push-off)
-    if not (gnd and gnd["mode"]):
-        d["rig"]["hip_drop"] = 0.0
+    # (0.28: stairs too; the foot behind the body is kept in reach after it leaves the tread)
+    d["rig"]["hip_drop"] = 0.0
     d["walk"] = {"speed_mps": round(v, 4), "cycle_s": round(T, 4), "step_m": step_m,
                  "in_place": bool(in_place), "frames_per_cycle": n, "cycles": K,
                  "variation": float(variation), "seed": int(seed),
@@ -444,6 +459,7 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     # 0.27: a walking elbow never locks straight (it stopped dead at 0 deg for half the step
     # and snapped to 20 deg in a frame); it eases toward this bend instead
     d["arm_bend_min"] = ARM_BEND_MIN
+    _live.stamp(d, LV)
     if e["load_kg"] > 0:
         watts = _load.pandolf(body_kg, e["load_kg"], v, 100.0 * grade if not (gnd and gnd["mode"]) else 0.0, terrain)
         d["load"] = dict(e, kit=load if isinstance(load, str) else "custom",
@@ -501,7 +517,7 @@ def _ground(slope, stairs, rise, tread):
              "arm_scale": 0.6, "lift_add": 0.02 if up else -0.02,
              "push_add": -22.0 if up else -14.0,
              "strike": (lambda sp_: -2.0) if up else (lambda sp_: -16.0),
-             "h_drop": 0.01 if up else 0.025, "look_down": 0.45 if up else 0.7}
+             "h_drop": 0.01 if up else -0.06, "look_down": 0.45 if up else 0.7}
         if not up:
             g["flat_frac"] = 0.24 / 0.62             # the heel lowers slowly onto the tread
         return g
@@ -532,7 +548,8 @@ def _ground_sp(sp, gnd):
                 h_mid=sp["h_mid"] - gnd["h_drop"], h_low=sp["h_low"] - gnd["h_drop"],
                 # 0.26: on a slope the standing knee keeps a little more bend (12 to 15 deg);
                 # stairs keep the soft knee of 0.23 (the straight leg overreached the tread)
-                reach=REACH if gnd["mode"] else min(sp.get("reach", REACH), 0.984))
+                reach=(0.984 if gnd["mode"] == "up" else WALK_REACH) if gnd["mode"]
+                else min(sp.get("reach", REACH), 0.984))
 
 
 def _speed_params(speed, gait, step_m, cycle_s):
@@ -649,9 +666,23 @@ def _ranges(frames):
     return out
 
 
+def _live_hands(keys, k):
+    """0.28: the hands' drift around their loop mean times k (0 = still in space, 1 = as the
+    trunk carries them, 2 = twice that: the arms swing against the trunk)."""
+    for s_ in ("hand_L", "hand_R"):
+        P = [np.asarray(key["p"][s_], float) for key in keys if s_ in key.get("p", {})]
+        if not P:
+            continue
+        mean = np.mean(P, axis=0)
+        for key in keys:
+            if s_ in key.get("p", {}):
+                v = np.asarray(key["p"][s_], float)
+                key["p"][s_] = [round(float(x), 5) for x in mean + (v - mean) * k]
+
+
 def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
                 shoulder_offset=None, intensity=1.0, name=None, load=None, body_kg=70.0,
-                exertion=None, spring=1.0):
+                exertion=None, spring=1.0, live=None):
     """A breathing stance that loops. style "ease" builds its own at-ease pose; "guard"
     needs `pose` (a library pose, e.g. poses_legionary.json "guard").
     load: a kit (core.load); its weight bends the trunk and lowers the hips.
@@ -667,7 +698,9 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
     al = float(arm_length or ARM_LENGTH)
     so = {s: np.asarray((shoulder_offset or SHOULDER_OFFSET)[s], float) for s in "LR"}
     n = int(round(seconds * fps))
-    a = float(intensity)
+    LV = _live.parse(live)                   # 0.28: liveliness sliders (core/live.py)
+    a = float(intensity) * LV["trunk"]
+    kp = LV["pelvis"]
     e = _load.effects(load, body_kg)
     lean, side, hfwd = e["trunk_lean_deg"], e["side_bend_deg"], e["head_forward_deg"]
     bpm = None
@@ -699,13 +732,18 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
         nb, nb2, n_ws = max(1, int(round(0.9 * seconds))), max(2, int(round(1.9 * seconds))), 2
         amp = (0.004, 0.002, 0.006)
 
-    def bounce(ph_):                         # how far the pelvis sinks (m), >= 0
+    def bounce0(ph_):                        # how far the pelvis sinks (m), >= 0
         ws_ = hold(n_ws * ph_ - 0.4)
         return sp_ * ae * (amp[0] * (0.5 + 0.5 * math.sin(nb * ph_)) + amp[1] * (0.5 + 0.5 * math.sin(nb2 * ph_ + 1.3))
                            + amp[2] * (1.0 - abs(ws_)))
+    b_mean = float(np.mean([bounce0(2 * math.pi * i / 64.0) for i in range(64)]))
+    ks = min(kp, 1.0) + 0.5 * max(kp - 1.0, 0.0)     # 0.28: the weight shift grows slowly
+
+    def bounce(ph_):                         # 0.28: the pelvis slider scales the sink about its
+        return b_mean + (bounce0(ph_) - b_mean) * kp if kp < 1.0 else bounce0(ph_) * kp   # mean below 1
     if style == "guard":
         from . import stance
-        base = stance.plant(pose)
+        base = stance.plant(pose, crouch=stance.GUARD_CROUCH)
         P0 = {k: np.asarray(v, float) for k, v in base["p"].items()}
         Q0 = {k: np.asarray(v, float) for k, v in (base.get("pole") or {}).items()}
         if "shoulder_L" not in P0:
@@ -725,7 +763,7 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
         if style == "ease":
             hips = np.array([-0.04 + 0.008 * sway, 0.006 * sway2, 0.0])
             if sp_:                          # off the right leg toward the middle and back
-                hips[0] = -0.04 + (1 - sp_) * 0.008 * sway + sp_ * 0.016 * ws
+                hips[0] = -0.04 + (1 - sp_) * 0.008 * sway + sp_ * 0.016 * ws * ks
             fL, fR = np.array([0.14, -0.09, SOLE]), np.array([-0.10, 0.03, SOLE])
             # the right leg nearly straight (weight on it); the left, closer under the hip,
             # gets a soft knee
@@ -735,13 +773,14 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
                 L = 0.9 * k_
                 zr.append(ft[2] + ANKLE + math.sqrt(max(L * L - dxy.dot(dxy), 0.0)))
             hips[2] = min(zr) - 0.006 * inhale - 0.5 * e["pelvis_drop_m"]
+            hips[2] -= EASE_CROUCH            # 0.28: soft knees, not both locked at the top of the breath
             if sp_:
                 hips[2] -= bounce(ph)
             Rt = _ry(-side) @ _rx(0.6 * lean)           # a standing soldier leans less than a walking one
             ch = hips + np.array([0.015, 0.0, 0.0]) + Rt @ (CHEST_OFF + np.array([0.0, -0.004 * inhale * a, 0.018 * inhale * a]))
             if sp_:                          # the chest follows the pelvis a moment later
                 ch = ch + np.array([0.0, 0.0, bounce(ph) - 0.9 * bounce(ph - 0.5)])
-            Rh = _rz(4.0 + 1.0 * sway) @ _ry(4.0 - sp_ * 2.5 * ws) @ _rx(-2.0 + 0.15 * lean)    # hip out over the right leg
+            Rh = _rz(4.0 + 1.0 * sway * ks) @ _ry(4.0 - sp_ * 2.5 * ws * ks) @ _rx(-2.0 + 0.15 * lean)    # hip out over the right leg
             Rc = _rz(-3.0 + 0.6 * sway) @ _ry(-2.5 - side) @ _rx(0.5 + 0.6 * lean - 1.5 * inhale * a)
             if sp_:                          # the shoulders ride on the chest, no shrug of their own
                 sh = {s: ch + Rc @ so[s] for s in "LR"}
@@ -749,7 +788,7 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
                 sh = {s: ch + Rc @ so[s] + np.array([0, 0.004 * inhale, 0.014 * inhale * a]) for s in "LR"}
             p = {"hips": hips, "chest": ch, "shoulder_L": sh["L"], "shoulder_R": sh["R"],
                  "foot_L": fL, "foot_R": fR}
-            p["head"] = ch + _rz(-1.5 + 2.0 * math.sin(ph + 0.6)) @ _rx(NECK_PITCH_STAND + 0.6 * (lean + hfwd)) @ (HEAD_OFF + np.array([0.0, 0.0, 0.004 * inhale]))
+            p["head"] = ch + _rz(-1.5 + 2.0 * LV["head"] * math.sin(ph + 0.6)) @ _rx(NECK_PITCH_STAND + 0.6 * (lean + hfwd)) @ (HEAD_OFF + np.array([0.0, 0.0, 0.004 * inhale]))
             pole = {}
             for s in "LR":
                 lat = 0.05 if s == "L" else -0.05
@@ -768,14 +807,14 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
                 pole["leg_" + s] = (hip + p["foot_" + s]) / 2 + np.array([0.06 if s == "L" else -0.04, -0.35, 0])
             q = {"hips": _quat(Rh), "chest": _quat(Rc),
                  "foot_L": _quat(_rz(10.0)), "foot_R": _quat(_rz(-14.0))}
-            look = np.array([0.08 * math.sin(ph + 0.6), -1.0, -0.06])
+            look = np.array([0.08 * LV["head"] * math.sin(ph + 0.6), -1.0, -0.06])
         else:
             dh = a * np.array([0.012 * sway, 0.006 * sway2, -0.006 * inhale]) + np.array([0, 0, -0.5 * e["pelvis_drop_m"]])
             dc = dh * 0.8 + a * np.array([0, -0.006 * inhale, 0.016 * inhale])
             if sp_:                          # rocks between the front and the back foot
                 fv = (P0["foot_L"] - P0["foot_R"])[:2]
                 fv = fv / max(1e-9, np.linalg.norm(fv))
-                shift = np.array([fv[0], fv[1], 0.0]) * 0.022 * ws + np.array([0.006 * math.sin(ph + 0.8), 0.0, 0.0])
+                shift = (np.array([fv[0], fv[1], 0.0]) * 0.022 * ws + np.array([0.006 * math.sin(ph + 0.8), 0.0, 0.0])) * ks
                 dh0 = a * np.array([(1 - sp_) * 0.012 * sway, (1 - sp_) * 0.006 * sway2, -0.006 * inhale]) \
                     + np.array([0, 0, -0.5 * e["pelvis_drop_m"]]) + sp_ * shift
                 dh = dh0 + np.array([0.0, 0.0, -bounce(ph)])
@@ -812,7 +851,8 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
             if not sp_:
                 pole = {k: (v + dh * 0.5 if k.startswith("leg") else v + dc) for k, v in Q0.items()}
             q = {}
-            look = np.array([0.0, -1.0, -0.05])
+            # 0.28: a slow look around, only with the head slider above 1
+            look = np.array([0.05 * max(LV["head"] - 1.0, 0.0) * math.sin(ph + 0.6), -1.0, -0.05])
         key = {"frame": f, "interp": "linear", "label": "in" if b > 0 else "out",
                "p": {k: _r3(x) for k, x in p.items()},
                "pole": {k: _r3(x) for k, x in pole.items()},
@@ -828,6 +868,15 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
     d["loop"] = True
     d["contacts"] = {"foot_L": [[1, n + 1]], "foot_R": [[1, n + 1]]}
     d["breath"] = {"style": style, "period_s": round(T_br, 3), "breaths_per_loop": n_br}
+    if LV["arms"] != 1.0:
+        _live_hands(keys, LV["arms"])
+    _live.stamp(d, LV)
+    # 0.28: the spine keeps the rig's rest curve in a stance too (as in the walk since 0.27)
+    d["spine_rest"] = {"chest": [float(x) for x in CHEST_OFF], "head": [float(x) for x in HEAD_OFF],
+                       "lift": 1.0}       # the breath's chest lift carries the shoulders and hands
+    # 0.28: the hips point is level with the hip joints here too (as in the walk since 0.26):
+    # a rig whose pelvis bone sits higher gets its trunk raised on import, not legs 4-5 cm short
+    d["rig"]["hip_drop"] = 0.0
     if sp_:
         d["breath"]["spring"] = {"amount": sp_, "knee_cycles_per_loop": nb, "weight_shifts_per_loop": n_ws,
                                  "max_sink_m": round(sp_ * ae * sum(amp), 4)}
