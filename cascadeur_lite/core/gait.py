@@ -69,18 +69,18 @@ CHEST_YAW_DEG = 7.5
 # about 5 deg). A light walk ("light" = 1 without a load, 0 from LIGHT_KG of kit) gets a
 # longer step at the same cadence (LIGHT_STEP), a stronger push (LIGHT_PUSH deg more, the
 # heel up LIGHT_RISE of the cycle earlier) and a swing foot that drops after the toe-off
-# toward the ground line (LIGHT_SKIM, from SKIM_FROM of the swing: right after the toe-off
-# the knee still folds). At the strike the legs may reach STRIKE_LEG_REACH of their length
+# toward the ground line (LIGHT_SKIM, from SKIM_FROM of the swing: until the knee has folded
+# to its peak, about 56 deg; from 0.25 it cut the peak to 46, the walk read as stiff). At the strike the legs may reach STRIKE_LEG_REACH of their length
 # (the front leg, fading over STRIKE_REACH_FADE of the cycle, and the back one on its toes)
 # and the pelvis target is raised by STRIKE_REACH, so the front knee lands near straight
 # and bends a little in the weight acceptance after it. A loaded walk gets LOAD_STRIKE_W of
 # that (the battle kit's knee was 31 deg at the strike, about 15 now; its dip stays).
 LIGHT_KG = 6.0
 LIGHT_STEP = 0.10
-LIGHT_PUSH = 12.0
+LIGHT_PUSH = 16.0
 LIGHT_RISE = -0.03
 LIGHT_SKIM = 1.0
-SKIM_FROM = 0.25
+SKIM_FROM = 0.42
 STRIKE_REACH = 0.06
 STRIKE_LEG_REACH = 1.012
 STRIKE_REACH_FADE = 0.1
