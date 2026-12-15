@@ -637,6 +637,85 @@ def test_023_ground():
         pass
 
 
+def test_024_foot_slope_spring():
+    """0.24: with the rig's foot given, the toe joint stays planted at push-off (jog too);
+    start, stop and turn work on slopes and join the slope walk; stances spring in the legs."""
+    import math, json
+    from core import gait, transitions as tr
+    foot = (0.151, 0.088, 0.044)            # the test rigs' foot over k0 0.958
+    bf, ah, th = foot
+    for g in ("walk", "brisk", "jog"):
+        d = gait.make_walk(gait=g, in_place=False, cycles=2, foot=foot)
+        assert d["walk"]["foot"] == list(foot)
+        ks = d["keys"]
+        for s in "LR":
+            for a, b in d["contacts"]["foot_" + s]:
+                if b - a < 3:
+                    continue
+                toes = []
+                for f in range(a, b + 1):
+                    k = ks[f - 1]
+                    w, x, y, z = k["q"]["foot_" + s]
+                    R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+                                  [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+                                  [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
+                    toes.append(np.array(k["p"]["foot_" + s]) + R @ np.array([0.0, -bf, th - ah]))
+                toes = np.array(toes)
+                low = toes[toes[:, 2] < toes[:, 2].min() + 0.01]
+                assert np.ptp(low[:, :2], axis=0).max() < 0.008, (g, s, a, b)
+    # no foot: the 0.23 output
+    assert json.dumps(gait.make_walk(gait="jog")) == json.dumps(gait.make_walk(gait="jog", foot=None))
+    # transitions on slopes join the slope walk at its first frame
+    def rel(k):
+        h = np.array(k["p"]["hips"])
+        return {n: np.array(x) - h for n, x in k["p"].items()}, h[2]
+    for kind, ang, sl in (("start", 0, 12), ("start", 0, -12), ("stop", 0, 12), ("stop", 0, -12),
+                          ("turn", 180, 12), ("turn", 90, 12), ("turn", -90, -8)):
+        d = tr.make_transition(kind, angle=ang, slope=sl)
+        gr = d["transition"]["ground"]
+        assert abs(gr["grade"] - math.tan(math.radians(sl))) < 1e-3
+        ks = d["keys"]
+        js = {"start": [len(ks) - 1], "stop": [0], "turn": [0, len(ks) - 1]}[kind]
+        for j in js:
+            sl_j = gr["end_slope_deg"] if (kind == "turn" and j > 0) else sl
+            rw, zw = rel(gait.make_walk(slope=sl_j)["keys"][0])
+            r, z = rel(ks[j])
+            assert abs(z - zw) < 1e-3, (kind, sl, j)
+            # a quarter turn on a slope ends in the level walk with its feet on the slope
+            lim = 0.03 if (kind == "turn" and j > 0 and sl_j != sl and abs(sl_j) < 1) else 0.008
+            assert max(np.linalg.norm(r[n] - rw[n]) for n in rw) < lim, (kind, ang, sl, j)
+        # stance feet on the slope (the sole point SOLE over the plane), legs within reach
+        for s in "LR":
+            for a, b in d["contacts"]["foot_" + s]:
+                hs = []
+                for f in range(a, b + 1):
+                    x, y, yaw = d["root"][f - 1]
+                    c, s_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+                    p = np.array([[c, -s_, 0], [s_, c, 0], [0, 0, 1]]) @ np.array(ks[f - 1]["p"]["foot_" + s])
+                    p = p + np.array([x, y, -gr["grade"] * y])
+                    hs.append(p[2] + gr["grade"] * p[1])
+                if b - a >= 8:              # (short ones: a push-off already under way)
+                    assert abs(min(hs) - gait.SOLE) < 0.006, (kind, sl, s, a, min(hs))
+        for k in ks:
+            for s in "LR":
+                assert np.linalg.norm(np.array(k["p"]["foot_" + s]) - np.array(k["p"]["hips"])) < 0.98
+    # stances: the legs work, the loop still closes, the feet stay put
+    P = json.load(open(os.path.join(os.path.dirname(__file__), "..", "cascadeur_lite", "examples", "poses_legionary.json")))
+    pz = P["poses"]["guard"]
+    for style, kw in (("ease", {}), ("guard", {"pose": pz}), ("ease", {"load": "march", "exertion": 1.0})):
+        d0 = gait.make_breath(style, spring=0, **kw)
+        d1 = gait.make_breath(style, **kw)
+        assert d1["breath"]["spring"]["amount"] == 1.0 and "spring" not in d0["breath"]
+        h0 = np.array([k["p"]["hips"] for k in d0["keys"]])
+        h1 = np.array([k["p"]["hips"] for k in d1["keys"]])
+        assert np.allclose(h1[0], h1[-1])
+        assert np.ptp(h1[:, 2]) > np.ptp(h0[:, 2]) + 0.003
+        assert max(np.ptp(h1[:, 0]), np.ptp(h1[:, 1])) > 0.018
+        for s in "LR":
+            fs = np.array([k["p"]["foot_" + s] for k in d1["keys"]])
+            assert np.ptp(fs, axis=0).max() < 1e-9
+
+
 if __name__ == "__main__":
     for k, v in list(globals().items()):
         if k.startswith("test_"):

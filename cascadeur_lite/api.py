@@ -377,6 +377,26 @@ def _arm_fit(arm, m):
     return k0, so, al
 
 
+def _foot_fit(arm, m, k0):
+    """0.24: (ball_fwd, ankle_h, toe_h) of this rig's feet in template units (see
+    core/gait.py _rig_foot), averaged over both feet; None when a foot has no toe bone."""
+    W = arm.matrix_world
+    vals = []
+    for s in "LR":
+        if m.get("foot_" + s) not in arm.data.bones:
+            return None
+        fb = arm.data.bones[m["foot_" + s]]
+        if not fb.children:
+            return None
+        A, T = W @ fb.head_local, W @ fb.children[0].head_local
+        ah = solver.rest_ankle_height(arm, arm.pose.bones[fb.name])
+        vals.append((math.hypot(T.x - A.x, T.y - A.y), ah, ah + (T.z - A.z)))
+    bf, ah, th = (sum(v[i] for v in vals) / len(vals) / k0 for i in range(3))
+    if not (0.05 < bf < 0.3 and 0.0 <= th < ah):
+        return None
+    return (round(bf, 4), round(ah, 4), round(th, 4))
+
+
 def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, import_anim=True,
          overlap=0.0, props=False, prop_objects=None, **kw):
     """0.17: a relaxed walk cycle (core/gait.py): heel-to-toe foot roll, pelvis bob, sway and
@@ -395,11 +415,16 @@ def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, impor
     0.23: slope=degrees (+ uphill) or stairs="up" | "down" (stair_rise=0.17, stair_tread=0.29
     m, real sizes on this rig): see core/gait.py _ground. doc["walk"]["ground"]["grade"] is
     the height the root gains per metre (in place: move the character up the slope).
+    0.24: the rig's own foot (toe joint ahead of the ankle, ankle and toe heights) is read
+    from the armature, so the toe joint stays planted at push-off (the jog slid 3-4 cm);
+    foot=None turns that off, foot=(ball_fwd, ankle_h, toe_h) in template units sets it.
     Returns {"doc", "note", "speed_mps", "import"}."""
     from .core import gait
     arm = _armature(armature)
     m = _map(arm)
     k0, so, al = _arm_fit(arm, m)
+    if "foot" not in kw:            # 0.24: the rig's own foot, so its toe does not slide
+        kw["foot"] = _foot_fit(arm, m, k0)
     if kw.get("stairs"):            # the stairs are real-world sizes: plan them in template units
         kw["stair_rise"] = kw.get("stair_rise", 0.17) / k0
         kw["stair_tread"] = kw.get("stair_tread", 0.29) / k0
@@ -435,6 +460,8 @@ def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, impor
     doc = aj.scale_doc(doc, k0)
     doc["walk"] = dict(one["walk"], speed_mps=round(one["walk"]["speed_mps"] * k0, 4),
                        step_m=round(one["walk"]["step_m"] * k0, 4))
+    if one["walk"].get("foot"):          # in metres on this rig
+        doc["walk"]["foot"] = [round(v * k0, 4) for v in one["walk"]["foot"]]
     if one["walk"].get("ground"):
         gr = dict(one["walk"]["ground"])
         for f in ("rise", "tread", "rise_signed", "riser_ahead_m", "first_step_y"):
@@ -468,6 +495,8 @@ def walk_transition(armature=None, kind="start", angle=90.0, in_place=True, impo
     arm = _armature(armature)
     m = _map(arm)
     k0, so, al = _arm_fit(arm, m)
+    if "foot" not in kw:
+        kw["foot"] = _foot_fit(arm, m, k0)
     kw.setdefault("cycle_s", 1.1)
     kw.setdefault("step_m", 0.62)
     doc = transitions.make_transition(kind, angle=angle, fps=bpy.context.scene.render.fps,
@@ -477,6 +506,8 @@ def walk_transition(armature=None, kind="start", angle=90.0, in_place=True, impo
     doc["root"] = [[round(x * k0, 4), round(y * k0, 4), yaw] for x, y, yaw in root]
     doc["transition"]["speed_mps"] = round(doc["transition"]["speed_mps"] * k0, 4)
     doc["transition"]["step_lengths_m"] = [round(v * k0, 3) for v in doc["transition"]["step_lengths_m"]]
+    if doc["transition"].get("foot"):
+        doc["transition"]["foot"] = [round(v * k0, 4) for v in doc["transition"]["foot"]]
     _secondary(doc, overlap, props, kw.get("load"))
     out = {"doc": doc, "note": doc.get("note")}
     if import_anim:
@@ -528,12 +559,15 @@ def bake_props(armature, doc, objects=None):
 
 def breathing_stance(armature=None, style="ease", seconds=8.0, intensity=1.0, pose="guard",
                      library=None, import_anim=True, load=None, body_kg=70.0, exertion=None,
-                     overlap=0.0, props=False, prop_objects=None):
+                     overlap=0.0, props=False, prop_objects=None, spring=1.0):
     """0.17: a standing stance that breathes and loops (core/gait.py make_breath). style
     "ease": at ease, weight on the right leg, two slow breaths per loop; "guard": the
     library combat pose (`pose`), fast breathing. 0.18: load (a core.load kit) bends the
     trunk under the weight and holds the shield; exertion 0..1 (0 rested, 1 right after a
     forced march) sets the breathing rate from the Pandolf estimate and deepens the breaths.
+    0.24: spring=1.0 (0 = the 0.23 stance) puts the legs to work: weight moved from leg to
+    leg and held, the pelvis dipping as it moves, knees that keep giving a little (deeper
+    with exertion); chest, head and hands follow a moment later.
     Returns {"doc", "note", "import"}."""
     from .core import gait
     arm = _armature(armature)
@@ -545,7 +579,7 @@ def breathing_stance(armature=None, style="ease", seconds=8.0, intensity=1.0, po
         pz = lib["poses"][pose]
     doc = gait.make_breath(style, seconds=seconds, fps=bpy.context.scene.render.fps, pose=pz,
                            arm_length=al, shoulder_offset=so, intensity=intensity,
-                           load=load, body_kg=body_kg, exertion=exertion)
+                           load=load, body_kg=body_kg, exertion=exertion, spring=spring)
     doc = aj.scale_doc(doc, k0)
     _secondary(doc, overlap, props, load)
     out = {"doc": doc, "note": doc.get("note")}

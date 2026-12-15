@@ -130,10 +130,25 @@ def _foot_state(u, side_x, toe_out, stride, y_strike, stance=0.62, strike_pitch=
     return p, (Rs @ R if Rs is not None else R), False
 
 
+
+def _rig_foot(foot, slope_deg=0.0):
+    """foot = (ball_fwd, ankle_h, toe_h) of the target rig, in template units (rig / k0):
+    how far the toe joint is ahead of the ankle, and how high the ankle and the toe joint
+    stand over a flat floor. Returns a function (p, R) -> the rig's ankle for a template foot
+    point p with orientation R, so the rig's toe joint stays over the template ball while the
+    heel rises (it pivots about the toe joint, not about a point on the floor). None: no rig."""
+    if not foot:
+        return None
+    bf, ah, th = (float(x) for x in foot)
+    c = np.array([0.0, BALL[1] + bf, BALL[2] + ah - th])
+    up = _rx(-slope_deg) @ np.array([0.0, 0.0, th]) if slope_deg else np.array([0.0, 0.0, th])
+    return lambda p, R: p + R @ c + up
+
+
 def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
               shoulder_offset=None, arm_swing=17.0, name="walk_free", load=None, body_kg=70.0,
               terrain="road", cycles=1, variation=0.0, seed=0, speed=None, gait=None,
-              slope=0.0, stairs=None, stair_rise=0.17, stair_tread=0.29):
+              slope=0.0, stairs=None, stair_rise=0.17, stair_tread=0.29, foot=None):
     """One relaxed gait cycle (left heel strike to the next one), keyed every frame,
     frame N+1 = frame 1. See the module docstring. load: a kit (core.load.KITS name or item
     list); its weight changes posture and timing as core.load.effects() describes.
@@ -147,22 +162,20 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     0.23: slope (degrees, + uphill) or stairs ("up" | "down", stair_rise / stair_tread in
     metres): see _ground. The ground rises along -Y; in place, the body stays on the
     origin and doc["walk"]["ground"]["grade"] says how much height the root gains per metre
-    (move the character along the slope or the stairs at the walk speed)."""
+    (move the character along the slope or the stairs at the walk speed).
+    foot=(ball_fwd, ankle_h, toe_h): 0.24, the target rig's foot (see _rig_foot); the foot
+    points become the rig's ankles, so its toe joint does not slide at push-off."""
     al = float(arm_length or ARM_LENGTH)
     sp = _speed_params(speed, gait, step_m, cycle_s)
     step_m, cycle_s = sp["step_m"], sp["cycle_s"]
     run = sp["run"]
     gnd = _ground(slope, stairs, stair_rise, stair_tread)
+    rf = _rig_foot(foot, gnd["slope_deg"] if gnd else 0.0)
     if gnd and run:
         raise ValueError("slopes and stairs are for walking gaits (walk, brisk), not running")
     if gnd:
-        step_m, cycle_s = gnd["step"](step_m, cycle_s)
-        sp = dict(sp, step_m=step_m, cycle_s=cycle_s, stance_add=sp["stance_add"] + gnd["stance_add"],
-                  lean=sp["lean"] + gnd["lean"], arm_scale=sp["arm_scale"] * gnd["arm_scale"],
-                  lift=sp["lift"] + gnd["lift_add"], push_pitch=sp["push_pitch"] + gnd["push_add"],
-                  strike_pitch=gnd["strike"](sp["strike_pitch"]),
-                  flat_frac=gnd.get("flat_frac", sp["flat_frac"]),
-                  h_mid=sp["h_mid"] - gnd["h_drop"], h_low=sp["h_low"] - gnd["h_drop"])
+        sp = _ground_sp(sp, gnd)
+        step_m, cycle_s = sp["step_m"], sp["cycle_s"]
     so = {s: np.asarray((shoulder_offset or SHOULDER_OFFSET)[s], float) for s in "LR"}
     e = _load.effects(load, body_kg)
     v0 = 2.0 * step_m / cycle_s
@@ -246,7 +259,7 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         z = hips[2]
         for s, (p, R, on) in feet.items():
             hip = hips + _rz(-5.0 * math.cos(2 * math.pi * u)) @ np.array([0.1 if s == "L" else -0.1, 0, 0])
-            ankle = p + R @ np.array([0, 0, ANKLE])
+            ankle = rf(p, R) if rf else p + R @ np.array([0, 0, ANKLE])
             d = ankle - hip
             horiz = math.hypot(d[0], d[1])
             L = leg * REACH
@@ -295,7 +308,7 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         p["head"] = ch + _rz(yaw_c * 0.15 + 0.3 * gl) @ _ry(-0.5 * side) @ _rx(NECK_PITCH_WALK + 0.81 * lv + 0.3 * hfwd) @ HEAD_OFF
         q = {"hips": _quat(Rh), "chest": _quat(Rc)}
         for s, (fp, R, on) in feet.items():
-            p["foot_" + s] = fp
+            p["foot_" + s] = rf(fp, R) if rf else fp
             q["foot_" + s] = _quat(R)
         # arms: against the legs (left arm forward when the right heel strikes, u .5)
         pole = {}
@@ -361,6 +374,8 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
                  "gait": sp["name"], "froude": round(v * v / (9.81 * leg), 3), "running": run,
                  "duty_factor": round(stance_f, 3),
                  "hips_lowered_max_m": round(drop_max, 4)}
+    if rf:
+        d["walk"]["foot"] = [round(float(x), 4) for x in foot]
     if gnd:
         # what level design needs: on stairs, tread 0 is under the left foot of frame 1 and
         # each riser stands riser_ahead_m in front of a step's flat-foot point
@@ -446,6 +461,17 @@ def _ground(slope, stairs, rise, tread):
             "push_add": 1.0 * a if up else 0.0,
             "strike": (lambda sp_: sp_ * max(0.25, 1.0 - a / 15.0)) if up else (lambda sp_: sp_),
             "h_drop": 0.0 if up else 0.004 * a, "look_down": 0.0}
+
+
+def _ground_sp(sp, gnd):
+    """The speed params (see _speed_params) changed by the ground (see _ground)."""
+    step_m, cycle_s = gnd["step"](sp["step_m"], sp["cycle_s"])
+    return dict(sp, step_m=step_m, cycle_s=cycle_s, stance_add=sp["stance_add"] + gnd["stance_add"],
+                lean=sp["lean"] + gnd["lean"], arm_scale=sp["arm_scale"] * gnd["arm_scale"],
+                lift=sp["lift"] + gnd["lift_add"], push_pitch=sp["push_pitch"] + gnd["push_add"],
+                strike_pitch=gnd["strike"](sp["strike_pitch"]),
+                flat_frac=gnd.get("flat_frac", sp["flat_frac"]),
+                h_mid=sp["h_mid"] - gnd["h_drop"], h_low=sp["h_low"] - gnd["h_drop"])
 
 
 def _speed_params(speed, gait, step_m, cycle_s):
@@ -563,13 +589,18 @@ def _ranges(frames):
 
 def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
                 shoulder_offset=None, intensity=1.0, name=None, load=None, body_kg=70.0,
-                exertion=None):
+                exertion=None, spring=1.0):
     """A breathing stance that loops. style "ease" builds its own at-ease pose; "guard"
     needs `pose` (a library pose, e.g. poses_legionary.json "guard").
     load: a kit (core.load); its weight bends the trunk and lowers the hips.
     exertion 0..1: 0 rested, 1 just after a forced march in that kit. With load or exertion
     given, the breathing rate comes from the Pandolf metabolic estimate (rounded to a whole
-    number of breaths per loop) and the breaths get deeper with exertion."""
+    number of breaths per loop) and the breaths get deeper with exertion.
+    spring (0.24, 0 = off): the legs work too. The weight moves from leg to leg and stays a
+    while on each (at ease: off the standing leg toward the middle and back; on guard: between
+    the front and the back foot), the pelvis dips while it moves, and the knees give a little
+    all the time (slow at ease, about once a second on guard, deeper when tired); the chest,
+    head and hands follow the pelvis a moment later."""
     al = float(arm_length or ARM_LENGTH)
     so = {s: np.asarray((shoulder_offset or SHOULDER_OFFSET)[s], float) for s in "LR"}
     n = int(round(seconds * fps))
@@ -592,6 +623,23 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
     else:
         T_br, n_br = seconds / 5.0, 5          # a fighter breathes fast
     keys = []
+    sp_ = float(spring or 0.0)
+    ae = 1.0 + 0.8 * float(exertion or 0.0)
+
+    def hold(x, k=2.2):                      # -1..1, stays near the ends: weight held on a leg
+        return math.tanh(k * math.sin(x)) / math.tanh(k)
+
+    if style == "ease":
+        nb, nb2, n_ws = max(1, int(round(0.4 * seconds))), max(2, int(round(0.9 * seconds))), 1
+        amp = (0.003, 0.0015, 0.005)
+    else:
+        nb, nb2, n_ws = max(1, int(round(0.9 * seconds))), max(2, int(round(1.9 * seconds))), 2
+        amp = (0.004, 0.002, 0.006)
+
+    def bounce(ph_):                         # how far the pelvis sinks (m), >= 0
+        ws_ = hold(n_ws * ph_ - 0.4)
+        return sp_ * ae * (amp[0] * (0.5 + 0.5 * math.sin(nb * ph_)) + amp[1] * (0.5 + 0.5 * math.sin(nb2 * ph_ + 1.3))
+                           + amp[2] * (1.0 - abs(ws_)))
     if style == "guard":
         from . import stance
         base = stance.plant(pose)
@@ -610,8 +658,11 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
         inhale = 0.5 * (1 + b)
         sway = math.sin(ph)                                   # one slow weight drift per loop
         sway2 = math.sin(2 * ph + 1.0)
+        ws = hold(n_ws * ph - 0.4)
         if style == "ease":
             hips = np.array([-0.04 + 0.008 * sway, 0.006 * sway2, 0.0])
+            if sp_:                          # off the right leg toward the middle and back
+                hips[0] = -0.04 + (1 - sp_) * 0.008 * sway + sp_ * 0.016 * ws
             fL, fR = np.array([0.14, -0.09, SOLE]), np.array([-0.10, 0.03, SOLE])
             # the right leg nearly straight (weight on it); the left, closer under the hip,
             # gets a soft knee
@@ -621,9 +672,13 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
                 L = 0.9 * k_
                 zr.append(ft[2] + ANKLE + math.sqrt(max(L * L - dxy.dot(dxy), 0.0)))
             hips[2] = min(zr) - 0.006 * inhale - 0.5 * e["pelvis_drop_m"]
+            if sp_:
+                hips[2] -= bounce(ph)
             Rt = _ry(-side) @ _rx(0.6 * lean)           # a standing soldier leans less than a walking one
             ch = hips + np.array([0.015, 0.0, 0.0]) + Rt @ (CHEST_OFF + np.array([0.0, -0.004 * inhale * a, 0.018 * inhale * a]))
-            Rh = _rz(4.0 + 1.0 * sway) @ _ry(4.0) @ _rx(-2.0 + 0.15 * lean)    # hip out over the right leg
+            if sp_:                          # the chest follows the pelvis a moment later
+                ch = ch + np.array([0.0, 0.0, bounce(ph) - 0.9 * bounce(ph - 0.5)])
+            Rh = _rz(4.0 + 1.0 * sway) @ _ry(4.0 - sp_ * 2.5 * ws) @ _rx(-2.0 + 0.15 * lean)    # hip out over the right leg
             Rc = _rz(-3.0 + 0.6 * sway) @ _ry(-2.5 - side) @ _rx(0.5 + 0.6 * lean - 1.5 * inhale * a)
             sh = {s: ch + Rc @ so[s] + np.array([0, 0.004 * inhale, 0.014 * inhale * a]) for s in "LR"}
             p = {"hips": hips, "chest": ch, "shoulder_L": sh["L"], "shoulder_R": sh["R"],
@@ -638,6 +693,8 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
                     hand = sh[s] + Rc @ np.array([0.06, -0.12, -al * 0.86]) + np.array([0, 0, 0.012 * inhale])
                 else:
                     hand = sh[s] + Rc @ np.array([lat, -0.04, -al * 0.93]) + np.array([0, 0, 0.012 * inhale])
+                if sp_:                      # the hanging hands lag the shoulders
+                    hand = hand + np.array([0.0, 0.0, 0.9 * bounce(ph - 0.5) - 0.8 * bounce(ph - 0.9)])
                 p["hand_" + s] = hand
                 pole["arm_" + s] = (sh[s] + hand) / 2 + Rc @ np.array([lat * 3, 0.25, 0])
                 hip = hips + _rz(4.0) @ np.array([0.1 if s == "L" else -0.1, 0, 0])
@@ -648,6 +705,14 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
         else:
             dh = a * np.array([0.012 * sway, 0.006 * sway2, -0.006 * inhale]) + np.array([0, 0, -0.5 * e["pelvis_drop_m"]])
             dc = dh * 0.8 + a * np.array([0, -0.006 * inhale, 0.016 * inhale])
+            if sp_:                          # rocks between the front and the back foot
+                fv = (P0["foot_L"] - P0["foot_R"])[:2]
+                fv = fv / max(1e-9, np.linalg.norm(fv))
+                shift = np.array([fv[0], fv[1], 0.0]) * 0.022 * ws + np.array([0.006 * math.sin(ph + 0.8), 0.0, 0.0])
+                dh0 = a * np.array([(1 - sp_) * 0.012 * sway, (1 - sp_) * 0.006 * sway2, -0.006 * inhale]) \
+                    + np.array([0, 0, -0.5 * e["pelvis_drop_m"]]) + sp_ * shift
+                dh = dh0 + np.array([0.0, 0.0, -bounce(ph)])
+                dc = dh0 * 0.8 + np.array([0.0, 0.0, -0.9 * bounce(ph - 0.5)]) + a * np.array([0, -0.006 * inhale, 0.016 * inhale])
             p = {}
             for k, v in P0.items():
                 if k.startswith("foot"):
@@ -680,6 +745,9 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
     d["loop"] = True
     d["contacts"] = {"foot_L": [[1, n + 1]], "foot_R": [[1, n + 1]]}
     d["breath"] = {"style": style, "period_s": round(T_br, 3), "breaths_per_loop": n_br}
+    if sp_:
+        d["breath"]["spring"] = {"amount": sp_, "knee_cycles_per_loop": nb, "weight_shifts_per_loop": n_ws,
+                                 "max_sink_m": round(sp_ * ae * sum(amp), 4)}
     if bpm is not None:
         d["breath"]["target_breaths_per_min"] = round(bpm, 1)
         d["breath"]["exertion"] = float(exertion or 0.0)

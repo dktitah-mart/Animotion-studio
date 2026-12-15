@@ -71,6 +71,8 @@ v0.21: speed by the Froude number (make_walk(gait="walk"|"brisk"|"jog", speed=..
 with a flight phase above Fr 0.5; posture fix (chest over the pelvis, neck pitched forward).
 v0.22: gait transitions (core/transitions.py, api.walk_transition): start, stop, walking turn.
 v0.23: slopes and stairs (make_walk(slope=..., stairs="up"|"down")).
+v0.24: the rig's own foot (no toe slide at push-off), transitions on slopes, stances that
+spring in the knees with weight shifts (make_breath(spring=1.0)).
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """
