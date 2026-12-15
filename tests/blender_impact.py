@@ -186,6 +186,68 @@ results["add"] = {k: info[k] for k in ("mode", "impulse_Ns", "dv_ms", "lean_peak
                                        "reaction_start", "reaction_end", "bones")}
 print("add", results["add"])
 
+# 0.13: shield presets on top of the victim's own motion with a step back, the fall-line
+# turn and the pair fit. Frames before the hit stay exact; the step moves both feet by the
+# same amount; a planted foot does not slide outside its step window.
+att, vic = scene("thrust")
+sc = bpy.context.scene
+a0, b0 = sc.frame_start, sc.frame_end
+fi = int(impact.find_event(aj.load(EX))["frame"])
+V0 = grab(vic, range(a0, b0 + 1))
+out = api.hit_preset("shield_push_back", armature="Victim", frame=fi, strength=1.5)
+info = out["info"]
+V1 = grab(vic, range(a0, b0 + 1))
+def maxdiff(A, B, f):
+    return max(abs(a - b) for n in A[f] for r0, r1 in zip(A[f][n], B[f][n]) for a, b in zip(r0, r1))
+
+
+bad = [(f, maxdiff(V0, V1, f)) for f in range(a0, fi + 1) if maxdiff(V0, V1, f) > 1e-4]
+assert not bad, ("pre-hit frames changed (preset)", bad)
+assert info.get("step_m", 0) > 0.05, info
+feet = [n for n in V0[a0] if n.endswith("Foot")]
+end = min(int(info["step_end"]), b0)
+sh = [[V1[end][n][i][3] - V0[end][n][i][3] for i in range(3)] for n in feet]
+assert all(abs(sh[0][i] - sh[1][i]) < 0.01 for i in range(2)), ("feet moved apart", sh)
+assert abs((sh[0][0] ** 2 + sh[0][1] ** 2) ** 0.5 - info["step_m"]) < 0.02, (sh, info["step_m"])
+mv = mapping.get_map(vic, bpy.data.texts)
+for role, (w0, w1) in info["step_windows"].items():
+    n = mv["foot_" + role if len(role) == 1 else role]
+    for f in range(fi + 1, int(w0)):
+        drift = sum((V1[f][n][i][3] - V0[f][n][i][3]) ** 2 for i in range(3)) ** 0.5
+        assert drift < 0.015, ("planted foot slides", n, f, drift)
+results["preset"] = {k: info.get(k) for k in ("preset", "step_m", "step_order", "step_windows",
+                                              "hips_held_cm", "push_dir")}
+print("preset", results["preset"])
+
+att, vic = scene("thrust")
+sc = bpy.context.scene
+V0 = grab(vic, range(a0, b0 + 1))
+out = api.hit_preset("parry_arm_out", armature="Victim", frame=fi)
+V1 = grab(vic, range(a0, b0 + 1))
+legs = [n for n in V0[a0] if any(k in n for k in ("Hips", "UpLeg", "Leg", "Foot", "Toe"))]
+bad = [(f, maxdiff(V0, V1, f)) for f in range(a0, fi + 1) if maxdiff(V0, V1, f) > 1e-4]
+assert not bad, ("pre-hit frames changed (parry)", bad)
+for f in range(fi, b0 + 1):
+    for n in legs:
+        assert max(abs(a - b) for r0, r1 in zip(V0[f][n], V1[f][n]) for a, b in zip(r0, r1)) < 1e-5, (f, n)
+arm_moved = max(abs(a - b) for f in range(fi, b0 + 1) for n in V0[a0] if "LeftHand" == n.split(":")[-1]
+                for r0, r1 in zip(V0[f][n], V1[f][n]) for a, b in zip(r0, r1))
+assert arm_moved > 0.02, arm_moved
+print("parry ok, hand moved", round(arm_moved, 3))
+
+fp = api.fit_pair("Rig", "Victim", [{"frame": fi, "point": "hand_R", "target": "head"}])
+assert fp["hits"][0]["miss_cm"] - abs(fp["hits"][0]["height_miss_cm"]) < 1.0, fp
+results["fit_pair"] = fp
+print("fit_pair", fp)
+
+V1 = grab(vic, range(a0, b0 + 1))
+tf = api.turn_fall(armature="Victim", yaw=30.0, frame=fi)
+V2 = grab(vic, range(a0, b0 + 1))
+bad = [(f, maxdiff(V1, V2, f)) for f in range(a0, fi) if maxdiff(V1, V2, f) > 1e-4]
+assert not bad, ("turn_fall changed frames before it", bad)
+results["turn_fall"] = {k: tf.get(k) for k in ("yaw_deg", "frame", "end")}
+print("turn_fall", results["turn_fall"])
+
 with open(os.path.join(OUT, "impact_report.json"), "w") as fh:
     json.dump(results, fh, indent=1)
 print("PASS")

@@ -308,10 +308,60 @@ def _smooth_arms(out, pol, rot_tr, frames, t0, fps, k, reach, B, hips, mode, l1=
                         pol[limb][i] = E + bend * 0.3 * (l1 + l2)
                         d_loc = rot_tr[i].T @ _unit(E - S)
             prev = d_loc
+        _bend_turn_limited(out[h], pol[limb], S_, rot_tr, i0, n, amax, l1, l2, 0.15 * fps)
         if mode == "fall":
             _elbow_lift(out[h], pol[limb], S_, i0, n, l1, l2, k, fps)
+            _bend_turn_limited(out[h], pol[limb], S_, rot_tr, i0, n, amax, l1, l2, 0.15 * fps)
             for i in range(i0, n):
                 pol[limb][i][2] = max(pol[limb][i][2], 0.03 * k)
+
+
+FALL_SPINE_DEG = 8.0     # 0.13: a fall's lower back bends at most this far past its pose at the hit
+BEND_STRAIGHT = (0.03, 0.15)   # 0.13: elbow circle radius / arm length: straight below, free side above
+
+
+def _bend_turn_limited(H, pole, S_, rot_tr, i0, n, amax, l1, l2, onset=3.0):
+    """0.13: the side the elbow points to, about the shoulder-wrist line, turns no faster than
+    the shoulder does. A nearly straight arm's elbow barely moves when that side flips, so the
+    elbow limits above let it through, but the upper arm rolls with it: the fall reaction's
+    first frame rolled a hanging arm 30-80 degrees against the frame before. A straight arm
+    has no side of its own, so it keeps the side it had and turns a quarter as fast, and over
+    the first `onset` frames the limit grows from 30 percent (the reaction eases in)."""
+    reach = l1 + l2
+    prev = None
+    for i in range(max(i0 - 1, 0), n):
+        S = S_[i]
+        u = _unit(H[i] - S)
+        v = pole[i] - S
+        b = v - u * float(v @ u)
+        nb = float(np.linalg.norm(b))
+        if nb < 1e-9:
+            if prev is not None:
+                b = rot_tr[i] @ prev
+                b = b - u * float(b @ u)
+                nb = float(np.linalg.norm(b))
+            if nb < 1e-9:
+                continue
+            pole[i] = S + u * float(v @ u) + b / nb * max(0.3 * reach, 1e-3)
+            prev = rot_tr[i].T @ (b / nb)
+            continue
+        b_loc = rot_tr[i].T @ (b / nb)
+        if prev is not None and i >= i0:
+            ul = rot_tr[i].T @ u
+            pv = prev - ul * float(prev @ ul)
+            if float(np.linalg.norm(pv)) > 1e-9:
+                pv = pv / float(np.linalg.norm(pv))
+                ang = math.atan2(float(np.cross(pv, b_loc) @ ul), float(pv @ b_loc))
+                d = min(float(np.linalg.norm(H[i] - S)), reach)
+                a_ = (l1 * l1 - l2 * l2 + d * d) / (2 * max(d, 1e-9))
+                rel_h = math.sqrt(max(l1 * l1 - a_ * a_, 0.0)) / reach
+                t = min(max((rel_h - BEND_STRAIGHT[0]) / (BEND_STRAIGHT[1] - BEND_STRAIGHT[0]), 0.0), 1.0)
+                lim = amax * (0.25 + 0.75 * t * t * (3.0 - 2.0 * t))
+                lim *= 0.3 + 0.7 * min(1.0, (i - i0 + 1) / max(3.0, onset))
+                if abs(ang) > lim:
+                    b_loc = _rot(ul, math.copysign(lim, ang)) @ pv
+                    pole[i] = S + u * float(v @ u) + (rot_tr[i] @ b_loc) * max(nb, 0.3 * reach)
+        prev = b_loc
 
 
 SOFT_ARMS = 0.92         # 0.11: fall docs: arms straighten gradually from this share of their length
@@ -1025,7 +1075,8 @@ def react(attacker, victim, event=None, gain=1.0, mode="auto", body_mass=None,
         # 0.10: the pelvis (and the feet) turn with the falling torso, 80 % of its turn, on
         # import; the spine takes the rest. Before, the pelvis stayed upright and the lower
         # back alone bent 95-110 degrees.
-        doc["follow_torso"] = {"from": int(t0), "share": 0.8}
+        # 0.13: and the lower back takes at most FALL_SPINE_DEG of it
+        doc["follow_torso"] = {"from": int(t0), "share": 0.8, "spine_max_deg": FALL_SPINE_DEG}
         # 0.11: the arms straighten gradually near full reach (no elbow snap when the body
         # lands and the shoulder moves a few cm against a hand on the floor)
         doc["soft_arms"] = {"from": int(t0), "share": SOFT_ARMS, "ramp": max(3, int(round(0.2 * fps)))}
@@ -1067,7 +1118,35 @@ FLINCH_MAX = math.radians(30)   # 0.12 additive flinch: upper-body lean cap
 FLINCH_ARM = math.radians(20)   # the arms' lag against the chest
 
 
-def flinch(attacker, victim, event=None, gain=1.0, body_mass=None, duration=1.0):
+def _lateral_body(key):
+    """0.13: to the character's left from the shoulders (a walking stride skews the feet)."""
+    p = key["p"]
+    if "shoulder_L" in p and "shoulder_R" in p:
+        v = _flat(np.asarray(p["shoulder_L"]) - np.asarray(p["shoulder_R"]))
+        if np.linalg.norm(v) > 0.05:
+            return _unit(v)
+    return _lateral(key)
+
+
+def facing(key):
+    """Unit horizontal vector the character faces (from the shoulders, feet or hands)."""
+    return _unit(np.cross(_lateral_body(key), UP), (0, 1, 0))
+
+
+def push_direction(key, direction=None, yaw_deg=0.0, toward=None):
+    """0.13: the horizontal direction of a push. direction: a world vector, or None for
+    straight back from the character's facing (a blow from in front). toward="out_L" /
+    "out_R": to the character's own left / right. yaw_deg turns it about the vertical."""
+    if direction is not None:
+        d = _unit(_flat(np.asarray(direction, float)), (0, -1, 0))
+    else:
+        d = -facing(key)
+    if yaw_deg:
+        d = _rot(UP, math.radians(float(yaw_deg))) @ d
+    return _unit(d)
+
+
+def flinch(attacker, victim, event=None, gain=1.0, body_mass=None, duration=1.0, push=None):
     """0.12: an additive flinch for a victim that keeps its own motion (a death or any
     clip of its own): only the upper body turns about the axis of the angular impulse,
     as a damped oscillation that fades to nothing, and the feet and hips are not
@@ -1078,17 +1157,27 @@ def flinch(attacker, victim, event=None, gain=1.0, body_mass=None, duration=1.0)
     Returns a dict: frame, hitstop, t0, fps, axis (world, unit), and per frame from t0
     the angles in radians: lean (the chest against the hips), head (the head against
     the chest) and arm (the upper arms against the chest); plus info."""
-    ev = find_event(attacker, event)
+    if push is None:
+        ev = find_event(attacker, event)
+    else:   # 0.13: no attacker clip, a push given outright (presets, batch runs)
+        ev = {"frame": int(push["frame"]), "hitstop": int(push.get("hitstop", 0) or 0),
+              "target": push.get("part", "chest")}
     f = int(ev["frame"])
     hs = int(ev.get("hitstop", 0) or 0)
-    fps = float(victim.get("fps", attacker.get("fps", 30)))
+    fps = float(victim.get("fps", (attacker or {}).get("fps", 30)))
     M = float(body_mass or (victim.get("rig") or {}).get("mass", 80.0))
-    imp = impulse(attacker, ev, M, gain)
-    J, dv = imp["impulse"], imp["dv"]
     dense = aj.evaluate(victim, [f])
     B = {n: v[0].copy() for n, v in dense["p"].items()}
     L = _leg_length(victim, {"p": B})
     B["head"] = _head_of(B, L)
+    if push is None:
+        imp = impulse(attacker, ev, M, gain)
+    else:
+        d = push_direction({"p": B}, push.get("direction"), push.get("yaw_deg", 0.0))
+        dv = d * float(push.get("dv", 1.0)) * float(gain)
+        imp = {"kind": push.get("name", "push"), "speed": 0.0, "effective_mass": 0.0,
+               "impulse": M * dv, "impulse_Ns": float(M * np.linalg.norm(dv)), "dv": dv}
+    J, dv = imp["impulse"], imp["dv"]
     part = _part_of(ev)
     hit = body_point({"p": B}, part, L)
     if ev.get("hit_point"):
@@ -1128,7 +1217,145 @@ def flinch(attacker, victim, event=None, gain=1.0, body_mass=None, duration=1.0)
             "lean_peak_deg": round(math.degrees(float(np.abs(out["lean"]).max())), 1),
             "hit_part": part, "hitstop": hs, "reaction_start": int(f + hs),
             "reaction_end": int(f + hs + n)}
-    return dict(frame=f, hitstop=hs, t0=f + hs, fps=fps, axis=axis, info=info, **out)
+    return dict(frame=f, hitstop=hs, t0=f + hs, fps=fps, axis=axis, info=info, dv=dv,
+                pose=B, leg_length=L, **out)
+
+
+STEP_MIN = 0.03     # 0.13: a push that would move the hips less than this (m) takes no step
+STEP_MAX = 0.55     # the longest step back, as a share of the leg length
+STEP_T = 0.24       # one foot's step, seconds
+STEP_GAP = 0.7      # the second foot lifts this share of a step after the first
+STEP_LIFT = 0.07    # foot lift at mid-step, x leg length (at most; short steps lift less)
+STEP_LEAD = 0.17    # the hips may run this far (x leg length) ahead of the foot still planted
+
+
+def step_back(fl, step="auto", scale=1.0):
+    """0.13: an additive step back for a pushed body that keeps its own motion.
+
+    fl: a flinch() result (its dv, pose and leg length are used). step: "auto" (the
+    distance the push carries the hips, as in the step reaction: 0.8 dv / w) or a
+    distance in metres. Both feet step the same distance along the push, the rear foot
+    first, so the clip goes on from the same stance, only moved; outside its own step
+    window each foot keeps the clip's own motion (a planted foot stays planted).
+    Returns None when the step would be shorter than STEP_MIN, else a dict with, per
+    frame from t0: hips (offset along d, metres), dip (vertical), and per foot
+    ("L"/"R") an offset along d and a lift; plus d, distance, order and windows."""
+    B, L, fps = fl["pose"], float(fl["leg_length"]), float(fl["fps"])
+    dvh = _flat(np.asarray(fl["dv"], float))
+    s = float(np.linalg.norm(dvh))
+    d = _unit(dvh, -facing({"p": B}))
+    w = math.sqrt(G / max(float(B["hips"][2]), 0.3))
+    if step == "auto" or step is True:
+        D = 0.8 * s / w * float(scale)
+    else:
+        D = float(step)
+    D = min(D, STEP_MAX * L)
+    if D < STEP_MIN:
+        return None
+    feet = [k for k in ("L", "R") if "foot_" + k in B]
+    if len(feet) < 2:
+        return None
+    hips = np.asarray(B["hips"], float)
+    feet.sort(key=lambda k: -float(np.dot(np.asarray(B["foot_" + k]) - hips, d)))
+    Ts = max(4, int(round(STEP_T * fps)))
+    a0 = max(1, int(round(0.05 * fps)))
+    tau = 0.8 / w
+    v0 = min(s * float(scale), 2.5 * D / tau) if step == "auto" or step is True else D / tau
+    A, Bc = -D, v0 - D / tau
+
+    def hx(i):
+        t = i / fps
+        return D + (A + Bc * t) * math.exp(-t / tau)
+
+    # the second foot lifts STEP_GAP of a step after the first, sooner on a long push:
+    # once the hips are STEP_LEAD_M ahead of it, a planted foot would be dragged
+    a1 = a0 + int(round(STEP_GAP * Ts))
+    for i in range(a0 + max(2, int(round(0.35 * Ts))), a1):
+        if hx(i) >= STEP_LEAD * L:
+            a1 = i
+            break
+    par = {"d": d, "distance": D, "order": feet, "Ts": Ts, "fps": fps, "L": L,
+           "A": A, "B": Bc, "tau": tau, "lift_height": min(STEP_LIFT * L, 0.3 * D + 0.02)}
+    return restep(par, (a0, a1))
+
+
+def restep(plan, starts):
+    """The per-frame arrays of a step_back plan for the given lift frames of its two
+    feet (in plan["order"]), counted from t0; used again when a planted foot has to lift
+    sooner. Returns the plan with n, windows, hips, dip, foot and lift filled in."""
+    p = dict(plan)
+    D, Ts, fps, L = p["distance"], p["Ts"], p["fps"], p["L"]
+    starts = [int(a) for a in starts]
+    n = max(a + Ts for a in starts) + int(round(0.12 * fps))
+    hip = np.array([D + (p["A"] + p["B"] * i / fps) * math.exp(-i / fps / p["tau"])
+                    for i in range(n + 1)])
+    hip = np.clip(hip, 0.0, 1.08 * D)
+    corr = D - hip[-1]          # land exactly on D at the end, so the clip goes on moved by D
+    dip = np.zeros(n + 1)
+    for i in range(n + 1):
+        hip[i] += corr * _smooth(i / n)
+        dip[i] = -0.25 * D * min(1.0, 0.12 * L / max(D, 1e-6)) * math.sin(math.pi * i / n) ** 2
+    lift_h = p["lift_height"]
+    foot, lift, win = {}, {}, {}
+    for k, a in zip(p["order"], starts):
+        o, h = np.zeros(n + 1), np.zeros(n + 1)
+        for i in range(n + 1):
+            u = min(max((i - a) / Ts, 0.0), 1.0)
+            o[i] = D * _smooth(u)
+            h[i] = lift_h * math.sin(math.pi * u) if 0 < u < 1 else 0.0
+        foot[k], lift[k], win[k] = o, h, (a, a + Ts)
+    p.update(n=n, hips=hip, dip=dip, foot=foot, lift=lift, windows=win)
+    return p
+
+
+ARM_TP = 0.09       # 0.13: an arm knocked by a blow peaks this long after it (s)
+
+
+def arm_knock(fl, side, mode, deg, duration=None):
+    """0.13: a knock on one arm on top of the clip: "in" (the shield or weapon driven
+    along the push, into the body), "out" (the arm knocked outward, to its own side).
+    Returns (axis, angles per frame from t0) for the upper arm, in radians: the
+    rotation that moves the hand that way from the pose at the hit; it peaks after
+    ARM_TP and settles back with the flinch."""
+    B, fps = fl["pose"], float(fl["fps"])
+    n = len(fl["lean"]) - 1
+    sh, hd = "shoulder_" + side, "hand_" + side
+    c, h = np.asarray(B["chest"], float), np.asarray(B["hips"], float)
+    lat = _lateral_body({"p": B})
+    S = np.asarray(B[sh], float) if sh in B else \
+        c + lat * (1 if side == "L" else -1) * 0.17 + (c - h) * 0.35
+    H = np.asarray(B[hd], float) if hd in B else S + np.array([0, 0, -0.5])
+    v = _unit(H - S, (0, 0, -1))
+    if mode == "out":
+        u = lat * (1 if side == "L" else -1)
+    else:
+        u = _unit(_flat(np.asarray(fl["dv"], float)), -facing({"p": B}))
+    axis = np.cross(v, u)
+    if np.linalg.norm(axis) < 1e-3:
+        axis = np.cross(v, UP) if mode == "out" else np.cross(UP, u)
+    axis = _unit(axis)
+    A = math.radians(float(deg))
+    tp = ARM_TP
+    fade0 = 0.75 * n
+    ang = np.zeros(n + 1)
+    for i in range(n + 1):
+        x = (i / fps) / tp
+        fade = 1.0 if i <= fade0 else 1.0 - _smooth((i - fade0) / max(n - fade0, 1))
+        ang[i] = A * x * math.exp(1 - x) * fade
+    return axis, ang
+
+
+PRESETS = {
+    # name: the push (dv m/s at strength 1, from the front), the step, the arm knock
+    "shield_push_back": {"dv": 1.6, "part": "chest", "step": "auto",
+                         "arm": ("L", "in", 18.0), "about": "the shield is driven into the "
+                         "body, a step back"},
+    "parry_arm_out": {"dv": 0.6, "part": "shoulder_L", "step": None,
+                      "arm": ("L", "out", 35.0), "about": "a parry: the arm is thrown outward"},
+    "attacker_recoil": {"dv": 1.0, "part": "chest", "step": "auto",
+                        "arm": ("R", "in", 25.0), "about": "the attacker bounces off the "
+                        "shield: the weapon arm is thrown back, a step back"},
+}
 
 
 def hit(attacker, victim=None, event=None, gain=1.0, mode="auto", pose="guard",

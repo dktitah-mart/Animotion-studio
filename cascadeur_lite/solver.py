@@ -88,14 +88,15 @@ def limb_tip(arm, end):
     finger tips. This is what touches the floor first."""
     W = arm.matrix_world
     best = W @ end.tail
-    for c, p in _tip_points(end, "head", "tail"):
+    # a hand (several fingers) also counts its finger ends; a foot stays as before 0.13
+    for c, p in _tip_points(end, "head", "tail", mid=len(end.children) >= 3):
         q = W @ p
         if q.z < best.z:
             best = q
     return best
 
 
-def _tip_points(end, head, tail):
+def _tip_points(end, head, tail, mid=False):
     """Joints under an end bone. A leaf's tail is only a real point for a bone right under
     the end bone (a toe); deeper leaves (ToeEnd, finger ends) get a guessed tail on import."""
     out = []
@@ -103,6 +104,10 @@ def _tip_points(end, head, tail):
         out.append((c, getattr(c, head)))
         if c.children or c.parent == end:
             out.append((c, getattr(c, tail)))
+        elif mid:
+            # 0.13: a deeper leaf (finger end) counts to the middle of its guessed length:
+            # left out, finger tips went 1-5 cm under the floor in a fall
+            out.append((c, (getattr(c, head) + getattr(c, tail)) * 0.5))
     return out
 
 
@@ -526,6 +531,9 @@ def body_ground(segs, eff, s):
     return mask, pts
 
 
+HINT_LIFT_M = 0.035   # 0.13: a Kimodo contact frame with the foot's lowest point higher is dropped
+
+
 def analyze(context, arm, m, s):
     s.calibrate(arm, m)
     if HINGE_PROP not in arm.keys():
@@ -546,10 +554,26 @@ def analyze(context, arm, m, s):
         hint_note = (f"Kimodo foot contacts were stored for '{hints['renamed_from']}'; "
                      f"used them for '{arm.name}'")
     pivots = {}
+    hint_trim = {}
     if hints:
+        # 0.13: a Kimodo contact bit is not trusted where the foot is plainly in the air
+        # (v5_limp: the NPZ kept foot_L down through a fall while it lifted 13 cm; the lock
+        # then pulled the leg straight, the knee 87 -> 136 deg in two frames)
+        flo = {e: (np.minimum(eff[e]["toe"][:, UP], low[e][:, UP]) if e in low
+                   else eff[e]["toe"][:, UP]) for e in ("foot_L", "foot_R") if e in eff}
         for e in ("foot_L", "foot_R"):
             if e in cont and e in hints:
                 mask = kimodo.align(kimodo.from_bits(hints[e]), hints["first_frame"], frames)
+                if HINT_LIFT_M and e in flo:
+                    # against the foot's own lowest point in that contact (not one floor for
+                    # the clip: a clip that sinks or rises over time kept its contacts)
+                    up_ = np.zeros(len(mask), dtype=bool)
+                    for a_, b_ in contacts.intervals(mask):
+                        seg = flo[e][a_:b_ + 1]
+                        up_[a_:b_ + 1] = (seg - float(seg.min())) > HINT_LIFT_M * s.tol_scale
+                    if (mask & up_).any():
+                        hint_trim[e] = [frames[i] for i in np.flatnonzero(mask & up_)]
+                        mask = mask & ~up_
                 cont[e] = contacts._clean(mask, min_len=2)
                 hk, tk = "heel_" + e[-1], "toe_" + e[-1]
                 if hk in hints and tk in hints:
@@ -642,6 +666,7 @@ def analyze(context, arm, m, s):
         "open_air": open_, "balance": bad, "slide": slide,
         "m_per_bu": s.m_per_bu, "cm_guess": s.cm_guess, "hint_src": hint_src,
         "ground": ground, "falls": falls, "gaps": gaps, "hint_note": hint_note,
+        "hint_trim": hint_trim,
         "floor_z": floor_z, "pivots": pivots, "low": low,
         "ref_pitch": {e: rest_pitch(arm, arm.pose.bones[m[e]]) for e in eff if e.startswith("foot")},
     }
@@ -1474,6 +1499,9 @@ def report_text(info, g_after=None):
                      "treated 1 unit = 1 cm. Import BVH with scale 0.01 to avoid this.")
     if info.get("hint_src"):
         lines.append(f"foot contacts taken from Kimodo: {info['hint_src']}")
+    for e, fr_ in (info.get("hint_trim") or {}).items():
+        lines.append(f"{e}: Kimodo contact dropped on {len(fr_)} frames where the foot is "
+                     f"up more than {HINT_LIFT_M * 100:.1f} cm ({fr_[0]}-{fr_[-1]})")
     if info.get("hint_note"):
         lines.append("WARNING: " + info["hint_note"])
     for e, c in info["contacts"].items():

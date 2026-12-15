@@ -44,6 +44,9 @@ the locked-foot ankle limit applies only when the lock bends the ankle further f
 v0.12: an elbow floor turn keeps the side it took the frame before, and the arm's bend
 direction turns at most about 30 degrees a frame; hit reaction mode "add": a flinch on top of
 the victim's own motion, keys changed only from the hit on (frames before it stay exact).
+v0.13: shield and block presets on top of the victim's own motion (hit_preset), a step back
+with the feet replanted, batch runs from the command line (tools/batch.py), fit_pair and
+turn_fall for paired scenes; Kimodo contacts dropped where the foot is clearly up.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """
@@ -123,6 +126,23 @@ class CL_Props(bpy.types.PropertyGroup):
         default="event")
     hit_stop: IntProperty(name="Hit-stop, frames", default=-1, min=-1, max=30,
                           description="Frames both fighters freeze at the impact (-1 = from JSON)")
+    hit_step: BoolProperty(name="Step back", default=False,
+                           description="Flinch on top: also step back with both feet along the push")
+    preset: EnumProperty(name="Preset", items=[
+        ("shield_push_back", "Shield driven in, step back", "The shield is driven into the body, "
+         "the arm folds, both feet step back"),
+        ("parry_arm_out", "Parry, arm thrown out", "The blocking arm is thrown outward"),
+        ("attacker_recoil", "Attacker bounces off", "The attacker bounces off the shield: the "
+         "weapon arm is thrown back, a step back")], default="shield_push_back")
+    preset_strength: FloatProperty(name="Strength", default=1.0, min=0.0, max=5.0)
+    preset_yaw: FloatProperty(name="Direction, deg", default=0.0, min=-180.0, max=180.0,
+                              description="Turn the push from straight back (+ to the left)")
+    preset_side: EnumProperty(name="Arm", items=[("auto", "Preset's arm", ""), ("L", "Left", ""),
+                                                ("R", "Right", "")], default="auto")
+    preset_step: BoolProperty(name="Step", default=True, description="Step back (the presets "
+                              "that have one); off: the feet stay as in the clip")
+    fall_yaw: FloatProperty(name="Turn fall, deg", default=30.0, min=-180.0, max=180.0,
+                            description="Turn the fall line from the current frame (+ to the left)")
     use_contact_hints: BoolProperty(
         name="Use Kimodo foot contacts", default=True,
         description="If foot contacts were loaded from a Kimodo NPZ, use them instead of detection")
@@ -455,6 +475,7 @@ class CL_OT_hit_reaction(bpy.types.Operator, ImportHelper):
         try:
             out = api.hit_reaction(self.filepath, victim=victim, gain=p.hit_gain, mode=p.hit_mode,
                                    speed=p.hit_speed or None,
+                                   step="auto" if p.hit_mode == "add" and p.hit_step else None,
                                    kind=None if p.hit_kind == "event" else p.hit_kind,
                                    hitstop=None if p.hit_stop < 0 else p.hit_stop)
         except (ValueError, KeyError) as exc:
@@ -463,6 +484,57 @@ class CL_OT_hit_reaction(bpy.types.Operator, ImportHelper):
         i = out["info"]
         self.report({"INFO"}, f"{i['mode']}: impulse {i['impulse_Ns']:.0f} N·s, "
                               f"dv {i['dv_ms']:.2f} m/s, lean {i['lean_peak_deg']:.0f}°")
+        return {"FINISHED"}
+
+
+class CL_OT_hit_preset(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.hit_preset"
+    bl_label = "Apply on this frame"
+    bl_description = ("A blow on the shield or block on top of the selected armature's own "
+                      "clip, from the current frame: frames before it stay as they are")
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        from . import api
+        p = context.scene.cascadeur_lite
+        arm = _arm(context)
+        if arm is None:
+            self.report({"ERROR"}, "Select the armature")
+            return {"CANCELLED"}
+        try:
+            out = api.hit_preset(p.preset, arm.name, frame=context.scene.frame_current,
+                                 strength=p.preset_strength, yaw=p.preset_yaw,
+                                 side=None if p.preset_side == "auto" else p.preset_side,
+                                 step="preset" if p.preset_step else None)
+        except (ValueError, KeyError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        i = out["info"]
+        st = f", step {100 * i['step_m']:.0f} cm" if "step_m" in i else ""
+        self.report({"INFO"}, f"{p.preset}: lean {i['lean_peak_deg']:.0f}°{st}")
+        return {"FINISHED"}
+
+
+class CL_OT_turn_fall(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.turn_fall"
+    bl_label = "Turn fall line"
+    bl_description = ("Turn the direction the clip falls by the angle, from the current frame; "
+                      "planted feet stay put, frames before stay as they are")
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        from . import api
+        p = context.scene.cascadeur_lite
+        arm = _arm(context)
+        if arm is None:
+            self.report({"ERROR"}, "Select the armature")
+            return {"CANCELLED"}
+        try:
+            out = api.turn_fall(arm.name, p.fall_yaw, frame=context.scene.frame_current)
+        except (ValueError, KeyError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"fall turned {out['yaw_deg']:.0f}° from frame {out['frame']}")
         return {"FINISHED"}
 
 
@@ -570,10 +642,25 @@ class CL_PT_panel(bpy.types.Panel):
         row.prop(p, "hit_kind", text="")
         row.prop(p, "hit_stop")
         col.prop(p, "hit_speed")
+        if p.hit_mode == "add":
+            col.prop(p, "hit_step")
         col.operator("cascadeur_lite.hit_reaction", icon="FORCE_FORCE")
+        col.separator()
+        col.label(text="Shield and block (on top of the clip)")
+        col.prop(p, "preset", text="")
+        row = col.row(align=True)
+        row.prop(p, "preset_strength")
+        row.prop(p, "preset_yaw")
+        row = col.row(align=True)
+        row.prop(p, "preset_side", text="")
+        row.prop(p, "preset_step")
+        col.operator("cascadeur_lite.hit_preset", icon="MOD_PHYSICS")
+        row = col.row(align=True)
+        row.prop(p, "fall_yaw")
+        row.operator("cascadeur_lite.turn_fall", text="", icon="DRIVER_ROTATIONAL_DIFFERENCE")
 
 
-CLASSES = (CL_Props, CL_OT_import_kimodo, CL_OT_import_kimodo_glb, CL_OT_load_kimodo_npz, CL_OT_analyze, CL_OT_fix, CL_OT_build_rig, CL_OT_snap, CL_OT_spread_edit, CL_OT_bake, CL_OT_export_json, CL_OT_import_json, CL_OT_hit_reaction, CL_OT_export_kimodo_npz, CL_PT_panel)
+CLASSES = (CL_Props, CL_OT_import_kimodo, CL_OT_import_kimodo_glb, CL_OT_load_kimodo_npz, CL_OT_analyze, CL_OT_fix, CL_OT_build_rig, CL_OT_snap, CL_OT_spread_edit, CL_OT_bake, CL_OT_export_json, CL_OT_import_json, CL_OT_hit_reaction, CL_OT_hit_preset, CL_OT_turn_fall, CL_OT_export_kimodo_npz, CL_PT_panel)
 
 
 def register():

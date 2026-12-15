@@ -7,6 +7,7 @@ import_anim: poses the armature from the JSON with analytic two-bone IK
 (knee/elbow toward the "pole" points) and writes plain FK keys, at the
 key frames only or on every frame.
 """
+import math
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
@@ -638,8 +639,15 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
                             ft_ref["rel"][END_OF[limb]] = (_world(arm, lo).to_quaternion().inverted()
                                                            @ _world(arm, en).to_quaternion())
                 if dvec.length > 1e-6:
-                    R = Quaternion().slerp(ft_ref["dir"].rotation_difference(dvec.normalized()),
-                                           float(ft.get("share", 0.8)))
+                    full = ft_ref["dir"].rotation_difference(dvec.normalized())
+                    sh = float(ft.get("share", 0.8))
+                    cap = ft.get("spine_max_deg")
+                    if cap is not None and full.angle > 1e-6:
+                        # 0.13: the spine's part of the turn is at most this many degrees (a
+                        # fall's 20 % of a 90 degree turn bent the lower back 20 degrees past
+                        # the pose it had at the hit)
+                        sh = max(sh, 1.0 - math.radians(float(cap)) / full.angle)
+                    R = Quaternion().slerp(full, min(sh, 1.0))
                     turn = {e: R @ q0 for e, q0 in ft_ref["q"].items()}
                     turn.update(ft_ref["rel"])
         turns[f] = turn
