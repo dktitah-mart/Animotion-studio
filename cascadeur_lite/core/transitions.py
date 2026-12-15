@@ -381,7 +381,7 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
             ankle = rf(p, R) if rf else p + R @ np.array([0, 0, _gait.ANKLE])
             d = ankle - hj
             horiz = math.hypot(d[0], d[1])
-            L = 0.9 * _gait.REACH
+            L = 0.9 * sp.get("reach", _gait.REACH)
             if on or p[2] < zg(p[0], p[1]) + _gait.SOLE + 0.03:
                 z = min(z, ankle[2] + math.sqrt(max(L * L - horiz * horiz, 0.0)))
         hz.append(z)
@@ -471,6 +471,7 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
     d["toe_roll"] = True                     # 0.25: the toes bend at push-off (animio.apply_pose)
     d["root"] = root_out
     d["rig"]["arm_length"] = steady["rig"]["arm_length"]
+    d["rig"]["hip_drop"] = 0.0                    # 0.26: as in the walk (hips level with the hip joints)
     step_len = []
     allst = sorted([(e_[0], s, e_[2]) for s in "LR" for e_ in steps[s] if e_[0] is not None], key=lambda x: x[0])
     for (ta_, sa, pa), (tb_, sb, pb) in zip(allst, allst[1:]):

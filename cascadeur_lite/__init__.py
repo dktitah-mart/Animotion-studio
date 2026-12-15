@@ -75,6 +75,8 @@ v0.24: the rig's own foot (no toe slide at push-off), transitions on slopes, sta
 spring in the knees with weight shifts (make_breath(spring=1.0)).
 v0.25: heel-to-toe roll with the toes bending at push-off ("toe_roll"), more pelvis rise and
 list in the walk, stance arms that move with the trunk.
+v0.26: walking on a straightening standing leg (knee about 8 degrees at mid-stance): hips
+level with the hip joints (rig hip_drop 0) and a pelvis up to 0.991 of the leg.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

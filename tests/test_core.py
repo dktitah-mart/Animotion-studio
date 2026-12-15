@@ -767,3 +767,20 @@ def test_025_roll_pelvis_arms():
         b0 = gait.make_breath(style, spring=0.0, **kw)   # spring off: the 0.23 stance
         sh = [np.linalg.norm(np.subtract(k["p"]["shoulder_L"], k["p"]["chest"])) for k in b0["keys"]]
         assert max(sh) - min(sh) > 0.004
+
+
+def test_026_straight_standing_leg():
+    """0.26: walking, the standing leg nearly straightens at mid-stance (no crouched walk):
+    the hips point is level with the hip joints (rig hip_drop 0, so a rig with a higher pelvis
+    bone is raised on import) and the pelvis goes up to 0.991 of the leg."""
+    from core import gait, transitions as tr
+    sp = gait._speed_params(None, "walk", 0.62, 1.1)
+    assert sp["reach"] == gait.WALK_REACH and gait.WALK_REACH > 0.99
+    assert gait._speed_params(None, "jog", 0.62, 1.1)["reach"] == gait.REACH
+    d = gait.make_walk()
+    z = [k["p"]["hips"][2] for k in d["keys"]]
+    assert d["rig"]["hip_drop"] == 0.0
+    assert max(z) > 0.97 and max(z) - min(z) > 0.025, (min(z), max(z))
+    assert gait.make_walk(gait="jog")["rig"]["hip_drop"] == 0.0
+    assert "hip_drop" not in gait.make_walk(stairs="up")["rig"]      # stairs: not yet
+    assert tr.make_transition("stop")["rig"]["hip_drop"] == 0.0

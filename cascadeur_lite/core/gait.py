@@ -39,6 +39,11 @@ ANKLE = 0.045           # ankle above the foot point
 HEEL = np.array([0.0, 0.07, -SOLE])     # heel contact, foot-local (toes at -Y)
 BALL = np.array([0.0, -0.12, -SOLE])    # ball of the foot, foot-local
 REACH = 0.965
+# 0.26: walking, the standing knee nearly straightens at mid-stance (5 to 8 degrees, Perry):
+# hip joint to ankle up to 0.991 of the leg (REACH keeps the 30-degree soft knee of the
+# stances and the run), the pelvis target set above it so that limit decides mid-stance
+WALK_REACH = 0.991
+H_MID, H_LOW = 1.0, 0.94       # were 0.935 / 0.89 (with REACH: a knee never under 30 deg)
 # neutral upper body (MetaHuman-like rest): the chest point a little ahead of the hips, the
 # head point about 6 cm ahead of the chest (the neck's own forward curve). Placing the head
 # further back makes the neck bend back and the chest look pushed out.
@@ -271,11 +276,13 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     for f_, (u, hips, feet, g) in enumerate(raw, 1):
         z = hips[2]
         for s, (p, R, on) in feet.items():
-            hip = hips + _rz(-5.0 * math.cos(2 * math.pi * u)) @ np.array([0.1 if s == "L" else -0.1, 0, 0])
+            # 0.26: with the pelvis list (the standing side's hip joint sits higher)
+            hip = hips + (_rz(-5.0 * math.cos(2 * math.pi * u)) @ _ry(-5.0 * math.sin(2 * math.pi * (u - 0.06)))
+                          @ np.array([0.1 if s == "L" else -0.1, 0, 0]))
             ankle = rf(p, R) if rf else p + R @ np.array([0, 0, ANKLE])
             d = ankle - hip
             horiz = math.hypot(d[0], d[1])
-            L = leg * REACH
+            L = leg * sp.get("reach", REACH)
             if on or p[2] < ground_under.get((f_, s), 0.0) + SOLE + 0.03:
                 z = min(z, ankle[2] + math.sqrt(max(L * L - horiz * horiz, 0.0)))
         hz.append(z)
@@ -382,6 +389,12 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     d["loop"] = True
     d["contacts"] = {"foot_" + s: _ranges(on_frames[s]) for s in "LR"}
     d["toe_roll"] = True                     # 0.25: the toes bend at push-off (animio.apply_pose)
+    # 0.26: the hips point here is level with the hip joints (the clamp above puts the joints
+    # there); a rig whose pelvis bone sits higher gets its trunk raised by the difference on
+    # import (animjson.adapt_proportions), not legs 4-5 cm short and bent all the way
+    # (stairs: not yet; the trailing leg on the lower tread overreached at the push-off)
+    if not (gnd and gnd["mode"]):
+        d["rig"]["hip_drop"] = 0.0
     d["walk"] = {"speed_mps": round(v, 4), "cycle_s": round(T, 4), "step_m": step_m,
                  "in_place": bool(in_place), "frames_per_cycle": n, "cycles": K,
                  "variation": float(variation), "seed": int(seed),
@@ -485,7 +498,10 @@ def _ground_sp(sp, gnd):
                 lift=sp["lift"] + gnd["lift_add"], push_pitch=sp["push_pitch"] + gnd["push_add"],
                 strike_pitch=gnd["strike"](sp["strike_pitch"]),
                 flat_frac=gnd.get("flat_frac", sp["flat_frac"]),
-                h_mid=sp["h_mid"] - gnd["h_drop"], h_low=sp["h_low"] - gnd["h_drop"])
+                h_mid=sp["h_mid"] - gnd["h_drop"], h_low=sp["h_low"] - gnd["h_drop"],
+                # 0.26: on a slope the standing knee keeps a little more bend (12 to 15 deg);
+                # stairs keep the soft knee of 0.23 (the straight leg overreached the tread)
+                reach=REACH if gnd["mode"] else min(sp.get("reach", REACH), 0.984))
 
 
 def _speed_params(speed, gait, step_m, cycle_s):
@@ -516,16 +532,17 @@ def _speed_params(speed, gait, step_m, cycle_s):
         x = max(0.0, min(1.0, (v - v0) / 0.6))     # 0 at the relaxed walk, 1 at about 1.7 m/s
         out.update(step_m=sm, cycle_s=2.0 * sm / v, stance_add=-0.04 * x, lean=1.5 * x,
                    arm_scale=1.0 + 0.6 * x, strike_pitch=20.0 + 4.0 * x, push_pitch=36.0 + 6.0 * x,
-                   lift=0.055 + 0.02 * x, flat_frac=0.12 / 0.62, rise_frac=0.40 / 0.62,
+                   lift=0.065 + 0.02 * x, flat_frac=0.12 / 0.62, rise_frac=0.40 / 0.62,
                    lift_at=0.27, lift_w=0.19, ahead=0.34 / (2 * 0.62 * 0.62),
-                   h_mid=0.935 + 0.004 * x, h_low=0.89 - 0.012 * x, turn=1.0 + 0.3 * x, elbow=0.0)
+                   h_mid=H_MID + 0.004 * x, h_low=H_LOW - 0.012 * x, turn=1.0 + 0.3 * x, elbow=0.0,
+                   reach=WALK_REACH)
     else:
         sm = 0.5 * LEG * 2.3 * fr ** 0.3            # step = half the stride
         x = max(0.0, min(1.0, (fr - FR_RUN) / 0.5))
         out.update(step_m=sm, cycle_s=2.0 * sm / v, stance_add=-0.24 - 0.03 * x, lean=4.0 + 2.0 * x,
                    arm_scale=1.45 + 0.2 * x, strike_pitch=5.0, push_pitch=44.0, lift=0.20 + 0.06 * x,
                    flat_frac=0.12, rise_frac=0.52, lift_at=0.33, lift_w=0.17, ahead=0.42,
-                   h_mid=0.915, h_low=0.845, turn=1.3, elbow=64.0)
+                   h_mid=0.915, h_low=0.845, turn=1.3, elbow=64.0, reach=REACH)
     return out
 
 
