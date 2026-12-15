@@ -168,12 +168,35 @@ def _weighted(armature_obj):
     return out
 
 
+def _weight_counts(armature_obj):
+    """Vertex count per bone name over the meshes skinned to this armature."""
+    out = {}
+    try:
+        import bpy
+    except ImportError:
+        return out
+    for ob in bpy.data.objects:
+        if ob.type != "MESH":
+            continue
+        if not any(md.type == "ARMATURE" and md.object == armature_obj for md in ob.modifiers):
+            continue
+        idx = {vg.index: vg.name for vg in ob.vertex_groups}
+        for v in ob.data.vertices:
+            for g in v.groups:
+                if g.weight > 1e-3 and g.group in idx:
+                    n = idx[g.group]
+                    out[n] = out.get(n, 0) + 1
+    return out
+
+
 def resolve_doubles(armature_obj, m):
     """Where a mapped limb bone has a copy (LeftForeArm / LeftForeArm_d), pick, per limb,
-    the copies that form a parent chain and move the mesh. Returns the changed roles."""
+    the copies that form a parent chain and move the mesh. Spine, neck and head take
+    the copy that carries most of the skin. Returns the changed roles."""
     bones = armature_obj.data.bones
     names = [b.name for b in bones]
     weighted = None
+    counts = None
     changed = {}
     for limb, roles in LIMBS.items():
         opts = []
@@ -208,6 +231,23 @@ def resolve_doubles(armature_obj, m):
                 if m[r] != n:
                     changed[r] = (m[r], n)
                     m[r] = n
+    # Spine, neck and head: MetaHuman-style rigs hang the skull on "Head_d" and keep
+    # "Head" as an unweighted leaf under it. Turning the leaf moves nothing, so the
+    # visible head just follows the chest. Use the copy that carries most of the skin.
+    for r in ("spine", "chest", "neck", "head"):
+        cur = m.get(r)
+        if not cur:
+            continue
+        opts = _doubles(cur, names)
+        if len(opts) < 2:
+            continue
+        if counts is None:
+            counts = _weight_counts(armature_obj)
+        taken = {v for k, v in m.items() if k != r}
+        best = max((n for n in opts if n not in taken), key=lambda n: counts.get(n, 0), default=cur)
+        if best != cur and counts.get(best, 0) > 2 * counts.get(cur, 0):
+            changed[r] = (cur, best)
+            m[r] = best
     return changed
 
 

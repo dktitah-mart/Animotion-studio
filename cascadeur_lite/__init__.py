@@ -56,6 +56,8 @@ bends backwards, blade_block stops the blade on the shield.
 v0.16: offline foot locking (lock_feet, "Lock feet"), combo stitching at the closest pose
 (stitch), strike warping to another distance and angle (warp_strike, warp_variants); fix keys
 every frame first (sparse keys made the hips shift add up).
+v0.16.1: spine, neck and head map to the copy that carries the skin (MetaHuman Head_d), so
+look-at and head orient move the visible head.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """
