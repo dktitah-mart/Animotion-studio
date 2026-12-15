@@ -799,6 +799,8 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
     worst = {}
     p = getattr(scene, "cascadeur_lite", None)
     floor = p.floor_height if p is not None and getattr(p, "fix_floor", False) else None
+    if (doc.get("walk") or {}).get("ground"):
+        floor = None        # 0.23: a slope or stairs, the ground is not one level floor
     if floor is not None:
         floor = floor / (scene.unit_settings.scale_length or 1.0)
     lifted = []

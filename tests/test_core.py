@@ -483,6 +483,160 @@ def test_020_secondary():
     assert "shield" not in secondary.props(gait.make_walk(load="march"), kit="march")["props"]
 
 
+def test_021_speed():
+    """Froude speeds: the default walk is unchanged, faster walks take longer quicker steps,
+    the jog has a flight phase and a spring-mass pelvis, and everything still loops."""
+    from core import gait
+    w = gait.make_walk()
+    assert w["walk"]["gait"] == "walk" and abs(w["walk"]["speed_mps"] - 1.13) < 0.02
+    b = gait.make_walk(gait="brisk")
+    j = gait.make_walk(gait="jog")
+    assert w["walk"]["speed_mps"] < b["walk"]["speed_mps"] < j["walk"]["speed_mps"]
+    assert w["walk"]["step_m"] < b["walk"]["step_m"] < j["walk"]["step_m"]
+    cad = lambda d: 2 * 60 / d["walk"]["cycle_s"]
+    assert cad(w) < cad(b) < cad(j) and 150 < cad(j) < 180
+    assert not b["walk"]["running"] and j["walk"]["running"] and j["walk"]["froude"] > 0.5
+    assert gait.make_walk(speed=2.6)["walk"]["running"]
+    on = lambda d, s: {f for a, z in d["contacts"]["foot_" + s] for f in range(a, z + 1)}
+    for d, flight in ((w, False), (b, False), (j, True)):
+        n = d["frame_range"][1]
+        air = [f for f in range(1, n + 1) if f not in on(d, "L") and f not in on(d, "R")]
+        assert bool(air) == flight, (d["walk"]["gait"], air)
+        assert np.allclose(d["keys"][0]["p"]["hips"], d["keys"][-1]["p"]["hips"])
+    # running: the pelvis is lowest while a foot is down, highest in the flight
+    z = {k["frame"]: k["p"]["hips"][2] for k in j["keys"]}
+    lo = min(z, key=z.get)
+    assert lo in on(j, "L") | on(j, "R")
+    # bent arms: the hand is well short of the arm's length below the shoulder
+    k = j["keys"][0]["p"]
+    assert np.linalg.norm(np.subtract(k["hand_L"], k["shoulder_L"])) < 0.9 * j["rig"]["arm_length"]
+    # stance feet stay put when travelling
+    jt = gait.make_walk(gait="jog", in_place=False)
+    for a, z_ in jt["contacts"]["foot_L"]:
+        ys = [jt["keys"][f - 1]["p"]["foot_L"][1] for f in range(a, min(z_, a + 4) + 1)]
+        assert np.ptp(ys) < 0.01, ys
+    # a loaded jog is slower and leans more
+    jl = gait.make_walk(gait="jog", load="battle")
+    assert jl["walk"]["speed_mps"] < j["walk"]["speed_mps"]
+
+
+def test_022_transitions():
+    """0.22: start, stop and turn join the walk at its first frame; stance feet stay put in
+    the world; the turn ends turned by its angle; the legs never over-stretch."""
+    import math
+    from core import gait, transitions as tr
+    w = gait.make_walk()
+    def rel(k):
+        h = np.array(k["p"]["hips"])
+        return {n: np.array(x) - h for n, x in k["p"].items()}, h[2]
+    def world(d, i, p):
+        x, y, yaw = d["root"][i]
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]) @ np.array(p) + np.array([x, y, 0])
+    rw, zw = rel(w["keys"][0])
+    for kind, ang in (("start", 0), ("stop", 0), ("turn", 90), ("turn", -45), ("turn", 180)):
+        d = tr.make_transition(kind, angle=ang)
+        ks = d["keys"]
+        joins = {"start": [len(ks) - 1], "stop": [0], "turn": [0, len(ks) - 1]}[kind]
+        for j in joins:
+            r, z = rel(ks[j])
+            assert abs(z - zw) < 1e-3, (kind, j, z, zw)
+            # the head may already lead into the turn (0.3 s ahead), a few mm
+            assert max(np.linalg.norm(r[n] - rw[n]) for n in rw) < 0.008, (kind, j)
+        # the root ends turned by the angle; the stop ends still
+        assert abs(d["root"][-1][2] - (ang if kind == "turn" else 0.0)) < 1e-6
+        if kind == "stop":
+            a, b = np.array(d["root"][-2][:2]), np.array(d["root"][-1][:2])
+            assert np.linalg.norm(a - b) < 1e-3
+            kl = ks[-1]["p"]
+            assert abs(np.linalg.norm(np.subtract(kl["foot_L"], kl["foot_R"])[:2]) - 0.17) < 0.03
+        # stance feet: no more slide than the steady walk's heel and toe roll
+        for s in "LR":
+            for a, b in d["contacts"]["foot_" + s]:
+                if b - a < 3:
+                    continue
+                pts = np.array([world(d, f - 1, ks[f - 1]["p"]["foot_" + s]) for f in range(a, b + 1)])
+                assert np.ptp(pts[:, :2], axis=0).max() < 0.06, (kind, ang, s, a, b)
+        # legs within reach
+        for i, k in enumerate(ks):
+            hp = np.array(k["p"]["hips"])
+            for s, dx in (("L", 0.1), ("R", -0.1)):
+                assert np.linalg.norm(np.array(k["p"]["foot_" + s]) - hp) < 0.98, (kind, i)
+    # the start: both feet down at first, the first step is the left one
+    d = tr.make_transition("start")
+    assert d["contacts"]["foot_L"][0][0] == 1 and d["contacts"]["foot_R"][0][0] == 1
+    assert d["contacts"]["foot_L"][0][1] < d["contacts"]["foot_R"][0][1]
+    # loads and the brisk walk carry over; running gaits are refused
+    tr.make_transition("turn", angle=60, load="battle")
+    tr.make_transition("stop", gait="brisk")
+    try:
+        tr.make_transition("start", gait="jog")
+        raise AssertionError("jog start should be refused")
+    except ValueError:
+        pass
+
+
+def test_023_ground():
+    """0.23: slopes and stairs: feet flat on the ground under them, the swing foot clears the
+    stair nosings, uphill is slower with shorter steps and more lean, the clip still loops."""
+    import math
+    from core import gait, transitions as tr
+
+    def qm(q):
+        w, x, y, z = q
+        return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+                         [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+                         [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
+    heel, ball = np.array([0, 0.07, -gait.SOLE]), gait.BALL
+    flat = gait.make_walk()
+    lean = lambda d: np.subtract(d["keys"][0]["p"]["chest"], d["keys"][0]["p"]["hips"])[1]
+    for kw in ({"slope": 10}, {"slope": -10}, {"stairs": "up"}, {"stairs": "down"}):
+        d = gait.make_walk(in_place=False, cycles=3, **kw)
+        g = d["walk"]["ground"]
+        ks = d["keys"]
+        # the first left flat-foot point sets the ground
+        sl = -math.sin(math.radians(g["slope_deg"])) * math.cos(math.radians(6.0))  # flat foot, toes out
+        y0 = next(k["p"]["foot_L"][1] for k in ks if abs(qm(k["q"]["foot_L"])[2, 1] - sl) < 1e-5)
+        ahead = {"up": 0.21, "down": 0.16}.get(g["mode"])
+
+        def surf(y):
+            if g["kind"] == "slope":
+                return -g["grade"] * y
+            return g["rise_signed"] * (math.floor((y0 - y - ahead) / g["tread"]) + 1)
+        for s in "LR":
+            on = {f for a, b in d["contacts"]["foot_" + s] for f in range(a, b + 1)}
+            for k in ks:
+                pt = np.array(k["p"]["foot_" + s])
+                R = qm(k["q"]["foot_" + s])
+                for v in (heel, ball):
+                    q = pt + R @ v
+                    c = q[2] - surf(q[1])
+                    assert c > -0.004, (kw, s, k["frame"], c)
+                    # flat on the ground while the foot is flat
+                    if k["frame"] in on and abs(R[2, 1] - sl) < 1e-5:
+                        assert abs(c) < 0.004, (kw, s, k["frame"], c)
+        # in place: loops, the body over the origin
+        di = gait.make_walk(**kw)
+        assert np.allclose(di["keys"][0]["p"]["hips"], di["keys"][-1]["p"]["hips"])
+        assert abs(di["keys"][0]["p"]["hips"][1]) < 0.05
+    up, down = gait.make_walk(slope=10), gait.make_walk(slope=-10)
+    assert up["walk"]["speed_mps"] < down["walk"]["speed_mps"] < flat["walk"]["speed_mps"] + 0.2
+    assert up["walk"]["step_m"] < flat["walk"]["step_m"]
+    assert lean(up) < lean(flat)          # more forward (-Y) uphill
+    su = gait.make_walk(stairs="up")
+    assert abs(su["walk"]["step_m"] - 0.29) < 1e-9 and su["walk"]["ground"]["grade"] > 0.5
+    try:
+        tr.make_transition("start", stairs="up")
+        raise AssertionError("transitions on stairs should be refused")
+    except ValueError:
+        pass
+    try:
+        gait.make_walk(gait="jog", slope=5)
+        raise AssertionError("running on a slope should be refused")
+    except ValueError:
+        pass
+
+
 if __name__ == "__main__":
     for k, v in list(globals().items()):
         if k.startswith("test_"):

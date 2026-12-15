@@ -39,6 +39,14 @@ ANKLE = 0.045           # ankle above the foot point
 HEEL = np.array([0.0, 0.07, -SOLE])     # heel contact, foot-local (toes at -Y)
 BALL = np.array([0.0, -0.12, -SOLE])    # ball of the foot, foot-local
 REACH = 0.965
+# neutral upper body (MetaHuman-like rest): the chest point a little ahead of the hips, the
+# head point about 6 cm ahead of the chest (the neck's own forward curve). Placing the head
+# further back makes the neck bend back and the chest look pushed out.
+CHEST_OFF = np.array([0.0, -0.012, 0.33])
+HEAD_OFF = np.array([0.0, -0.062, 0.255])
+# the head point turns forward with the chest: the neck is short, so a head point 1.5 cm
+# too far back bends it back 25 deg (the "chest out, hollow back" look)
+NECK_PITCH_WALK, NECK_PITCH_STAND = 3.0, 1.8
 
 
 def _ry(deg):
@@ -73,76 +81,130 @@ def _r3(v):
 
 
 def _foot_state(u, side_x, toe_out, stride, y_strike, stance=0.62, strike_pitch=16.0,
-                push_pitch=36.0, lift=0.055, nxt=None):
+                push_pitch=36.0, lift=0.055, nxt=None, flat_at=0.09, rise_at=0.40,
+                lift_at=0.27, lift_w=0.19, gz=None, slope=0.0):
     """Foot point and rotation of one foot at gait phase u (0 = its heel strike), in the
     travelling frame. nxt = (side_x, toe_out, y_strike) of the next step when steps differ
-    (variation). Returns (point, R, on_ground)."""
+    (variation). 0.23: gz = (ground height under this step, under the next step, "up" |
+    "down" | None for stairs), slope = ground pitch in degrees (+ uphill along -Y): the
+    foot rolls on that ground. Returns (point, R, on_ground)."""
     Ryaw = _rz(toe_out)
-    flat_at = 0.09                 # heel rocker ends
-    rise_at = 0.40                 # heel starts to come up
+    z0, z1, mode = gz if gz is not None else (0.0, 0.0, None)
+    Rs = _rx(-slope) if slope else None
+    # flat_at: heel rocker ends; rise_at: the heel starts to come up
     if u < stance:
         base = np.array([side_x, y_strike, SOLE])
         if u < flat_at:            # heel rocker: toes come down around the heel
             pitch = -strike_pitch * (1 - _smooth(u / flat_at))
-            piv = base + Ryaw @ HEEL
+            # (a negative strike pitch lands on the ball: stairs going down)
+            piv = base + Ryaw @ (BALL if pitch > 0 else HEEL)
         elif u < rise_at:
             pitch, piv = 0.0, None
         else:                      # heel rise: the foot turns over the ball
             pitch = push_pitch * ((u - rise_at) / (stance - rise_at)) ** 1.6
             piv = base + Ryaw @ BALL
         R = Ryaw @ _rx(pitch)
-        if piv is None:
-            return base, R, True
-        p = piv + R @ (-(BALL if pitch > 0 else HEEL))
-        return p, R, True
+        p = base if piv is None else piv + R @ (-(BALL if pitch > 0 else HEEL))
+        if Rs is not None:         # the whole foot pitched with the ground under it
+            p, R = base + Rs @ (p - base), Rs @ R
+        return p + np.array([0.0, 0.0, z0]), R, True
     # swing: from the toe-off state to the next heel strike, a stride ahead
     s = (u - stance) / (1 - stance)
+    kw = dict(flat_at=flat_at, rise_at=rise_at, slope=slope)
     p0, R0, _ = _foot_state(stance - 1e-6, side_x, toe_out, stride, y_strike, stance,
-                            strike_pitch, push_pitch, lift)
+                            strike_pitch, push_pitch, lift, gz=(z0, z0, mode), **kw)
     nx, nt, ny = nxt if nxt is not None else (side_x, toe_out, y_strike - stride)
-    p1, R1, _ = _foot_state(0.0, nx, nt, stride, ny, stance, strike_pitch, push_pitch, lift)
+    p1, R1, _ = _foot_state(0.0, nx, nt, stride, ny, stance, strike_pitch, push_pitch, lift,
+                            gz=(z1, z1, mode), **kw)
     pitch = _interp([(0.0, push_pitch), (0.3, 4.0), (0.7, -6.0), (1.0, -strike_pitch)], s)
     k = _mj(s)
     p = p0 + (p1 - p0) * k
+    if mode == "up":               # stairs up: the foot rises early, clears the nosing, then reaches
+        p[2] = p0[2] + (p1[2] - p0[2]) * _smooth(s / 0.55)
+    elif mode == "down":           # stairs down: forward over the edge first, then lowers
+        p[2] = p0[2] + (p1[2] - p0[2]) * _smooth((s - 0.4) / 0.6)
     # the ankle is highest early in the swing (the knee folds), then the foot comes down
     # and skims the ground under the body before reaching for the next strike
-    p[2] += lift * (math.exp(-((s - 0.27) / 0.19) ** 2) + 0.25 * math.sin(math.pi * s))
-    return p, _rz(toe_out + (nt - toe_out) * k) @ _rx(pitch), False
+    p[2] += lift * (math.exp(-((s - lift_at) / lift_w) ** 2) + 0.25 * math.sin(math.pi * s))
+    R = _rz(toe_out + (nt - toe_out) * k) @ _rx(pitch)
+    return p, (Rs @ R if Rs is not None else R), False
 
 
 def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
               shoulder_offset=None, arm_swing=17.0, name="walk_free", load=None, body_kg=70.0,
-              terrain="road", cycles=1, variation=0.0, seed=0):
+              terrain="road", cycles=1, variation=0.0, seed=0, speed=None, gait=None,
+              slope=0.0, stairs=None, stair_rise=0.17, stair_tread=0.29):
     """One relaxed gait cycle (left heel strike to the next one), keyed every frame,
     frame N+1 = frame 1. See the module docstring. load: a kit (core.load.KITS name or item
     list); its weight changes posture and timing as core.load.effects() describes.
     cycles=K, variation>0 (1 = natural, see _variation): K different gait cycles in one clip,
-    no two steps alike, the whole clip still loops."""
+    no two steps alike, the whole clip still loops.
+    speed (m/s) or gait ("walk", "brisk", "jog", see GAITS): sets the speed by the Froude
+    number Fr = v^2 / (g * leg); step length, timing, bob, arm swing and lean follow it by
+    dynamic similarity (see _speed_params). Above Fr 0.5 (about 2.2 m/s) it runs: flight phase,
+    spring-mass pelvis (lowest at mid-stance), bent arms, heel kick. The default stays the
+    relaxed walk of 0.17.
+    0.23: slope (degrees, + uphill) or stairs ("up" | "down", stair_rise / stair_tread in
+    metres): see _ground. The ground rises along -Y; in place, the body stays on the
+    origin and doc["walk"]["ground"]["grade"] says how much height the root gains per metre
+    (move the character along the slope or the stairs at the walk speed)."""
     al = float(arm_length or ARM_LENGTH)
+    sp = _speed_params(speed, gait, step_m, cycle_s)
+    step_m, cycle_s = sp["step_m"], sp["cycle_s"]
+    run = sp["run"]
+    gnd = _ground(slope, stairs, stair_rise, stair_tread)
+    if gnd and run:
+        raise ValueError("slopes and stairs are for walking gaits (walk, brisk), not running")
+    if gnd:
+        step_m, cycle_s = gnd["step"](step_m, cycle_s)
+        sp = dict(sp, step_m=step_m, cycle_s=cycle_s, stance_add=sp["stance_add"] + gnd["stance_add"],
+                  lean=sp["lean"] + gnd["lean"], arm_scale=sp["arm_scale"] * gnd["arm_scale"],
+                  lift=sp["lift"] + gnd["lift_add"], push_pitch=sp["push_pitch"] + gnd["push_add"],
+                  strike_pitch=gnd["strike"](sp["strike_pitch"]),
+                  flat_frac=gnd.get("flat_frac", sp["flat_frac"]),
+                  h_mid=sp["h_mid"] - gnd["h_drop"], h_low=sp["h_low"] - gnd["h_drop"])
     so = {s: np.asarray((shoulder_offset or SHOULDER_OFFSET)[s], float) for s in "LR"}
     e = _load.effects(load, body_kg)
     v0 = 2.0 * step_m / cycle_s
     step_m = step_m * e["step_scale"]
     cycle_s = 2.0 * step_m / (v0 * e["speed_scale"])
-    stance_f = e["stance_frac"]
-    lean, side, hfwd = e["trunk_lean_deg"], e["side_bend_deg"], e["head_forward_deg"]
-    arm_swing = arm_swing * e["arm_swing_scale"]
-    fk = dict(stance=stance_f, strike_pitch=16.0 * e["strike_pitch_scale"],
-              push_pitch=36.0 + e["push_pitch_add"])
+    stance_f = e["stance_frac"] + sp["stance_add"]
+    lean, side, hfwd = e["trunk_lean_deg"] + sp["lean"], e["side_bend_deg"], e["head_forward_deg"]
+    arm_swing = arm_swing * e["arm_swing_scale"] * sp["arm_scale"]
+    fk = dict(stance=stance_f, strike_pitch=sp["strike_pitch"] * e["strike_pitch_scale"],
+              push_pitch=sp["push_pitch"] + e["push_pitch_add"], lift=sp["lift"],
+              flat_at=sp["flat_frac"] * (0.62 + sp["stance_add"]),
+              rise_at=sp["rise_frac"] * (0.62 + sp["stance_add"]),
+              lift_at=sp["lift_at"], lift_w=sp["lift_w"])
     n = int(round(cycle_s * fps))
     T = n / float(fps)
     stride = 2.0 * step_m
     v = stride / T
     feet_x = {"L": 0.085, "R": -0.085}
     toe_out = {"L": 6.0, "R": -6.0}
-    strike_ahead = 0.34                     # flat-foot point ahead of the hips at heel strike
+    # flat-foot point ahead of the hips at the strike: a share of the ground the body
+    # covers while the foot is down (0.34 m for the relaxed walk)
+    # (the load lengthens the stance at the push-off end: it does not move the strike)
+    strike_ahead = sp["ahead"] * 2.0 * sp["step_m"] * (0.62 + sp["stance_add"])
     K = max(1, int(cycles))
     N = n * K
     var = _variation(K, variation, seed)
     leg = 0.9
-    h_mid, h_low = 0.935, 0.905             # pelvis height: mid-stance / double support
-    h_mid -= e["pelvis_drop_m"]
+    h_mid, h_low = sp["h_mid"], sp["h_low"]  # pelvis height: mid-stance / double support
+    h_mid -= e["pelvis_drop_m"]              # (running: lowest at mid-stance, see state)
     h_low -= e["pelvis_drop_m"] + e["strike_knee_m"]
+
+    grade = gnd["grade"] if gnd else 0.0     # root height gained per metre travelled
+
+    def zline(y):                            # the root's height on the ground line
+        return -grade * y
+
+    def zfoot(y):                            # the ground under a step's flat-foot point
+        if gnd and gnd["mode"]:              # stairs: the tread this step lands on
+            return gnd["rise_signed"] * round((-y - strike_ahead) / gnd["tread"])
+        return zline(y)
+
+    ground_under = {}                        # (frame, side): the lower ground of the step in hand
 
     def state(f):
         g = var["warp"]((f - 1) / float(n))   # gait phase in cycles, 0..K (time-warped)
@@ -153,7 +215,12 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         hips[0] = (0.021 * e["sway_scale"] * var["sway"](g) * math.sin(2 * math.pi * (u - 0.06))
                    + 0.002 * side + var["shift"](g))
         hips[1] += 0.006 * math.sin(4 * math.pi * (u - 0.06))   # slows at mid-stance
-        hips[2] = h_low + (h_mid - h_low) * var["bob"](g) * 0.5 * (1 + math.cos(4 * math.pi * (u - 0.31)))
+        if run:     # spring-mass: the pelvis sinks into the stance, rises in the flight
+            c = 0.5 * (h_mid + h_low)
+            hips[2] = c - 0.5 * (h_mid - h_low) * var["bob"](g) * math.cos(4 * math.pi * (u - 0.5 * stance_f))
+        else:       # inverted pendulum: highest over the standing foot
+            hips[2] = h_low + (h_mid - h_low) * var["bob"](g) * 0.5 * (1 + math.cos(4 * math.pi * (u - 0.31)))
+        hips[2] += zline(-v * g * T)
         feet = {}
         for s, off in (("L", 0.0), ("R", 0.5)):
             uu = (g - off) % 1.0
@@ -164,14 +231,18 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
             a, b = st[j % K], st[(j + 1) % K]
             y_strike = -v * gs * T - strike_ahead + a[2]
             nxt = (feet_x[s] + b[0], toe_out[s] + b[1], -v * (gs + 1) * T - strike_ahead + b[2])
+            gz = None
+            if gnd:
+                gz = (zfoot(y_strike), zfoot(nxt[2]), gnd["mode"])
+                ground_under[(f, s)] = min(gz[0], gz[1])
             feet[s] = _foot_state(uu, feet_x[s] + a[0], toe_out[s] + a[1], stride, y_strike,
-                                  nxt=nxt, **fk)
+                                  nxt=nxt, gz=gz, slope=gnd["slope_deg"] if gnd else 0.0, **fk)
         return u, hips, feet, g
 
     # pelvis height: never over-stretch a standing leg (soft knee kept)
     raw = [state(f) for f in range(1, N + 1)]
     hz = []
-    for u, hips, feet, g in raw:
+    for f_, (u, hips, feet, g) in enumerate(raw, 1):
         z = hips[2]
         for s, (p, R, on) in feet.items():
             hip = hips + _rz(-5.0 * math.cos(2 * math.pi * u)) @ np.array([0.1 if s == "L" else -0.1, 0, 0])
@@ -179,14 +250,16 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
             d = ankle - hip
             horiz = math.hypot(d[0], d[1])
             L = leg * REACH
-            if on or p[2] < SOLE + 0.03:
+            if on or p[2] < ground_under.get((f_, s), 0.0) + SOLE + 0.03:
                 z = min(z, ankle[2] + math.sqrt(max(L * L - horiz * horiz, 0.0)))
         hz.append(z)
-    # smooth the clamp around the loop
-    hz = np.array(hz)
+    # smooth the clamp around the loop (above the ground line, which loops)
+    zl = np.array([zline(-v * r[3] * T) for r in raw])
+    hz = np.array(hz) - zl
     for _ in range(3):
         hz = np.minimum(hz, 0.25 * np.roll(hz, 1) + 0.5 * hz + 0.25 * np.roll(hz, -1))
         hz = 0.25 * np.roll(hz, 1) + 0.5 * hz + 0.25 * np.roll(hz, -1)
+    hz = hz + zl
     drop_max = float(max(r[1][2] - z for r, z in zip(raw, hz)))
 
     keys = []
@@ -199,24 +272,27 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         hips = hips.copy()
         hips[2] = hz[i % N]
         if f > N and not in_place:          # the travelling clip goes on K strides
-            hips[1] -= stride * K
-            feet = {s: (p - np.array([0, stride * K, 0]), R, on) for s, (p, R, on) in feet.items()}
+            shift = np.array([0, stride * K, -grade * stride * K])
+            hips = hips - shift
+            feet = {s: (p - shift, R, on) for s, (p, R, on) in feet.items()}
         ya = var["yaw"](g)
-        yaw_h = -5.0 * ya * math.cos(2 * math.pi * u)
+        yaw_h = -5.0 * sp["turn"] * ya * math.cos(2 * math.pi * u)
         roll_h = -3.0 * math.sin(2 * math.pi * (u - 0.06))
-        yaw_c = 4.5 * ya * math.cos(2 * math.pi * u)
+        yaw_c = 4.5 * sp["turn"] * ya * math.cos(2 * math.pi * u)
         lv = lean + var["lean"](g)
-        Rh = _rz(yaw_h) @ _ry(roll_h) @ _rx(-3.0 + 0.55 * lv)   # the lean starts at the hips
+        Rh = _rz(yaw_h) @ _ry(roll_h) @ _rx(0.55 * lv)          # the lean starts at the hips
         Rt = _ry(-side) @ _rx(lv)                       # trunk lean from the load
-        Rc = _rz(yaw_c) @ _ry(-side) @ _rx(-4.0 + lv)
+        # the chest turns with the line hips -> chest, so the spine stays an even curve (a chest
+        # tipped back over a chest pushed forward reads as a hollow back and a puffed chest)
+        Rc = _rz(yaw_c) @ _ry(-side) @ _rx(1.0 + lv)
         breath = math.sin(2 * math.pi * 2 * u)
-        ch = hips + np.array([-0.35 * hips[0], 0.0, 0.0]) + Rt @ np.array([0.0, -0.03, 0.33 + 0.003 * breath])
+        ch = hips + np.array([-0.35 * hips[0], 0.0, 0.0]) + Rt @ (CHEST_OFF + np.array([0.0, 0.0, 0.003 * breath]))
         sh = {s: ch + Rc @ so[s] for s in "LR"}
         p = {"hips": hips, "chest": ch, "shoulder_L": sh["L"], "shoulder_R": sh["R"]}
         # head: steady, a little ahead of the chest (further forward under a load)
         # (the neck extends so the eyes stay on the road: the head goes forward, not down)
         gl = var["glance"](g)                           # a slow look around, degrees
-        p["head"] = ch + _rz(yaw_c * 0.15 + 0.3 * gl) @ _ry(-0.5 * side) @ _rx(0.75 * lv + 0.3 * hfwd) @ np.array([0.0, -0.045, 0.26])
+        p["head"] = ch + _rz(yaw_c * 0.15 + 0.3 * gl) @ _ry(-0.5 * side) @ _rx(NECK_PITCH_WALK + 0.81 * lv + 0.3 * hfwd) @ HEAD_OFF
         q = {"hips": _quat(Rh), "chest": _quat(Rc)}
         for s, (fp, R, on) in feet.items():
             p["foot_" + s] = fp
@@ -232,6 +308,20 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
                 hand = sh[s] + Rc @ _rx(-2.0 * c) @ np.array([0.03, -0.27, -0.31])
                 p["hand_" + s] = hand
                 pole["arm_" + s] = (sh[s] + hand) / 2 + Rc @ np.array([0.2, 0.18, 0.0])
+            elif run:
+                # running arms: elbow bent near 90 degrees, the forearm forward, the whole
+                # arm swings from the shoulder, hands to about the hip and the chest
+                sw = arm_swing * var["arm"](g) * (0.5 if (s == "R" and e["spear_R"]) else 1.0)
+                # the upper arm swings more behind than in front; the elbow closes a little
+                # as the hand comes forward, so the hand rises to the lower chest at most
+                phi = -10.0 + sw * c
+                ua = 0.48 * al
+                du = _rz(yaw_c) @ _rx(-phi) @ np.array([lat * 0.5, 0.0, -1.0])
+                df = _rz(yaw_c) @ _rx(-(phi + sp["elbow"] - 6.0 * c)) @ np.array([-lat * 1.2, 0.0, -1.0])
+                elbow = sh[s] + ua * du / np.linalg.norm(du)
+                hand = elbow + (al - ua) * df / np.linalg.norm(df)
+                p["hand_" + s] = hand
+                pole["arm_" + s] = elbow + _rz(yaw_c) @ np.array([lat * 2, 0.3, 0.0])
             else:
                 sw = arm_swing * var["arm"](g) * (0.5 if (s == "R" and e["spear_R"]) else 1.0)
                 phi = 4.0 + sw * c                         # + forward
@@ -247,11 +337,14 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
             hip = hips + _rz(yaw_h) @ np.array([0.1 if s == "L" else -0.1, 0, 0])
             pole["leg_" + s] = (hip + fp) / 2 + _rz(toe_out[s]) @ np.array([0, -0.35, 0])
         if in_place:
-            back = np.array([0.0, -v * g * T, 0.0])
+            back = np.array([0.0, -v * g * T, zline(-v * g * T)])
             p = {k: x - back for k, x in p.items()}
             pole = {k: x - back for k, x in pole.items()}
-        look = _rz(gl) @ np.array([0.0, -1.0, -0.12])
-        keys.append({"frame": f, "interp": "linear", "label": _walk_label(u, f > N),
+        look = _rz(gl) @ np.array([0.0, -1.0, -0.12 - (gnd["look_down"] if gnd else 0.0)])
+        if gnd and gnd["slope_deg"]:
+            look = _rx(-gnd["slope_deg"]) @ look
+        keys.append({"frame": f, "interp": "linear",
+                     "label": _run_label(u, f > N, stance_f) if run else _walk_label(u, f > N),
                      "p": {k: _r3(x) for k, x in p.items()},
                      "q": {k: [round(float(x), 6) for x in v_] for k, v_ in q.items()},
                      "pole": {k: _r3(x) for k, x in pole.items()},
@@ -265,19 +358,146 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     d["walk"] = {"speed_mps": round(v, 4), "cycle_s": round(T, 4), "step_m": step_m,
                  "in_place": bool(in_place), "frames_per_cycle": n, "cycles": K,
                  "variation": float(variation), "seed": int(seed),
+                 "gait": sp["name"], "froude": round(v * v / (9.81 * leg), 3), "running": run,
+                 "duty_factor": round(stance_f, 3),
                  "hips_lowered_max_m": round(drop_max, 4)}
+    if gnd:
+        # what level design needs: on stairs, tread 0 is under the left foot of frame 1 and
+        # each riser stands riser_ahead_m in front of a step's flat-foot point
+        gout = {k: gnd[k] for k in ("kind", "mode", "slope_deg", "grade", "speed_ratio", "rise",
+                                    "tread", "rise_signed") if k in gnd}
+        if gnd["mode"]:
+            gout["riser_ahead_m"] = 0.21 if gnd["mode"] == "up" else 0.16
+            gout["first_step_y"] = round(-strike_ahead, 4)
+        d["walk"]["ground"] = {k: (round(x, 4) if isinstance(x, float) else x) for k, x in gout.items()}
     d["rig"]["arm_length"] = al
     if e["load_kg"] > 0:
-        watts = _load.pandolf(body_kg, e["load_kg"], v, 0.0, terrain)
+        watts = _load.pandolf(body_kg, e["load_kg"], v, 100.0 * grade if not (gnd and gnd["mode"]) else 0.0, terrain)
         d["load"] = dict(e, kit=load if isinstance(load, str) else "custom",
                          metabolic_w=round(watts, 1),
                          breaths_per_min=round(_load.breaths_per_min(watts, body_kg), 1))
-    d["note"] = (f"{'relaxed walk' if not e['load_kg'] else 'loaded walk (' + str(e['load_kg']) + ' kg)'}: "
+    kind = sp["name"] if sp["name"] != "walk" else ("relaxed walk" if not e["load_kg"] else "loaded walk")
+    if e["load_kg"]:
+        kind = kind.replace("relaxed ", "") if kind != "loaded walk" else kind
+        kind = kind if kind.startswith("loaded") else "loaded " + kind
+        kind += f" ({e['load_kg']} kg)"
+    if gnd:
+        kind += (f", stairs {gnd['mode']}" if gnd["mode"]
+                 else f", {abs(gnd['slope_deg']):.0f} deg {'uphill' if gnd['slope_deg'] > 0 else 'downhill'}")
+    d["note"] = (f"{kind}: "
                  f"{v:.2f} m/s, {60 / (T / 2):.0f} steps/min, step {step_m:.2f} m, "
                  f"{'in place (move the character at that speed)' if in_place else 'travelling -Y'}; "
                  f"loops (frame {N + 1} = frame 1)"
                  + (f", {K} cycles, no two steps alike" if variation > 0 and K > 1 else ""))
     return d
+
+
+G = 9.81
+LEG = 0.9
+# gait presets by Froude number Fr = v^2 / (g * leg). People of any size walk alike at the
+# same Fr (Alexander 1984); walking turns into running near Fr 0.5.
+GAITS = {"walk": 0.145,      # relaxed, 1.13 m/s for a 0.9 m leg (the 0.17 walk)
+         "brisk": 0.30,      # brisk walk, about 1.6 m/s
+         "jog": 0.75}        # easy jog, about 2.6 m/s
+FR_RUN = 0.5
+
+
+def _ground(slope, stairs, rise, tread):
+    """0.23: what the ground does to the walk. None on level ground.
+    Slope (degrees, + uphill): speed by Tobler's hiking function, v = 6 exp(-3.5 |s + 0.05|)
+    km/h for a grade s (the fastest walk is on a gentle descent), softened to its square root
+    for a road, mostly as shorter steps; uphill the trunk leans forward with the grade, the foot lands flatter and pushes
+    harder (Leroux 2002, Lay 2006); downhill the trunk stays upright, the knees stay bent and
+    the stance gets longer (braking). Stairs (McFadyen and Winter 1988, Riener 2002): one
+    step per tread, about 90 steps a minute up and 100 down; up, the foot lands flat on the
+    tread and the swing foot rises early to clear the nosing, the trunk leans forward; down,
+    the toes land first and the heel lowers, the foot travels over the edge before it drops,
+    the knees stay bent; on both the arms swing less and the eyes go down to the steps."""
+    if stairs is None and not slope:
+        return None
+    if stairs is not None:
+        if stairs not in ("up", "down"):
+            raise ValueError("stairs: up | down")
+        up = stairs == "up"
+        g = {"kind": "stairs", "mode": stairs, "rise": float(rise), "tread": float(tread),
+             "rise_signed": float(rise) if up else -float(rise),
+             "grade": (1.0 if up else -1.0) * float(rise) / float(tread),
+             "slope_deg": 0.0, "speed_ratio": None,
+             "step": lambda sm, cs: (float(tread), 1.32 if up else 1.2),
+             "stance_add": 0.02 if up else 0.0, "lean": 7.0 if up else 1.0,
+             "arm_scale": 0.6, "lift_add": 0.02 if up else -0.02,
+             "push_add": -22.0 if up else -14.0,
+             "strike": (lambda sp_: -2.0) if up else (lambda sp_: -16.0),
+             "h_drop": 0.01 if up else 0.025, "look_down": 0.45 if up else 0.7}
+        if not up:
+            g["flat_frac"] = 0.24 / 0.62             # the heel lowers slowly onto the tread
+        return g
+    th = float(slope)
+    s = math.tan(math.radians(th))
+    # Tobler's ratio to level ground, softened (square root): his function is for hiking
+    # trails; on a road or a field slope people slow down about half as much
+    r = (math.exp(-3.5 * abs(s + 0.05)) / math.exp(-3.5 * 0.05)) ** 0.5
+    a = abs(th)
+    up = th > 0
+    return {"kind": "slope", "mode": None, "slope_deg": th, "grade": s, "speed_ratio": r,
+            "step": lambda sm, cs: (sm * r ** 0.6, cs / r ** 0.4),   # mostly shorter steps
+            "stance_add": 0.0 if up else 0.003 * a, "lean": 0.6 * th if up else -0.3 * a,
+            "arm_scale": 1.0, "lift_add": 0.002 * a if up else 0.0,
+            "push_add": 1.0 * a if up else 0.0,
+            "strike": (lambda sp_: sp_ * max(0.25, 1.0 - a / 15.0)) if up else (lambda sp_: sp_),
+            "h_drop": 0.0 if up else 0.004 * a, "look_down": 0.0}
+
+
+def _speed_params(speed, gait, step_m, cycle_s):
+    """Step length, timing and style for a speed, scaled from the relaxed walk.
+    Stride follows Alexander's dynamic similarity, stride / leg = 2.3 Fr^0.3 (here as a ratio
+    to the relaxed walk, so the 0.17 default stays the same). Walking: shorter stance share,
+    more bob, wider arm swing as speed rises. Running (Fr > 0.5): duty factor about 0.38
+    (flight between the steps), mid-foot strike, heel kick in the swing, the pelvis sinks into
+    the stance, arms bent near 90 degrees, a few degrees more lean."""
+    v0 = 2.0 * step_m / cycle_s
+    fr0 = v0 * v0 / (G * LEG)
+    if speed is None and gait is None:
+        fr, name = fr0, "walk"
+    elif speed is not None:
+        fr = float(speed) ** 2 / (G * LEG)
+        name = "jog" if fr > FR_RUN else ("brisk walk" if fr >= 0.25 else "walk")
+    else:
+        if gait not in GAITS:
+            raise ValueError(f"gait {gait!r}: one of {sorted(GAITS)}")
+        fr = GAITS[gait]
+        name = {"brisk": "brisk walk"}.get(gait, gait)
+    v = math.sqrt(fr * G * LEG)
+    run = fr > FR_RUN
+    out = dict(name=name, run=run, froude=fr)
+    if not run:
+        k = (fr / fr0) ** 0.3 if fr0 > 0 else 1.0
+        sm = step_m * k
+        x = max(0.0, min(1.0, (v - v0) / 0.6))     # 0 at the relaxed walk, 1 at about 1.7 m/s
+        out.update(step_m=sm, cycle_s=2.0 * sm / v, stance_add=-0.04 * x, lean=1.5 * x,
+                   arm_scale=1.0 + 0.6 * x, strike_pitch=16.0 + 4.0 * x, push_pitch=36.0 + 6.0 * x,
+                   lift=0.055 + 0.02 * x, flat_frac=0.09 / 0.62, rise_frac=0.40 / 0.62,
+                   lift_at=0.27, lift_w=0.19, ahead=0.34 / (2 * 0.62 * 0.62),
+                   h_mid=0.935 + 0.004 * x, h_low=0.905 - 0.012 * x, turn=1.0 + 0.3 * x, elbow=0.0)
+    else:
+        sm = 0.5 * LEG * 2.3 * fr ** 0.3            # step = half the stride
+        x = max(0.0, min(1.0, (fr - FR_RUN) / 0.5))
+        out.update(step_m=sm, cycle_s=2.0 * sm / v, stance_add=-0.24 - 0.03 * x, lean=4.0 + 2.0 * x,
+                   arm_scale=1.45 + 0.2 * x, strike_pitch=5.0, push_pitch=44.0, lift=0.20 + 0.06 * x,
+                   flat_frac=0.12, rise_frac=0.52, lift_at=0.33, lift_w=0.17, ahead=0.42,
+                   h_mid=0.915, h_low=0.845, turn=1.3, elbow=64.0)
+    return out
+
+
+def _run_label(u, last, stance):
+    if last:
+        return "loop"
+    for at, lab in ((0.0, "L strike"), (0.5 * stance, "L mid-stance"), (stance, "L toe off"),
+                    (0.5, "R strike"), (0.5 + 0.5 * stance, "R mid-stance"),
+                    (0.5 + stance - 1.0 if stance > 0.5 else (0.5 + stance) % 1.0, "R toe off")):
+        if abs(u - at) < 0.5 / 33:
+            return lab
+    return ""
 
 
 def _variation(K, amount, seed):
@@ -381,7 +601,7 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
             for s in "LR":
                 P0["shoulder_" + s] = P0["chest"] + so[s]
         if "head" not in P0:
-            P0["head"] = P0["chest"] + np.array([0, -0.04, 0.26])
+            P0["head"] = P0["chest"] + HEAD_OFF
     for f in range(1, n + 2):
         u = ((f - 1) % n) / float(n)
         ph = 2 * math.pi * u
@@ -402,13 +622,13 @@ def make_breath(style="ease", seconds=8.0, fps=30, pose=None, arm_length=None,
                 zr.append(ft[2] + ANKLE + math.sqrt(max(L * L - dxy.dot(dxy), 0.0)))
             hips[2] = min(zr) - 0.006 * inhale - 0.5 * e["pelvis_drop_m"]
             Rt = _ry(-side) @ _rx(0.6 * lean)           # a standing soldier leans less than a walking one
-            ch = hips + np.array([0.015, 0.0, 0.0]) + Rt @ np.array([0.0, -0.02 - 0.006 * inhale * a, 0.33 + 0.018 * inhale * a])
+            ch = hips + np.array([0.015, 0.0, 0.0]) + Rt @ (CHEST_OFF + np.array([0.0, -0.004 * inhale * a, 0.018 * inhale * a]))
             Rh = _rz(4.0 + 1.0 * sway) @ _ry(4.0) @ _rx(-2.0 + 0.15 * lean)    # hip out over the right leg
-            Rc = _rz(-3.0 + 0.6 * sway) @ _ry(-2.5 - side) @ _rx(-2.0 + 0.6 * lean - 2.5 * inhale * a)
+            Rc = _rz(-3.0 + 0.6 * sway) @ _ry(-2.5 - side) @ _rx(0.5 + 0.6 * lean - 1.5 * inhale * a)
             sh = {s: ch + Rc @ so[s] + np.array([0, 0.004 * inhale, 0.014 * inhale * a]) for s in "LR"}
             p = {"hips": hips, "chest": ch, "shoulder_L": sh["L"], "shoulder_R": sh["R"],
                  "foot_L": fL, "foot_R": fR}
-            p["head"] = ch + _rz(-1.5 + 2.0 * math.sin(ph + 0.6)) @ _rx(0.6 * (lean + hfwd)) @ np.array([0.0, -0.04, 0.26 + 0.004 * inhale])
+            p["head"] = ch + _rz(-1.5 + 2.0 * math.sin(ph + 0.6)) @ _rx(NECK_PITCH_STAND + 0.6 * (lean + hfwd)) @ (HEAD_OFF + np.array([0.0, 0.0, 0.004 * inhale]))
             pole = {}
             for s in "LR":
                 lat = 0.05 if s == "L" else -0.05

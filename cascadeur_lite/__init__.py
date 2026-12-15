@@ -67,6 +67,10 @@ v0.19: step-to-step variation over several cycles (make_walk(cycles, variation, 
 slow tempo drift and a seamless loop.
 v0.20: secondary motion (core/secondary.py): spring follow-through on head, hands and chest,
 scabbard pendulum and shield lag baked onto empties (api.bake_props).
+v0.21: speed by the Froude number (make_walk(gait="walk"|"brisk"|"jog", speed=...)), a jog
+with a flight phase above Fr 0.5; posture fix (chest over the pelvis, neck pitched forward).
+v0.22: gait transitions (core/transitions.py, api.walk_transition): start, stop, walking turn.
+v0.23: slopes and stairs (make_walk(slope=..., stairs="up"|"down")).
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

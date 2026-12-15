@@ -392,11 +392,17 @@ def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, impor
     props=True bakes a swinging scabbard and, with a held shield, a lagging shield onto
     empties CL_scabbard / CL_shield parented to the armature (prop_objects={"shield":
     "MyShield"} bakes onto your own objects instead).
+    0.23: slope=degrees (+ uphill) or stairs="up" | "down" (stair_rise=0.17, stair_tread=0.29
+    m, real sizes on this rig): see core/gait.py _ground. doc["walk"]["ground"]["grade"] is
+    the height the root gains per metre (in place: move the character up the slope).
     Returns {"doc", "note", "speed_mps", "import"}."""
     from .core import gait
     arm = _armature(armature)
     m = _map(arm)
     k0, so, al = _arm_fit(arm, m)
+    if kw.get("stairs"):            # the stairs are real-world sizes: plan them in template units
+        kw["stair_rise"] = kw.get("stair_rise", 0.17) / k0
+        kw["stair_tread"] = kw.get("stair_tread", 0.29) / k0
     varied = float(kw.get("variation", 0.0) or 0.0) > 0 and int(cycles) > 1
     if varied:
         kw["cycles"] = int(cycles)
@@ -406,12 +412,13 @@ def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, impor
     if not in_place and cycles > 1 and not varied:
         n = one["walk"]["frames_per_cycle"]
         stride = 2.0 * one["walk"]["step_m"]
+        rise = stride * (one["walk"].get("ground") or {}).get("grade", 0.0)   # 0.23: slopes, stairs
         keys = []
         for c in range(int(cycles)):
             for k in one["keys"][:n] if c < cycles - 1 else one["keys"]:
                 k2 = {**k, "frame": k["frame"] + c * n,
-                      "p": {nm: [v[0], v[1] - c * stride, v[2]] for nm, v in k["p"].items()},
-                      "pole": {nm: [v[0], v[1] - c * stride, v[2]] for nm, v in k["pole"].items()}}
+                      "p": {nm: [v[0], v[1] - c * stride, v[2] + c * rise] for nm, v in k["p"].items()},
+                      "pole": {nm: [v[0], v[1] - c * stride, v[2] + c * rise] for nm, v in k["pole"].items()}}
                 keys.append(k2)
         doc = dict(one, keys=keys, frame_range=[1, n * int(cycles) + 1])
         doc["contacts"] = {}
@@ -428,6 +435,12 @@ def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, impor
     doc = aj.scale_doc(doc, k0)
     doc["walk"] = dict(one["walk"], speed_mps=round(one["walk"]["speed_mps"] * k0, 4),
                        step_m=round(one["walk"]["step_m"] * k0, 4))
+    if one["walk"].get("ground"):
+        gr = dict(one["walk"]["ground"])
+        for f in ("rise", "tread", "rise_signed", "riser_ahead_m", "first_step_y"):
+            if f in gr:
+                gr[f] = round(gr[f] * k0, 4)
+        doc["walk"]["ground"] = gr
     doc["note"] = (doc["note"].split(":", 1)[0] + f": {doc['walk']['speed_mps']:.2f} m/s, step "
                    f"{one['walk']['step_m'] * k0:.2f} m on this rig, " + doc["note"].split(" m, ", 1)[1])
     _secondary(doc, overlap, props, kw.get("load"))
@@ -439,6 +452,39 @@ def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, impor
             out["props"] = bake_props(arm.name, doc, prop_objects)
     return out
 
+
+def walk_transition(armature=None, kind="start", angle=90.0, in_place=True, import_anim=True,
+                    overlap=0.0, props=False, prop_objects=None, **kw):
+    """0.22: a gait transition fitted to this rig (core/transitions.py): kind "start" (from
+    standing into the walk: weight shift onto the right leg, then three steps), "stop" (two
+    steps, feet together, pelvis settles), "turn" (angle degrees, + = left: head first, chest
+    next, the body leans into the turn). The walk settings (cycle_s, step_m, gait="brisk",
+    speed, load, ...) are the same as api.walk's, and the transition joins that walk at its
+    first frame: start ends on it, stop begins on it, turn begins and ends on it.
+    in_place=True: doc["root"] holds [x, y, yaw_deg] per key for the root motion (scaled to
+    this rig); False: the world path. Walking gaits only (no jog yet).
+    Returns {"doc", "note", "import"}."""
+    from .core import transitions
+    arm = _armature(armature)
+    m = _map(arm)
+    k0, so, al = _arm_fit(arm, m)
+    kw.setdefault("cycle_s", 1.1)
+    kw.setdefault("step_m", 0.62)
+    doc = transitions.make_transition(kind, angle=angle, fps=bpy.context.scene.render.fps,
+                                      in_place=in_place, arm_length=al, shoulder_offset=so, **kw)
+    root = doc["root"]
+    doc = aj.scale_doc(doc, k0)
+    doc["root"] = [[round(x * k0, 4), round(y * k0, 4), yaw] for x, y, yaw in root]
+    doc["transition"]["speed_mps"] = round(doc["transition"]["speed_mps"] * k0, 4)
+    doc["transition"]["step_lengths_m"] = [round(v * k0, 3) for v in doc["transition"]["step_lengths_m"]]
+    _secondary(doc, overlap, props, kw.get("load"))
+    out = {"doc": doc, "note": doc.get("note")}
+    if import_anim:
+        bpy.context.scene.frame_end = max(bpy.context.scene.frame_end, doc["frame_range"][1])
+        out["import"] = import_json(doc, armature=arm.name, frames="keys")
+        if doc.get("props"):
+            out["props"] = bake_props(arm.name, doc, prop_objects)
+    return out
 
 def _secondary(doc, overlap, props, kit):
     from .core import secondary
