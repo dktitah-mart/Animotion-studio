@@ -383,6 +383,106 @@ def test_017_walk_and_breath():
         assert abs(cz[0] - cz[-1]) < 1e-6
 
 
+def test_018_load():
+    from core import gait, load
+    from core import animjson as aj
+    assert abs(load.pandolf(70, 0, 0) - 105.0) < 1e-6           # 1.5 W at rest, no load
+    assert load.pandolf(70, 26, 1.1) > load.pandolf(70, 0, 1.1)
+    e0, eb, em = load.effects(None), load.effects("battle"), load.effects("march")
+    assert e0["trunk_lean_deg"] == 0 and e0["stance_frac"] == 0.62
+    assert 0 < eb["trunk_lean_deg"] < em["trunk_lean_deg"] <= 18.0
+    assert eb["side_bend_deg"] > 0                                 # shield left: bends right
+    assert eb["shield_L"] and not em["shield_L"]                   # on the march it is slung
+    w0 = gait.make_walk()
+    for kit in ("battle", "march"):
+        w = gait.make_walk(load=kit)
+        aj.validate(w)
+        k = w["keys"]
+        for n_, v in k[0]["p"].items():                           # still loops
+            assert np.abs(np.array(v) - np.array(k[-1]["p"][n_])).max() < 1e-6
+        spm = lambda d: 60.0 / (d["walk"]["cycle_s"] / 2)
+        assert spm(w) > spm(w0)                                    # quicker steps under load
+        assert w["walk"]["step_m"] < w0["walk"]["step_m"]
+        hz = lambda d: np.mean([kk["p"]["hips"][2] for kk in d["keys"]])
+        assert hz(w) < hz(w0) - 0.01                               # rides lower
+        lean = lambda d: np.mean([kk["p"]["chest"][1] - kk["p"]["hips"][1] for kk in d["keys"]])
+        assert lean(w) < lean(w0)                                  # chest ahead of the hips (-Y)
+        assert w["load"]["metabolic_w"] > 0 and w["load"]["breaths_per_min"] > 12
+    # the shield hand rides with the chest, it does not swing
+    w = gait.make_walk(load="battle")
+    rel = np.array([np.array(kk["p"]["hand_L"]) - np.array(kk["p"]["chest"]) for kk in w["keys"]])
+    rel0 = np.array([np.array(kk["p"]["hand_L"]) - np.array(kk["p"]["chest"]) for kk in w0["keys"]])
+    assert np.ptp(rel[:, 1]) < 0.4 * np.ptp(rel0[:, 1])
+    # out of breath after a march: more and deeper breaths than at rest
+    r0 = gait.make_breath("ease", load="battle", exertion=0.0)
+    r1 = gait.make_breath("ease", load="battle", exertion=1.0)
+    assert r1["breath"]["breaths_per_loop"] > r0["breath"]["breaths_per_loop"]
+    amp = lambda d: np.ptp([kk["p"]["chest"][2] - kk["p"]["hips"][2] for kk in d["keys"]])
+    assert amp(r1) > amp(r0)
+
+
+def test_019_variation():
+    from core import gait
+    from core import animjson as aj
+    d = gait.make_walk(cycles=4, variation=1.0, seed=3)
+    aj.validate(d)
+    k = d["keys"]
+    assert d["frame_range"] == [1, 4 * d["walk"]["frames_per_cycle"] + 1]
+    for n_, v in k[0]["p"].items():                                   # the 4 cycles loop
+        assert np.abs(np.array(v) - np.array(k[-1]["p"][n_])).max() < 1e-6
+    t = gait.make_walk(cycles=4, variation=1.0, seed=3, in_place=False)
+    mids, spans = [], []
+    for a, b in t["contacts"]["foot_L"]:
+        if b - a < 10:
+            continue
+        ys = [t["keys"][f - 1]["p"]["foot_L"][1] for f in range(a, b + 1)]
+        spans.append(max(ys) - min(ys))
+        mids.append(t["keys"][(a + b) // 2 - 1]["p"]["foot_L"])
+    assert max(spans) < 0.08                                          # no skating
+    mids = np.array(mids)
+    widths = mids[:, 0]
+    steps = np.diff(mids[:, 1])
+    assert np.ptp(widths) > 0.004 and np.ptp(widths) < 0.06           # steps differ, a little
+    assert np.ptp(steps) > 0.005 and np.all(np.abs(steps + 2 * t["walk"]["step_m"]) < 0.1)
+    # arm swing differs between cycles
+    n = t["walk"]["frames_per_cycle"]
+    hy = [np.ptp([kk["p"]["hand_R"][1] - kk["p"]["chest"][1] for kk in k[c * n:(c + 1) * n]])
+          for c in range(4)]
+    assert np.ptp(hy) > 0.005
+    # the same seed gives the same clip, variation 0 gives the plain cycle repeated
+    assert gait.make_walk(cycles=4, variation=1.0, seed=3)["keys"][50] == k[50]
+    z = gait.make_walk(cycles=2, variation=0.0)
+    n = z["walk"]["frames_per_cycle"]
+    assert np.abs(np.array(z["keys"][5]["p"]["hand_L"]) - np.array(z["keys"][5 + n]["p"]["hand_L"])).max() < 1e-6
+
+
+def test_020_secondary():
+    import copy
+    from core import gait, secondary
+    base = gait.make_walk(load="battle")
+    d = secondary.overlap(copy.deepcopy(base), 1.0)
+    k, k0 = d["keys"], base["keys"]
+    for n_, v in k[0]["p"].items():                                   # still loops
+        assert np.abs(np.array(v) - np.array(k[-1]["p"][n_])).max() < 1e-6
+    off = np.array([np.array(a["p"]["head"]) - np.array(b["p"]["head"]) for a, b in zip(k, k0)])
+    mx = np.linalg.norm(off, axis=1).max()
+    assert 0.003 < mx <= 0.0351                                       # felt, but bounded
+    # in place or walking forward: the same follow-through (steady speed adds no drag)
+    t = secondary.overlap(gait.make_walk(load="battle", in_place=False), 1.0)
+    assert abs(t["secondary"]["overlap"]["max_offset_m"]["head"] - mx) < 0.003
+    # props: a scabbard swings a few degrees, a held shield lags the turn, both loop
+    secondary.props(d, kit="battle")
+    sc, sh = d["props"]["scabbard"], d["props"]["shield"]
+    assert 1.0 < sc["swing_deg_max"] < 25.0 and 0.5 < sh["lag_deg_max"] < 20.0
+    for pr in (sc, sh):
+        tr = pr["track"]
+        assert len(tr) == len(k)
+        assert np.abs(np.array(tr[0]["q"]) - np.array(tr[-1]["q"])).max() < 1e-6
+        assert max(np.abs(np.array(tr[i]["q"]) - np.array(tr[i + 1]["q"])).max()
+                   for i in range(len(tr) - 1)) < 0.05                # no pops
+    assert "shield" not in secondary.props(gait.make_walk(load="march"), kit="march")["props"]
+
+
 if __name__ == "__main__":
     for k, v in list(globals().items()):
         if k.startswith("test_"):

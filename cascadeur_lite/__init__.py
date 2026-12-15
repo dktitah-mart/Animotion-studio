@@ -60,6 +60,13 @@ v0.16.1: spine, neck and head map to the copy that carries the skin (MetaHuman H
 look-at and head orient move the visible head.
 v0.17: relaxed walk cycle and breathing stances, seamless loops (core/gait.py, api.walk,
 api.breathing_stance).
+v0.18: carried load (core/load.py): kit masses change trunk lean, pelvis height, timing and
+arm swing; Pandolf metabolic estimate drives the breathing rate (api.walk(load=...),
+api.breathing_stance(load=..., exertion=...)).
+v0.19: step-to-step variation over several cycles (make_walk(cycles, variation, seed)) with a
+slow tempo drift and a seamless loop.
+v0.20: secondary motion (core/secondary.py): spring follow-through on head, hands and chest,
+scabbard pendulum and shield lag baked onto empties (api.bake_props).
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

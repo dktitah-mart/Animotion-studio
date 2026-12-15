@@ -378,22 +378,34 @@ def _arm_fit(arm, m):
 
 
 def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, import_anim=True,
-         **kw):
+         overlap=0.0, props=False, prop_objects=None, **kw):
     """0.17: a relaxed walk cycle (core/gait.py): heel-to-toe foot roll, pelvis bob, sway and
     turn, chest counter-turn, arm swing, level head. Fitted to the armature's leg and arms.
     in_place=True: the game clip (move the character at doc["walk"]["speed_mps"]); False:
     walks forward along -Y, `cycles` times. The last frame equals the first (loops).
+    0.18: load="battle" | "march" | "armour" | a list of core.load items (body_kg=70) puts
+    the kit's weight into the walk: trunk lean, lower hips, held shield, shorter quicker steps;
+    doc["load"] has the numbers and the Pandolf metabolic estimate.
+    0.19: variation=1.0 (natural; 0 = off) with cycles=K > 1, in place too: K different gait
+    cycles in one loop, no two steps alike (seed picks the pattern).
+    0.20: overlap=1.0 lets the head and hands follow through (core/secondary.py);
+    props=True bakes a swinging scabbard and, with a held shield, a lagging shield onto
+    empties CL_scabbard / CL_shield parented to the armature (prop_objects={"shield":
+    "MyShield"} bakes onto your own objects instead).
     Returns {"doc", "note", "speed_mps", "import"}."""
     from .core import gait
     arm = _armature(armature)
     m = _map(arm)
     k0, so, al = _arm_fit(arm, m)
+    varied = float(kw.get("variation", 0.0) or 0.0) > 0 and int(cycles) > 1
+    if varied:
+        kw["cycles"] = int(cycles)
     one = gait.make_walk(cycle_s=cycle_s, step_m=step_m, fps=bpy.context.scene.render.fps,
                          in_place=in_place, arm_length=al, shoulder_offset=so, **kw)
     doc = one
-    if not in_place and cycles > 1:
+    if not in_place and cycles > 1 and not varied:
         n = one["walk"]["frames_per_cycle"]
-        stride = 2.0 * step_m
+        stride = 2.0 * one["walk"]["step_m"]
         keys = []
         for c in range(int(cycles)):
             for k in one["keys"][:n] if c < cycles - 1 else one["keys"]:
@@ -415,21 +427,68 @@ def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, impor
             doc["contacts"][e] = [r for r in out if r[0] <= n * int(cycles) + 1]
     doc = aj.scale_doc(doc, k0)
     doc["walk"] = dict(one["walk"], speed_mps=round(one["walk"]["speed_mps"] * k0, 4),
-                       step_m=round(step_m * k0, 4))
-    doc["note"] = (f"relaxed walk: {doc['walk']['speed_mps']:.2f} m/s, step {step_m * k0:.2f} m on "
-                   f"this rig, " + doc["note"].split(" m, ", 1)[1])
+                       step_m=round(one["walk"]["step_m"] * k0, 4))
+    doc["note"] = (doc["note"].split(":", 1)[0] + f": {doc['walk']['speed_mps']:.2f} m/s, step "
+                   f"{one['walk']['step_m'] * k0:.2f} m on this rig, " + doc["note"].split(" m, ", 1)[1])
+    _secondary(doc, overlap, props, kw.get("load"))
     out = {"doc": doc, "note": doc.get("note"), "speed_mps": doc["walk"]["speed_mps"]}
     if import_anim:
         bpy.context.scene.frame_end = max(bpy.context.scene.frame_end, doc["frame_range"][1])
         out["import"] = import_json(doc, armature=arm.name, frames="keys")
+        if doc.get("props"):
+            out["props"] = bake_props(arm.name, doc, prop_objects)
+    return out
+
+
+def _secondary(doc, overlap, props, kit):
+    from .core import secondary
+    if overlap:
+        secondary.overlap(doc, float(overlap))
+    if props:
+        secondary.props(doc, kit=kit)
+    return doc
+
+
+def bake_props(armature, doc, objects=None):
+    """0.20: key doc["props"] (core/secondary.props) onto objects parented to the armature:
+    your own (objects={"shield": "MyShield", "scabbard": "Vagina"}) or new empties named
+    CL_<prop>. Returns {prop: object name}."""
+    arm = _armature(armature)
+    objects = objects or {}
+    out = {}
+    for name, pr in (doc.get("props") or {}).items():
+        on = objects.get(name)
+        ob = bpy.data.objects.get(on) if on else bpy.data.objects.get("CL_" + name)
+        if ob is None:
+            ob = bpy.data.objects.new(on or "CL_" + name, None)
+            ob.empty_display_type = "ARROWS"
+            ob.empty_display_size = 0.15
+            bpy.context.scene.collection.objects.link(ob)
+        ob.parent = arm
+        ob.parent_type = "OBJECT"
+        ob.matrix_parent_inverse.identity()
+        ob.rotation_mode = "QUATERNION"
+        if ob.animation_data:
+            ob.animation_data_clear()
+        for k, t in zip(doc["keys"], pr["track"]):
+            f = int(k["frame"])
+            ob.location = t["p"]
+            ob.rotation_quaternion = t["q"]
+            ob.keyframe_insert("location", frame=f)
+            ob.keyframe_insert("rotation_quaternion", frame=f)
+        out[name] = ob.name
     return out
 
 
 def breathing_stance(armature=None, style="ease", seconds=8.0, intensity=1.0, pose="guard",
-                     library=None, import_anim=True):
+                     library=None, import_anim=True, load=None, body_kg=70.0, exertion=None,
+                     overlap=0.0, props=False, prop_objects=None):
     """0.17: a standing stance that breathes and loops (core/gait.py make_breath). style
     "ease": at ease, weight on the right leg, two slow breaths per loop; "guard": the
-    library combat pose (`pose`), fast breathing. Returns {"doc", "note", "import"}."""
+    library combat pose (`pose`), fast breathing. 0.18: load (a core.load kit) bends the
+    trunk under the weight and holds the shield; exertion 0..1 (0 rested, 1 right after a
+    forced march) sets the breathing rate from the Pandolf estimate and deepens the breaths.
+    Returns {"doc", "note", "import"}."""
     from .core import gait
     arm = _armature(armature)
     m = _map(arm)
@@ -439,12 +498,16 @@ def breathing_stance(armature=None, style="ease", seconds=8.0, intensity=1.0, po
         lib = aj.load(library if library is not None else BUNDLED_POSES)
         pz = lib["poses"][pose]
     doc = gait.make_breath(style, seconds=seconds, fps=bpy.context.scene.render.fps, pose=pz,
-                           arm_length=al, shoulder_offset=so, intensity=intensity)
+                           arm_length=al, shoulder_offset=so, intensity=intensity,
+                           load=load, body_kg=body_kg, exertion=exertion)
     doc = aj.scale_doc(doc, k0)
+    _secondary(doc, overlap, props, load)
     out = {"doc": doc, "note": doc.get("note")}
     if import_anim:
         bpy.context.scene.frame_end = max(bpy.context.scene.frame_end, doc["frame_range"][1])
         out["import"] = import_json(doc, armature=arm.name, frames="keys")
+        if doc.get("props"):
+            out["props"] = bake_props(arm.name, doc, prop_objects)
     return out
 
 
