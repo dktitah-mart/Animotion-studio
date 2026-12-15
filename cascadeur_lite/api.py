@@ -761,6 +761,36 @@ def ragdoll_fall(armature=None, start="auto", end=None, settle=1.5, floor=None, 
                       blend=blend, pin=pin)
 
 
+def recover(armature=None, from_action=None, to_action=None, place="inplace", from_frame=None,
+            to_frame=None, start=1, name=None, export=True, **kw):
+    """0.29: a return clip from the end of one action (a strike, a finisher) to the guard of
+    another (combat idle, guard stance): first frame = from_action's last frame, last frame
+    = to_action's first frame, bone for bone, so the engine blend at both joins can be 1-3
+    frames. The feet make real steps (no sliding), the arms and head lead, the pelvis
+    follows the steps (recover.py). place "inplace": ends where to_action stands (no root
+    motion); "forward": the rear foot stays, the guard ends shifted by doc["recover"]
+    ["root_end"]. Actions by name or object. Returns {action, info, doc}."""
+    from . import recover as rc
+    arm = _armature(armature)
+    m = _map(arm)
+    get = lambda a: bpy.data.actions[a] if isinstance(a, str) else a
+    fa, ta = get(from_action), get(to_action)
+    if fa is None or ta is None:
+        raise ValueError("give from_action and to_action (names or actions)")
+    act, info = rc.make(arm, m, fa, ta, from_frame=from_frame, to_frame=to_frame, place=place,
+                        start=int(start), name=name, **kw)
+    out = {"action": act.name, "info": info, "doc": None}
+    if export:
+        doc, _ = animio.export_anim(bpy.context, arm, m, keys="all",
+                                    frame_range=tuple(info["frames"]))
+        doc["name"] = act.name
+        doc["recover"] = info
+        doc["note"] = (f"return to guard ({place}): {info['from']} -> {info['to']}, "
+                       f"{len(info['steps'])} step(s), {info['frames'][1] - info['frames'][0] + 1} frames")
+        out["doc"] = doc
+    return out
+
+
 def live_variants(kind="walk", variants=(0.6, 1.0, 1.4), folder=None, armature=None, **kw):
     """0.28: the same clip at several liveliness settings, for an agent to compare. kind:
     "walk" (api.walk; gait=, load=, slope=, stairs= in kw), "start" | "stop" | "turn"

@@ -86,6 +86,8 @@ guard crouches, at ease the knees stay soft); stairs fixed; liveliness sliders (
 all, arms, trunk, pelvis, head) in the API, the panel, api.live_variants and
 tools/live_grid.py; a new clip starts from the rest pose.
 v0.28.1: ragdoll from the moment of the hit (ragdoll_fall blend= and pin=).
+v0.29: return-to-guard clips (api.recover): from a strike's end to the guard, real steps,
+       seamless joins at both ends, in place or forward (root motion).
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """
