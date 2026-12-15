@@ -172,18 +172,31 @@ def idle_doc(pose, start=1, end=60, fps=30, root=(0, 0, 0), heading_deg=0.0,
 
 
 def lead_in(strike_doc, pose, frames=30, fps=None, leg_length=None, blend=8, step_tol=0.12,
-            step_frames=10, seed=3, **idle_kw):
+            step_frames=10, seed=3, keep_rear=False, **idle_kw):
     """0.30: the strike starts from the living combat stance, not from a frozen pose: `frames`
     of idle_doc(pose), then the strike, joined by stitch.stitch at the idle's last frame and
     the strike's first, with a real step where the feet differ more than step_tol. The
     strike's phases move with it, its props/rig/fps stay. Returns (doc, info), info as
-    stitch.stitch's plus "shift" (frames the strike moved later)."""
+    stitch.stitch's plus "shift" (frames the strike moved later).
+    keep_rear (0.31): the strike's rear foot is put where the stance has it, so there is no
+    join step (use it with a strike that steps on its wind-up, or the two steps overlap)."""
     from . import stitch as st
     b = aj.load(strike_doc)
     fps = fps or b.get("fps", 30)
     ll = leg_length or (b.get("rig") or {}).get("leg_length") or 0.9
     idl = idle_doc(pose, 1, int(frames), fps, (0, 0, 0), 0.0, leg_length=ll,
                    name="guard_idle", seed=seed, **idle_kw)
+    if keep_rear:
+        k0 = sorted(b["keys"], key=lambda k: k["frame"])[0]
+        rear = "foot_R" if k0["p"]["foot_R"][1] > k0["p"]["foot_L"][1] else "foot_L"
+        leg = "leg_" + rear[-1]
+        lk = sorted(idl["keys"], key=lambda k: k["frame"])[-1]
+        b = copy.deepcopy(b)
+        for k in b["keys"]:
+            if rear in k.get("p", {}):
+                k["p"][rear] = list(lk["p"][rear])
+            if leg in k.get("pole", {}) and leg in lk.get("pole", {}):
+                k["pole"][leg] = list(lk["pole"][leg])
     d, info = st.stitch(idl, b, blend=int(blend), exit_frame=int(frames), entry_frame=int(aj.frame_range(b)[0]),
                         step_tol=step_tol, step_frames=int(step_frames))
     sh = int(info["b_shift_frames"])

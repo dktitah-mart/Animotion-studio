@@ -696,11 +696,16 @@ def look_at(target, armature=None, frames=None, delay=3.0, max_yaw=75.0, max_up=
 
 
 def strike_from_stance(kind="thrust", preroll=30, pose="guard", armature=None, library=None,
-                       blend=8, step_tol=0.12, step_frames=10, seed=3, import_anim=True, **kw):
+                       blend=8, step_tol=0.12, step_frames=10, seed=3, import_anim=True,
+                       keep_rear=None, **kw):
     """0.30: a strike that starts from the living combat stance: `preroll` frames of
     combat idle in `pose`, then strike(kind, **kw), joined at the closest pose with a real
     step if the feet differ (core/stance.lead_in). kind may also be a strike doc. The
-    phases and the impact event move with the strike. Returns {doc, info, phases, import}."""
+    phases and the impact event move with the strike. Returns {doc, info, phases, import}.
+    0.31: step="windup" (a strike keyword) steps in on the wind-up; then the rear foot stays
+    where the stance has it (keep_rear, on by default for it) so the feet do not step twice."""
+    if keep_rear is None:
+        keep_rear = kw.get("step") == "windup"
     from .core import stance
     arm = _armature(armature)
     m = _map(arm)
@@ -712,7 +717,8 @@ def strike_from_stance(kind="thrust", preroll=30, pose="guard", armature=None, l
     doc, info = stance.lead_in(b, lib["poses"][pose], frames=int(preroll),
                                fps=bpy.context.scene.render.fps,
                                leg_length=animio.leg_length(arm, m), blend=blend,
-                               step_tol=step_tol, step_frames=step_frames, seed=seed)
+                               step_tol=step_tol, step_frames=step_frames, seed=seed,
+                               keep_rear=bool(keep_rear))
     out = {"doc": doc, "info": info, "phases": doc.get("phases")}
     if import_anim:
         out["import"] = import_json(doc, armature=arm.name, frames="keys")

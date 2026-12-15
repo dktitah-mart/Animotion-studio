@@ -113,7 +113,7 @@ def _ease_v(D, T_frames, fps, k=1.5):
 def make_strike(kind="thrust", fps=30, start=1, leg_length=0.9, side=None,
                 arm_length=None, shoulder_offset=None, target=None, lunge=None,
                 speed=1.0, anticipation=None, follow=None, recover=None, hold_end=6,
-                name=None, live=None):
+                name=None, live=None, step="strike"):
     """Return a cascadeur-lite/anim doc for one strike.
     leg_length: scales the whole template (it is written for 0.9 m and scaled by
     animjson.scale_doc). arm_length / shoulder_offset: the rig's own, in the same
@@ -121,7 +121,12 @@ def make_strike(kind="thrust", fps=30, start=1, leg_length=0.9, side=None,
     shoulder. target: root-space point the strike aims at (default: chest height straight
     ahead for a thrust, head/collar height for a cut, chest for the bash).
     lunge: metres the front foot steps. speed: < 1 slows every phase, > 1 speeds it up.
-    anticipation / follow / recover: frame counts of those phases."""
+    anticipation / follow / recover: frame counts of those phases.
+    step: "strike" (0.15, the front foot lands with the hit) or "windup" (0.31: the front
+    foot steps in while the weapon is drawn back and is planted before the strike fires;
+    the chamber is 40% longer unless anticipation is given)."""
+    if step not in ("strike", "windup"):
+        raise ValueError('step must be "strike" or "windup"')
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {KINDS}")
     spec = _SPEC[kind]
@@ -131,7 +136,7 @@ def make_strike(kind="thrust", fps=30, start=1, leg_length=0.9, side=None,
     al = float(arm_length or ARM_LENGTH)
     soff = {s: np.array(v, float) for s, v in (shoulder_offset or SHOULDER_OFFSET).items()}
     sp = 1.0 / max(0.25, float(speed))
-    n_ant = int(round((anticipation or spec["anticipation"]) * sp))
+    n_ant = int(round((anticipation or spec["anticipation"] * (1.4 if step == "windup" else 1.0)) * sp))
     n_str = int(round(spec["strike"] * sp))
     n_fol = int(round((follow or spec["follow"]) * sp))
     n_rec = int(round((recover or spec["recover"]) * sp))
@@ -162,10 +167,13 @@ def make_strike(kind="thrust", fps=30, start=1, leg_length=0.9, side=None,
     hips_f = hips_c + M(fo["hips_d"])
     hips_r = M(r["hips"]) + np.array([0, -lunge, 0]) * r.get("stay", 0.85)
     hips.at(start, M(g["hips"])).at(f_g, M(g["hips"]) + [0, 0, -0.005])
-    hips.at(A, M(a["hips"]))
+    # 0.31: with the step on the wind-up the pelvis has travelled most of the lunge by the
+    # end of the chamber and only drives the rest into the hit
+    st_off = np.array([0, -lunge * 0.6, 0]) if step == "windup" else np.zeros(3)
+    hips.at(A, M(a["hips"]) + st_off)
     # pelvis: the first link; it reaches the contact pose 2 lag-steps early and is still
     # moving forward (it decelerates while the arm fires)
-    dv = hips_c - M(a["hips"])
+    dv = hips_c - (M(a["hips"]) + st_off)
     hips.at(C - lag, hips_c, v_in=dv / (n_str / fps) * 0.6)
     hips.at(F, hips_f).at(R, hips_r).at(end, hips_r)
 
@@ -186,7 +194,7 @@ def make_strike(kind="thrust", fps=30, start=1, leg_length=0.9, side=None,
     # front foot (left for a right-hand strike): lifts as the pelvis starts, lands a frame
     # before contact so the weight lands into the hit
     ff0 = M(g["foot_front"]); ffl = ff0 + np.array([0, -lunge, 0])
-    lift, land = ts + 1, C - 1
+    lift, land = (f_g + 1, A - 1) if step == "windup" else (ts + 1, C - 1)
     footF.at(start, ff0).at(lift, ff0)
     mid = (ff0 + ffl) / 2 + np.array([0, 0, 0.07 if lunge > 0.05 else 0.0])
     footF.at((lift + land) / 2.0, mid, v_in=(ffl - ff0) / ((land - lift) / fps) * 1.3)
@@ -240,7 +248,7 @@ def make_strike(kind="thrust", fps=30, start=1, leg_length=0.9, side=None,
     gl = loc(f_g, M(g["hand_strike"]))
     put(start, loc(start, M(g["hand_strike"])))
     put(f_g, gl)
-    chamber = M(g["hand_strike"]) + (M(a["hand_strike"]) - M(g["hand_strike"])) * LV["arms"]
+    chamber = M(g["hand_strike"]) + (M(a["hand_strike"]) - M(g["hand_strike"])) * LV["arms"] + st_off
     ch_l = loc(A, chamber)
     put(A + 1, ch_l)                           # still loading while the pelvis starts
     t0 = max(A + 1 + lag, C - spec.get("ext", 4))

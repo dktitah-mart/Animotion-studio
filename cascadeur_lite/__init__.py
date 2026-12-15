@@ -92,6 +92,8 @@ v0.30: finishers from the stance: api.strike_from_stance (idle then strike, smoo
        head turn at the join), shield_backhand strike, cuts react as slashes, guard_low
        pose, api.kneel (sink to the knees, feet planted), api.hold_weapon (the blade sticks
        in the victim's bone, then is pulled out).
+v0.31: step="windup" for strikes: the front foot steps in with the wind-up and is planted
+       before the strike fires; strike_from_stance keeps the stance's rear foot then.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

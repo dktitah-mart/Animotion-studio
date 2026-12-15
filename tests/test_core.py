@@ -874,3 +874,41 @@ def test_lead_in_from_stance():
     seam = [j for f, j in zip(fl[1:], jumps) if 20 <= f <= sh + 6]
     assert max(seam) < 0.03, max(seam)            # no pop at the seam (the lunge comes later)
     assert "props" not in b or d.get("props") == b.get("props")
+
+
+def test_strike_step_on_windup():
+    """0.31: step="windup" plants the front foot before the strike fires."""
+    from core import strikes, animjson as aj
+    for kind in ("cut", "thrust"):
+        d = strikes.make_strike(kind, step="windup")
+        dn = aj.evaluate(d)
+        fr = list(dn["frames"])
+        C = d["phases"]["contact"]
+        fy = np.array(dn["p"]["foot_L"])[:, 1]
+        moving = [fr[i] for i in range(1, len(fy)) if abs(fy[i] - fy[i - 1]) > 1e-4 and fr[i] <= C]
+        assert moving and moving[-1] <= C - 5, (kind, moving[-1:], C)
+        v = np.linalg.norm(np.diff(np.array(dn["p"]["hand_R"]), axis=0), axis=1) * d["fps"]
+        assert abs(fr[1 + int(np.argmax(v))] - C) <= 2
+        base = strikes.make_strike(kind)
+        db = aj.evaluate(base)
+        # same lunge either way
+        assert abs(np.array(db["p"]["foot_L"])[-1, 1] - fy[-1]) < 1e-3
+    import pytest
+    with pytest.raises(ValueError):
+        strikes.make_strike("cut", step="hop")
+
+
+def test_windup_from_stance_single_step():
+    """0.31: from the stance, a wind-up step keeps the rear foot: one step only."""
+    from core import strikes, stance, animjson as aj
+    lib = aj.load(os.path.join(os.path.dirname(__file__), "..", "cascadeur_lite", "examples", "poses_legionary.json"))
+    b = strikes.make_strike("cut", step="windup")
+    d, info = stance.lead_in(b, lib["poses"]["guard"], frames=30, keep_rear=True)
+    assert info["steps"] == []
+    dn = aj.evaluate(d)
+    fr = list(dn["frames"])
+    fl = np.array(dn["p"]["foot_L"]); frr = np.array(dn["p"]["foot_R"])
+    mvL = {fr[i] for i in range(1, len(fr)) if np.linalg.norm(fl[i] - fl[i - 1]) > 1e-4}
+    mvR = {fr[i] for i in range(1, len(fr)) if np.linalg.norm(frr[i] - frr[i - 1]) > 1e-4}
+    C = d["phases"]["contact"]
+    assert not (mvL & mvR & set(range(1, C + 1)))   # never both feet moving before the hit
