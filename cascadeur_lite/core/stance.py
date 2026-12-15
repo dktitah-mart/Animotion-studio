@@ -169,3 +169,30 @@ def idle_doc(pose, start=1, end=60, fps=30, root=(0, 0, 0), heading_deg=0.0,
                  + (f"; answers the wind-up from frame {kw['react_at']} ({kw.get('react', 'shield')})"
                     if kw.get("react_at") is not None else ""))
     return d
+
+
+def lead_in(strike_doc, pose, frames=30, fps=None, leg_length=None, blend=8, step_tol=0.12,
+            step_frames=10, seed=3, **idle_kw):
+    """0.30: the strike starts from the living combat stance, not from a frozen pose: `frames`
+    of idle_doc(pose), then the strike, joined by stitch.stitch at the idle's last frame and
+    the strike's first, with a real step where the feet differ more than step_tol. The
+    strike's phases move with it, its props/rig/fps stay. Returns (doc, info), info as
+    stitch.stitch's plus "shift" (frames the strike moved later)."""
+    from . import stitch as st
+    b = aj.load(strike_doc)
+    fps = fps or b.get("fps", 30)
+    ll = leg_length or (b.get("rig") or {}).get("leg_length") or 0.9
+    idl = idle_doc(pose, 1, int(frames), fps, (0, 0, 0), 0.0, leg_length=ll,
+                   name="guard_idle", seed=seed, **idle_kw)
+    d, info = st.stitch(idl, b, blend=int(blend), exit_frame=int(frames), entry_frame=int(aj.frame_range(b)[0]),
+                        step_tol=step_tol, step_frames=int(step_frames))
+    sh = int(info["b_shift_frames"])
+    for k in ("props", "rig", "fps"):
+        if k in b:
+            d[k] = copy.deepcopy(b[k])
+    if b.get("phases"):
+        d["phases"] = {k: ([int(x) + sh for x in v] if isinstance(v, (list, tuple)) else int(v) + sh)
+                       for k, v in b["phases"].items()}
+    d["name"] = (b.get("name") or "strike") + "_from_stance"
+    info = dict(info, shift=sh)
+    return d, info

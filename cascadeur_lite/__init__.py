@@ -88,6 +88,10 @@ tools/live_grid.py; a new clip starts from the rest pose.
 v0.28.1: ragdoll from the moment of the hit (ragdoll_fall blend= and pin=).
 v0.29: return-to-guard clips (api.recover): from a strike's end to the guard, real steps,
        seamless joins at both ends, in place or forward (root motion).
+v0.30: finishers from the stance: api.strike_from_stance (idle then strike, smooth hand and
+       head turn at the join), shield_backhand strike, cuts react as slashes, guard_low
+       pose, api.kneel (sink to the knees, feet planted), api.hold_weapon (the blade sticks
+       in the victim's bone, then is pulled out).
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

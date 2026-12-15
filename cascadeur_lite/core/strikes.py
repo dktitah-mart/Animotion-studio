@@ -26,7 +26,7 @@ import numpy as np
 
 from . import animjson as aj
 
-KINDS = ("thrust", "cut", "shield_bash")
+KINDS = ("thrust", "cut", "shield_bash", "shield_backhand")
 
 # rest offsets of the shoulders from the chest point for a 0.9 m leg (overridden by the
 # rig measurement when the add-on calls this)
@@ -385,7 +385,8 @@ def make_strike(kind="thrust", fps=30, start=1, leg_length=0.9, side=None,
     back = "foot_" + ("R" if front == "L" else "L")
     d["contacts"] = {back: [[start, end]], "foot_" + front: [[start, lift - 1], [land, end]]}
     d["events"] = [{"frame": C, "type": "impact", "point": spec["impact_point"],
-                    "target": spec["impact_target"], "hitstop": spec["hitstop"]}]
+                    "target": spec["impact_target"], "hitstop": spec["hitstop"],
+                    "kind": spec.get("impact_kind", _IMPACT_KIND.get(kind, "thrust"))}]
     d["props"] = {"weapon": {"hand": "R", "mass": 1.0}, "shield": {"hand": "L", "mass": 8.0}}
     d["rig"]["arm_length"] = al
     d["rig"]["hip_drop"] = 0.0              # 0.28: hips point level with the hip joints
@@ -435,6 +436,9 @@ def speed_profile(doc, point):
 _GUARD = {"hips": (0, 0, 0.86), "yaw_h": 0.0, "yaw_c": 0.0, "lean": 6.0,
           "foot_front": (0.1, -0.3, 0.04), "foot_back": (-0.1, 0.15, 0.04),
           "hand_strike": (-0.18, -0.24, 1.06), "other_rel": (0.13, -0.5, 0.17)}
+
+# 0.30: what the hit is, for the victim (impact.KINDS)
+_IMPACT_KIND = {"thrust": "thrust", "cut": "slash", "shield_bash": "bash", "shield_backhand": "bash"}
 
 _SPEC = {
     "thrust": {
@@ -534,6 +538,43 @@ _SPEC = {
         "follow_pose": {"hips_d": (0.0, -0.05, -0.01), "yaw_h": -15.0, "yaw_c": -22.0, "lean": 15.0,
                         "protract": 0.07, "hand_d": (0, 0, 0), "other_rel": (-0.2, -0.1, -0.2)},
         "recover_pose": {"hips": (0, 0.0, 0.82), "yaw_h": 0.0, "yaw_c": 0.0, "lean": 7.0,
+                         "hand_strike": (0.12, -0.52, 1.42), "other_rel": (-0.18, -0.19, -0.18),
+                         "stay": 0.8, "drag": 0.0},
+    },
+    # 0.30: the shield swung backhand: the shield fist goes across to the right shoulder
+    # with the left shoulder turned forward, then the chest unwinds and the arm sweeps
+    # out to the left, the shield's face (the back of the fist) leading into the head.
+    # It ends with the right shoulder back: loaded for a forehand cut.
+    "shield_backhand": {
+        "side": "L", "anticipation": 9, "strike": 5, "follow": 6, "recover": 16, "lag": 1,
+        "lunge": 0.18, "reach": 0.9, "ease_k": 2.0, "ext": 3, "keep_after": 0.45,
+        "follow_dist": 0.3, "other_follow": 0.6, "hitstop": 3,
+        "impact_point": "hand_L", "impact_target": "enemy:head", "impact_kind": "bash",
+        "target": (0.06, -1.05, 1.42),
+        "contact_dir": (0.85, -0.45, -0.05),
+        "path": "arc",
+        "elbow": {"guard": (0.22, 0.08, -0.22), "anticip": (0.05, -0.25, 0.12),
+                  "contact": (0.1, 0.18, -0.25)},
+        "other_elbow": (-0.08, 0.32, -0.18),
+        # the wrist: fist up across the chest, the back of it (the shield's face) toward
+        # the right; at contact it faces where the swing goes (left and forward)
+        "hand_orient": {"ref": "fist",
+                        "guard": ((-1, 0, -0.1), (0, -1, 0), 0.3),
+                        "anticip": ((0.1, -0.35, 1.0), (-0.9, -0.4, 0.0), "c"),
+                        "contact": ((0.2, -0.3, 1.0), (0.85, -0.5, 0.0), "w"),
+                        "follow": ((0.3, -0.1, 1.0), (0.7, 0.6, 0.0), "w"),
+                        "recover": ((-1, 0, -0.1), (0, -1, 0), 0.3)},
+        "guard": {"hips": (0, 0, 0.86), "yaw_h": 0.0, "yaw_c": 0.0, "lean": 6.0,
+                  "foot_front": (0.1, -0.3, 0.04), "foot_back": (-0.1, 0.15, 0.04),
+                  "hand_strike": (0.12, -0.52, 1.42), "other_rel": (-0.18, -0.19, -0.18)},
+        "anticip": {"hips": (0.0, 0.05, 0.83), "yaw_h": -14.0, "yaw_c": -34.0, "lean": 5.0,
+                    "protract": 0.03, "hand_strike": (-0.32, -0.22, 1.36),
+                    "hand_settle": (-0.02, 0.0, 0.01), "other_rel": (-0.2, 0.08, -0.22)},
+        "contact": {"hips": (0.0, 0.0, 0.8), "yaw_h": 10.0, "yaw_c": 20.0, "lean": 10.0,
+                    "protract": 0.06, "other_rel": (-0.22, 0.12, -0.2)},
+        "follow_pose": {"hips_d": (0.0, -0.02, 0.0), "yaw_h": 14.0, "yaw_c": 32.0, "lean": 10.0,
+                        "protract": 0.03, "hand_d": (0.05, 0.05, 0.02), "other_rel": (-0.24, 0.14, -0.18)},
+        "recover_pose": {"hips": (0, 0.0, 0.84), "yaw_h": 0.0, "yaw_c": 0.0, "lean": 7.0,
                          "hand_strike": (0.12, -0.52, 1.42), "other_rel": (-0.18, -0.19, -0.18),
                          "stay": 0.8, "drag": 0.0},
     },

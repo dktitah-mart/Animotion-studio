@@ -49,7 +49,7 @@ def main():
     # 1. the strike's hand and head turns are met (inside the wrist limit)
     for kind in strikes.KINDS:
         d = api.strike(kind, armature=a.name)["doc"]
-        hand = "hand_L" if kind == "shield_bash" else "hand_R"
+        hand = "hand_" + strikes._SPEC[kind]["side"]
         errs = []
         for k in d["keys"]:
             sc.frame_set(k["frame"])

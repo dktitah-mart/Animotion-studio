@@ -1873,7 +1873,8 @@
    "type": "impact",
    "point": "hand_R",
    "target": "enemy:chest",
-   "hitstop": 2
+   "hitstop": 2,
+   "kind": "slash"
   }
  ],
  "name": "cut_phased",

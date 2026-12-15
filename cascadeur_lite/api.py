@@ -695,6 +695,62 @@ def look_at(target, armature=None, frames=None, delay=3.0, max_yaw=75.0, max_up=
     return {"frames": [int(frames[0]), int(frames[1])], "clamped": clamped}
 
 
+def strike_from_stance(kind="thrust", preroll=30, pose="guard", armature=None, library=None,
+                       blend=8, step_tol=0.12, step_frames=10, seed=3, import_anim=True, **kw):
+    """0.30: a strike that starts from the living combat stance: `preroll` frames of
+    combat idle in `pose`, then strike(kind, **kw), joined at the closest pose with a real
+    step if the feet differ (core/stance.lead_in). kind may also be a strike doc. The
+    phases and the impact event move with the strike. Returns {doc, info, phases, import}."""
+    from .core import stance
+    arm = _armature(armature)
+    m = _map(arm)
+    if isinstance(kind, str):
+        b = strike(kind, frame=1, armature=arm.name, import_anim=False, **kw)["doc"]
+    else:
+        b = aj.load(kind)
+    lib = aj.load(library if library is not None else BUNDLED_POSES)
+    doc, info = stance.lead_in(b, lib["poses"][pose], frames=int(preroll),
+                               fps=bpy.context.scene.render.fps,
+                               leg_length=animio.leg_length(arm, m), blend=blend,
+                               step_tol=step_tol, step_frames=step_frames, seed=seed)
+    out = {"doc": doc, "info": info, "phases": doc.get("phases")}
+    if import_anim:
+        out["import"] = import_json(doc, armature=arm.name, frames="keys")
+    return out
+
+
+def kneel(armature=None, start=None, frames=22, **kw):
+    """0.30: the fighter sinks to his knees from his pose at `start` (finisher.kneel): rear
+    knee to the floor, that foot onto its toes, front foot planted, pelvis over the rear
+    knee, back rounds, head drops. Keys every frame of the span on the current action.
+    kw: knee_height, toe_pitch, lean, head_drop, settle_back, end_hold. Returns the info."""
+    from . import finisher
+    arm = _armature(armature)
+    if start is None:
+        start = bpy.context.scene.frame_current
+    return finisher.kneel(arm, _map(arm), int(start), frames=int(frames), **kw)
+
+
+def hold_weapon(armature=None, victim=None, start=None, frames=24, bone="chest",
+                hand="hand_R", pull=6, **kw):
+    """0.30: the weapon sticks in the victim (finisher.hold_weapon): from `start` the
+    attacker's hand rides the victim's bone for `frames` (the rest of his clip moves later),
+    his pelvis follows down, then the clip resumes and the hand blends back over `pull`
+    frames (the pull-out). victim: an armature name; bone: a role ("chest", "upper_arm_L")
+    or a bone name. Returns the info."""
+    from . import finisher
+    arm = _armature(armature)
+    vic = _armature(victim)
+    vm = _map(vic)
+    b = vm.get(bone, bone)
+    if b not in vic.pose.bones:
+        raise ValueError(f"no bone {bone!r} on {vic.name}")
+    if start is None:
+        start = bpy.context.scene.frame_current
+    return finisher.hold_weapon(arm, _map(arm), int(start), int(frames), vic, b, hand=hand,
+                                pull=int(pull), **kw)
+
+
 def combat_idle(armature=None, frames=(1, 60), pose="guard", library=None, root=(0, 0, 0),
                 heading_deg=0.0, attacker=None, react="shield", react_at=None,
                 reaction_time=0.2, seed=0, intensity=1.0, import_anim=True, live=None):

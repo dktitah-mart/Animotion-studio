@@ -227,12 +227,13 @@ def test_strikes_phased():
         A = d["phases"]["anticipation"][1]
         hips = dn["p"]["hips"]
         assert hips[fl.index(A)][1] > hips[0][1] + 0.04, kind          # weight back first
-        assert hips[fl.index(C)][1] < hips[0][1] - 0.2, kind           # then the lunge
+        small = kind == "shield_backhand"         # 0.30: a short step, the swing does the work
+        assert hips[fl.index(C)][1] < hips[0][1] - (0.08 if small else 0.2), kind   # then the lunge
         sh = dn["p"]["shoulder_" + pt[-1]][fl.index(C)]
         hand = dn["p"][pt][fl.index(C)]
         assert np.linalg.norm(hand - sh) > 0.8 * d["rig"]["arm_length"], kind
         ff = dn["p"]["foot_L"]
-        assert ff[fl.index(C)][1] < ff[0][1] - 0.25, kind                # the front foot stepped
+        assert ff[fl.index(C)][1] < ff[0][1] - (0.12 if small else 0.25), kind  # the front foot stepped
     big = strikes.make_strike("thrust", leg_length=1.0)
     assert abs(big["rig"]["leg_length"] - 1.0) < 1e-9
 
@@ -241,7 +242,7 @@ def test_strike_orient_and_stance():
     from core import strikes, stance, animjson as aj
     for kind in strikes.KINDS:
         d = strikes.make_strike(kind)
-        hand = "hand_L" if kind == "shield_bash" else "hand_R"
+        hand = "hand_" + strikes._SPEC[kind]["side"]
         for k in d["keys"]:
             o = k["orient"]
             assert abs(np.linalg.norm(o[hand]["fwd"]) - 1) < 1e-3 and "head" in o
@@ -849,3 +850,27 @@ def test_028_stances_strikes_live():
     assert hand_span(b1) > hand_span(b0) * 1.8
     s0, s1 = strikes.make_strike("cut"), strikes.make_strike("cut", live={"trunk": 1.5})
     assert yaw_span(s1) > yaw_span(s0) * 1.3
+
+
+def test_lead_in_from_stance():
+    # 0.30: a strike started from the living stance: the idle comes first, the strike's
+    # phases and impact event move with it, no pose jump at the join
+    from core import animjson as aj, stance, strikes
+    import numpy as np, os
+    lib = aj.load(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               "cascadeur_lite/examples/poses_legionary.json"))
+    b = strikes.make_strike("cut")
+    d, info = stance.lead_in(b, lib["poses"]["guard"], frames=30)
+    assert aj.validate(d) == []
+    sh = info["shift"]
+    assert sh >= 20
+    assert d["phases"]["contact"] == b["phases"]["contact"] + sh
+    assert int(d["events"][0]["frame"]) == int(b["events"][0]["frame"]) + sh
+    assert d["events"][0]["kind"] == "slash"
+    dn = aj.evaluate(d)
+    hips = np.asarray(dn["p"]["hips"])
+    jumps = np.linalg.norm(np.diff(hips, axis=0), axis=1)
+    fl = list(dn["frames"])
+    seam = [j for f, j in zip(fl[1:], jumps) if 20 <= f <= sh + 6]
+    assert max(seam) < 0.03, max(seam)            # no pop at the seam (the lunge comes later)
+    assert "props" not in b or d.get("props") == b.get("props")

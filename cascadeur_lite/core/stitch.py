@@ -37,11 +37,12 @@ def _frame_of(dense, i):
     return np.array([h[0], h[1], 0.0]), yaw
 
 
-def features(dense):
-    """(F, n) pose + velocity features in the body's own space."""
+def features(dense, names=None):
+    """(F, n) pose + velocity features in the body's own space. names: the points to use
+    (0.30: two clips are compared on the points both have)."""
     frames = dense["frames"]
     F = len(frames)
-    names = [n for n in WEIGHTS if n in dense["p"]]
+    names = [n for n in (names or WEIGHTS) if n in dense["p"]]
     fps = 1.0 / max(1e-6, float(frames[1] - frames[0])) if F > 1 else 1.0
     pos = np.zeros((F, len(names), 3))
     for i in range(F):
@@ -76,8 +77,9 @@ def match(a, b, exit_window=None, entry_window=None):
         exit_window = (fa[0] + 0.6 * (fa[-1] - fa[0]), fa[-1])
     if entry_window is None:
         entry_window = (fb[0], fb[0] + 0.4 * (fb[-1] - fb[0]))
-    Fa, _ = features(da)
-    Fb, _ = features(db)
+    common = [n for n in WEIGHTS if n in da["p"] and n in db["p"]]
+    Fa, _ = features(da, common)
+    Fb, _ = features(db, common)
     ia = [i for i, f in enumerate(fa) if exit_window[0] <= f <= exit_window[1]]
     ib = [i for i, f in enumerate(fb) if entry_window[0] <= f <= entry_window[1]]
     if not ia or not ib:
@@ -211,20 +213,45 @@ def stitch(a, b, blend=6, exit_frame=None, entry_frame=None, exit_window=None,
                    if k.get("label") and k["frame"] > db["frames"][j]})
     labels[seam] = "join"
     orient = {}
-    if any(k.get("orient") for k in a["keys"]):
+
+    def _b_orient(src):
+        o = aj.orient_at(b, int(db["frames"][src]))
+        if o:
+            o = copy.deepcopy(o)
+            for r in o.values():
+                for fld in ("fwd", "up"):
+                    if r.get(fld) is not None:
+                        r[fld] = _rot_vec(R, r[fld])
+        return o or {}
+
+    has_b = any(k.get("orient") for k in b["keys"])
+    b0 = _b_orient(tail[0]) if has_b and len(tail) else {}
+    if any(k.get("orient") for k in a["keys"]) or b0:
         for f in range(fa0, seam + 1):
-            o = aj.orient_at(a, f)
+            o = aj.orient_at(a, f) or {}
+            # 0.30: a role only b turns (a strike's hand after an idle) holds b's first
+            # turn through a, so it does not snap on at the join
+            for role, r in b0.items():
+                o.setdefault(role, copy.deepcopy(r))
             if o:
                 orient[f] = o
-    if any(k.get("orient") for k in b["keys"]):
+    if has_b:
+        oS = orient.get(seam, {})
         for k, src in enumerate(tail):
-            o = aj.orient_at(b, int(db["frames"][src]))
-            if o:
-                o = copy.deepcopy(o)
-                for r in o.values():
+            o = _b_orient(src)
+            if o and k < blend:       # 0.30: turn over the blend frames, not in one
+                s_ = smooth((k + 1) / (blend + 1))
+                for role, r in o.items():
+                    ra = oS.get(role)
+                    if not ra:
+                        continue
                     for fld in ("fwd", "up"):
-                        if r.get(fld) is not None:
-                            r[fld] = _rot_vec(R, r[fld])
+                        if r.get(fld) is not None and ra.get(fld) is not None:
+                            v = (1 - s_) * np.asarray(ra[fld], float) + s_ * np.asarray(r[fld], float)
+                            n = float(np.linalg.norm(v))
+                            if n > 1e-6:
+                                r[fld] = [round(float(x), 4) for x in v / n]
+            if o:
                 orient[seam + 1 + k] = o
     doc = dense_doc(a, out, labels, orient)
     doc["name"] = f"{a.get('name', 'a')}+{b.get('name', 'b')}"
