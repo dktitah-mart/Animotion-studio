@@ -12,3 +12,4 @@ demo/**/*.npz
 demo/**/*.bvh
 demo/*.bvh
 demo/*.npz
+clips/

@@ -364,6 +364,90 @@ def strike(kind="thrust", frame=1, armature=None, import_anim=True, **kw):
     return out
 
 
+def _arm_fit(arm, m):
+    """(leg scale k0 against the 0.9 m template, shoulder offsets, arm length) of this rig."""
+    k0 = animio.leg_length(arm, m) / 0.9
+    rb = lambda n: arm.matrix_world @ arm.data.bones[m[n]].head_local
+    so, al = None, None
+    if all(n in m for n in ("chest", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R",
+                            "hand_L", "hand_R")):
+        so = {s: tuple((rb("upper_arm_" + s) - rb("chest")) / k0) for s in "LR"}
+        al = sum((rb("upper_arm_" + s) - rb("forearm_" + s)).length
+                 + (rb("forearm_" + s) - rb("hand_" + s)).length for s in "LR") / 2 / k0
+    return k0, so, al
+
+
+def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, import_anim=True,
+         **kw):
+    """0.17: a relaxed walk cycle (core/gait.py): heel-to-toe foot roll, pelvis bob, sway and
+    turn, chest counter-turn, arm swing, level head. Fitted to the armature's leg and arms.
+    in_place=True: the game clip (move the character at doc["walk"]["speed_mps"]); False:
+    walks forward along -Y, `cycles` times. The last frame equals the first (loops).
+    Returns {"doc", "note", "speed_mps", "import"}."""
+    from .core import gait
+    arm = _armature(armature)
+    m = _map(arm)
+    k0, so, al = _arm_fit(arm, m)
+    one = gait.make_walk(cycle_s=cycle_s, step_m=step_m, fps=bpy.context.scene.render.fps,
+                         in_place=in_place, arm_length=al, shoulder_offset=so, **kw)
+    doc = one
+    if not in_place and cycles > 1:
+        n = one["walk"]["frames_per_cycle"]
+        stride = 2.0 * step_m
+        keys = []
+        for c in range(int(cycles)):
+            for k in one["keys"][:n] if c < cycles - 1 else one["keys"]:
+                k2 = {**k, "frame": k["frame"] + c * n,
+                      "p": {nm: [v[0], v[1] - c * stride, v[2]] for nm, v in k["p"].items()},
+                      "pole": {nm: [v[0], v[1] - c * stride, v[2]] for nm, v in k["pole"].items()}}
+                keys.append(k2)
+        doc = dict(one, keys=keys, frame_range=[1, n * int(cycles) + 1])
+        doc["contacts"] = {}
+        for e, rr in one["contacts"].items():
+            out = []
+            for c in range(int(cycles)):
+                for a, b in rr:
+                    a2, b2 = a + c * n, b + c * n
+                    if out and a2 <= out[-1][1] + 1:
+                        out[-1][1] = max(out[-1][1], b2)
+                    else:
+                        out.append([a2, b2])
+            doc["contacts"][e] = [r for r in out if r[0] <= n * int(cycles) + 1]
+    doc = aj.scale_doc(doc, k0)
+    doc["walk"] = dict(one["walk"], speed_mps=round(one["walk"]["speed_mps"] * k0, 4),
+                       step_m=round(step_m * k0, 4))
+    doc["note"] = (f"relaxed walk: {doc['walk']['speed_mps']:.2f} m/s, step {step_m * k0:.2f} m on "
+                   f"this rig, " + doc["note"].split(" m, ", 1)[1])
+    out = {"doc": doc, "note": doc.get("note"), "speed_mps": doc["walk"]["speed_mps"]}
+    if import_anim:
+        bpy.context.scene.frame_end = max(bpy.context.scene.frame_end, doc["frame_range"][1])
+        out["import"] = import_json(doc, armature=arm.name, frames="keys")
+    return out
+
+
+def breathing_stance(armature=None, style="ease", seconds=8.0, intensity=1.0, pose="guard",
+                     library=None, import_anim=True):
+    """0.17: a standing stance that breathes and loops (core/gait.py make_breath). style
+    "ease": at ease, weight on the right leg, two slow breaths per loop; "guard": the
+    library combat pose (`pose`), fast breathing. Returns {"doc", "note", "import"}."""
+    from .core import gait
+    arm = _armature(armature)
+    m = _map(arm)
+    k0, so, al = _arm_fit(arm, m)
+    pz = None
+    if style == "guard":
+        lib = aj.load(library if library is not None else BUNDLED_POSES)
+        pz = lib["poses"][pose]
+    doc = gait.make_breath(style, seconds=seconds, fps=bpy.context.scene.render.fps, pose=pz,
+                           arm_length=al, shoulder_offset=so, intensity=intensity)
+    doc = aj.scale_doc(doc, k0)
+    out = {"doc": doc, "note": doc.get("note")}
+    if import_anim:
+        bpy.context.scene.frame_end = max(bpy.context.scene.frame_end, doc["frame_range"][1])
+        out["import"] = import_json(doc, armature=arm.name, frames="keys")
+    return out
+
+
 def _look_point(spec, f):
     """A look target at frame f: [x, y, z], an object name (its origin; for a mesh parented
     to a bone, such as a blade, its far end from the parent bone), "Armature:role" (a

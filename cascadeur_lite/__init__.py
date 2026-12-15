@@ -58,6 +58,8 @@ v0.16: offline foot locking (lock_feet, "Lock feet"), combo stitching at the clo
 every frame first (sparse keys made the hips shift add up).
 v0.16.1: spine, neck and head map to the copy that carries the skin (MetaHuman Head_d), so
 look-at and head orient move the visible head.
+v0.17: relaxed walk cycle and breathing stances, seamless loops (core/gait.py, api.walk,
+api.breathing_stance).
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

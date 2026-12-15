@@ -351,6 +351,38 @@ def test_016_lock_stitch_warp():
         assert abs(r["stance_change_m"]) < 0.05
 
 
+def test_017_walk_and_breath():
+    from core import gait
+    from core import animjson as aj
+    import json as _json
+    EX = os.path.join(os.path.dirname(__file__), "..", "cascadeur_lite", "examples")
+    w = gait.make_walk(in_place=True)
+    aj.validate(w)
+    k = w["keys"]
+    # loops: the last key equals the first
+    for n_, v in k[0]["p"].items():
+        assert np.abs(np.array(v) - np.array(k[-1]["p"][n_])).max() < 1e-6
+    # travelling: a foot in a contact range keeps a fixed heel or ball (no skate)
+    t = gait.make_walk(in_place=False)
+    for s in "LR":
+        for a, b in t["contacts"]["foot_" + s]:
+            if b - a < 5:
+                continue
+            ys = [t["keys"][f - 1]["p"]["foot_" + s][1] for f in range(a, b + 1)]
+            assert max(ys) - min(ys) < 0.08          # only the foot roll moves the point
+    zs = [max(kk["p"]["foot_L"][2], kk["p"]["foot_R"][2]) for kk in t["keys"]]
+    assert max(zs) < 0.2
+    assert 0.9 < t["walk"]["speed_mps"] < 1.4
+    # breathing stances loop and breathe
+    lib = _json.load(open(os.path.join(EX, "poses_legionary.json")))
+    for st in ("ease", "guard"):
+        d = gait.make_breath(st, pose=lib["poses"]["guard"])
+        aj.validate(d)
+        cz = [kk["p"]["chest"][2] - kk["p"]["hips"][2] for kk in d["keys"]]
+        assert 0.012 < max(cz) - min(cz) < 0.04       # the chest rises against the hips
+        assert abs(cz[0] - cz[-1]) < 1e-6
+
+
 if __name__ == "__main__":
     for k, v in list(globals().items()):
         if k.startswith("test_"):
