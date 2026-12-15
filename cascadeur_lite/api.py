@@ -229,6 +229,305 @@ def fix(armature=None):
     return {"result": list(res), "after": analyze(armature)}
 
 
+def lock_feet(armature=None, frames=None, reach=0.965, fade=None, floor=True, snap=0.08):
+    """0.16: offline foot locking for a baked clip (the idea of foot placement in UE's GASP,
+    done once before baking instead of every frame in the game). Finds the frames each foot
+    stands (the clip's own contacts if it has them, else from height and speed), pins the
+    foot there (no slide, keeps its heading, nothing under the floor, a foot hanging up
+    to `snap` m above the floor is put down) and, where the leg
+    cannot reach the pinned foot, lowers the hips just enough for a bend in the knee. Flight
+    correction stays off: only the feet and the hips' height change. Keys every frame of
+    the range. Returns the contacts found, the hips drop and the slide left after."""
+    arm = _armature(armature)
+    m = _map(arm)
+    sc = bpy.context.scene
+    keep = (sc.frame_start, sc.frame_end)
+    if frames is not None:
+        sc.frame_start, sc.frame_end = int(frames[0]), int(frames[1])
+    try:
+        s = solver.Settings(sc)
+        s.fix_flight = False
+        s.fix_contacts = True
+        s.lock_rotation = True
+        s.fix_floor = bool(floor)
+        s.fix_reach = True
+        s.reach = float(reach)
+        s.snap = float(snap)
+        if fade is not None:
+            s.fade = int(fade)
+        bpy.context.view_layer.objects.active = arm
+        before = solver.analyze(bpy.context, arm, m, s)
+        info = solver.fix(bpy.context, arm, m, s)
+        fr = info["frames"]
+        after = analyze(arm.name)
+    finally:
+        sc.frame_start, sc.frame_end = keep
+    return {"contacts": {e: [[fr[a], fr[b]] for a, b in ccontacts.intervals(c)]
+                         for e, c in info["contacts"].items()},
+            "slide_before_m": {e: round(v * before["m_per_bu"], 4)
+                               for e, v in before["slide"].items()},
+            "slide_after_m": after["slide_m"],
+            "put_down_m": info.get("put_down", {}),
+            "kept_clean": info.get("kept_clean", []),
+            "reach_drop": info.get("reach_drop", {"max_m": 0.0, "frames": []})}
+
+
+def _doc(doc_or_path):
+    if isinstance(doc_or_path, str):
+        return aj.load(doc_or_path)
+    return doc_or_path
+
+
+def lock_feet_json(doc_or_path, path=None, **kw):
+    """0.16, no Blender scene needed: foot locking on a JSON clip (core/footlock.py).
+    Returns {"doc", "report"}; writes the doc to path if given."""
+    from .core import footlock
+    doc, rep = footlock.lock_feet(_doc(doc_or_path), **kw)
+    if path:
+        __import__("json").dump(doc, open(path, "w"), indent=1)
+    return {"doc": doc, "report": rep}
+
+
+def stitch(clips, blend=6, armature=None, import_anim=True, lock=True, path=None):
+    """0.16: join clips into one combo (core/stitch.py): for each pair it finds the closest
+    pose between the end of one clip and the start of the next (pose and speed, as in motion
+    matching), joins there and blends the gap; a foot that has to move gets a short step.
+    clips: JSON docs or paths. lock=True runs foot locking on the result. Imports every
+    frame onto the armature unless import_anim=False.
+    Returns {"doc", "joins", "lock", "import"}."""
+    from .core import stitch as st, footlock
+    docs = [_doc(c) for c in clips]
+    doc, joins = st.chain(docs, blend=blend)
+    rep = None
+    if lock:
+        doc, rep = footlock.lock_feet(doc)
+    out = {"doc": doc, "joins": joins, "lock": rep}
+    if path:
+        __import__("json").dump(doc, open(path, "w"), indent=1)
+    if import_anim:
+        out["import"] = import_json(doc, armature=armature, frames="all")
+    return out
+
+
+def warp_strike(doc_or_path, distance=None, angle_deg=0.0, height=None, armature=None,
+                import_anim=True, path=None, **kw):
+    """0.16: fit a strike to another distance and angle to the target (core/warp.py, the
+    motion-warping idea from UE, done offline). The body moves from the start of the
+    wind-up to the impact; a foot that would have to slide takes a short step instead.
+    Returns {"doc", "report", "import"}."""
+    from .core import warp
+    doc, rep = warp.warp(_doc(doc_or_path), distance=distance, angle_deg=angle_deg,
+                         height=height, **kw)
+    out = {"doc": doc, "report": rep}
+    if path:
+        __import__("json").dump(doc, open(path, "w"), indent=1)
+    if import_anim:
+        out["import"] = import_json(doc, armature=armature, frames="all")
+    return out
+
+
+def warp_variants(doc_or_path, distances=(0.9, 1.1, 1.3), angles=(-30.0, 0.0, 30.0), folder=None):
+    """0.16: many baked-ready strikes from one: every distance x angle. Writes each to
+    folder/<name>.json if folder is given. Returns {name: report}."""
+    from .core import warp
+    docs, reps = warp.variants(_doc(doc_or_path), distances=distances, angles=angles)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+        for n, d in docs.items():
+            __import__("json").dump(d, open(os.path.join(folder, n + ".json"), "w"), indent=1)
+    return reps
+
+
+def strike(kind="thrust", frame=1, armature=None, import_anim=True, **kw):
+    """0.15: a phased strike ("thrust", "cut", "shield_bash"): anticipation, the pelvis ->
+    chest -> shoulder -> hand chain, a lunge, peak hand speed on the contact frame,
+    follow-through and recovery (core/strikes.py). Fitted to the armature's own leg, arm
+    and shoulders, imported onto it unless import_anim=False. Extra keywords go to
+    strikes.make_strike (target, lunge, speed, anticipation, follow, recover).
+    Returns {"doc", "note", "phases", "import"}."""
+    from .core import strikes
+    arm = _armature(armature)
+    m = _map(arm)
+    k0 = animio.leg_length(arm, m) / 0.9
+    rb = lambda n: arm.matrix_world @ arm.data.bones[m[n]].head_local
+    so, al = None, None
+    if all(n in m for n in ("chest", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R",
+                            "hand_L", "hand_R")):
+        so = {s: tuple((rb("upper_arm_" + s) - rb("chest")) / k0) for s in "LR"}
+        al = sum((rb("upper_arm_" + s) - rb("forearm_" + s)).length
+                 + (rb("forearm_" + s) - rb("hand_" + s)).length for s in "LR") / 2 / k0
+    doc = strikes.make_strike(kind, start=int(frame), arm_length=al, shoulder_offset=so, **kw)
+    doc = aj.scale_doc(doc, k0)
+    out = {"doc": doc, "note": doc.get("note"), "phases": doc.get("phases")}
+    if import_anim:
+        out["import"] = import_json(doc, armature=arm.name, frames="keys")
+    return out
+
+
+def _look_point(spec, f):
+    """A look target at frame f: [x, y, z], an object name (its origin; for a mesh parented
+    to a bone, such as a blade, its far end from the parent bone), "Armature:role" (a
+    mapped bone's head), or a callable(frame) -> point."""
+    from mathutils import Vector
+    if callable(spec):
+        return Vector(spec(f))
+    if isinstance(spec, (list, tuple)) and len(spec) == 3 and all(isinstance(x, (int, float)) for x in spec):
+        return Vector(spec)
+    name = str(spec)
+    if ":" in name:
+        an, role = name.split(":", 1)
+        A = bpy.data.objects[an]
+        m = _map(A)
+        pb = A.pose.bones[m.get(role, role)]
+        return A.matrix_world @ pb.head
+    ob = bpy.data.objects[name]
+    if ob.type == "MESH" and ob.parent is not None and ob.parent_type == "BONE":
+        A = ob.parent
+        root = A.matrix_world @ A.pose.bones[ob.parent_bone].head
+        pts = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
+        return max(pts, key=lambda p: (p - root).length)
+    return ob.matrix_world.translation.copy()
+
+
+def _at(table, f, default):
+    """Piecewise value: a number, or [(frame, value), ...] linear between, held outside."""
+    if table is None:
+        return default
+    if isinstance(table, (int, float, str)) or callable(table):
+        return table
+    pts = sorted(table, key=lambda t: t[0])
+    if isinstance(pts[0][1], (int, float)):
+        if f <= pts[0][0]:
+            return pts[0][1]
+        for (a, va), (b, vb) in zip(pts, pts[1:]):
+            if a <= f <= b:
+                return va + (vb - va) * (f - a) / max(1e-6, b - a)
+        return pts[-1][1]
+    cur = pts[0][1]                      # targets: the last one that has started
+    for a, v in pts:
+        if f >= a:
+            cur = v
+    return cur
+
+
+def look_at(target, armature=None, frames=None, delay=3.0, max_yaw=75.0, max_up=35.0,
+            max_down=55.0, weight=1.0, insert_keys=True):
+    """0.15: the head follows a target, like a fighter watching the other one.
+    target: a point spec (see _look_point) or [(from_frame, spec), ...] to switch targets.
+    The look lags the target by about `delay` frames (eyes and head catch up, they do not
+    snap), and is held inside the neck's limits relative to the chest (yaw left/right,
+    up, down). weight: 0..1, or [(frame, w), ...] to fade the look in or out (a fallen body
+    stops looking). Run it after everything else that moves the body. Keys the head bone
+    every frame. Returns {"frames", "clamped": frames where the neck limit held the look}."""
+    import math as _m
+    from mathutils import Vector
+    arm = _armature(armature)
+    m = _map(arm)
+    head = arm.pose.bones.get(m.get("head", ""))
+    chest = arm.pose.bones.get(m.get("chest", ""))
+    if head is None or chest is None:
+        raise ValueError("look_at needs mapped head and chest bones")
+    sc = bpy.context.scene
+    if frames is None:
+        act = arm.animation_data.action if arm.animation_data else None
+        frames = (int(act.frame_range[0]), int(act.frame_range[1])) if act else (sc.frame_start, sc.frame_end)
+    fc, uc = animio._orient_refs(arm, chest, "head")
+    a = 1.0 - _m.exp(-1.0 / max(0.3, float(delay)))
+    s = None
+    clamped = []
+    for f in range(int(frames[0]), int(frames[1]) + 1):
+        sc.frame_set(f)
+        bpy.context.view_layer.update()
+        H = arm.matrix_world @ head.head
+        spec = _at(target, f, target) if isinstance(target, list) and target and isinstance(target[0], (list, tuple)) and len(target[0]) == 2 and not isinstance(target[0][0], float) else target
+        d = (_look_point(spec, f) - H)
+        if d.length < 1e-4:
+            continue
+        Rc = (arm.matrix_world @ chest.matrix).to_3x3().normalized()
+        F = (Rc @ fc).normalized()
+        U = (Rc @ uc).normalized()
+        Rt = F.cross(U)
+        x, y, z = d.dot(F), d.dot(Rt), d.dot(U)
+        yaw = _m.degrees(_m.atan2(y, x))
+        pit = _m.degrees(_m.atan2(z, _m.hypot(x, y)))
+        yc = max(-max_yaw, min(max_yaw, yaw))
+        pc = max(-max_down, min(max_up, pit))
+        if abs(yc - yaw) > 0.5 or abs(pc - pit) > 0.5:
+            clamped.append(f)
+        yr, pr = _m.radians(yc), _m.radians(pc)
+        want = (F * (_m.cos(pr) * _m.cos(yr)) + Rt * (_m.cos(pr) * _m.sin(yr)) + U * _m.sin(pr)).normalized()
+        s = want if s is None else (s + (want - s) * a).normalized()
+        w = float(_at(weight, f, 1.0))
+        if w > 1e-3:
+            animio.orient_bone(arm, m, "head", s, U, w)
+            bpy.context.view_layer.update()
+        if insert_keys:
+            animio._key(head, f)
+    return {"frames": [int(frames[0]), int(frames[1])], "clamped": clamped}
+
+
+def combat_idle(armature=None, frames=(1, 60), pose="guard", library=None, root=(0, 0, 0),
+                heading_deg=0.0, attacker=None, react="shield", react_at=None,
+                reaction_time=0.2, seed=0, intensity=1.0, import_anim=True):
+    """0.15: a living guard instead of a statue: breathing, weight shifts, knee bounce,
+    feet planted on the floor (a foot the library pose leaves hanging is put down and the
+    hips lowered so the leg reaches it). attacker: the attacker's doc (a phased strike):
+    the fighter answers its wind-up after reaction_time seconds (react "shield": shield
+    up and forward, weight back and down; "evade": weight back and aside), or give the
+    frame as react_at. Keys every frame. Returns {doc, note, react_at}."""
+    from .core import stance
+    arm = _armature(armature)
+    m = _map(arm)
+    lib = aj.load(library if library is not None else BUNDLED_POSES)
+    pz = lib["poses"][pose]
+    fps = bpy.context.scene.render.fps
+    if react_at is None and attacker is not None:
+        att = aj.load(attacker)
+        ph = att.get("phases") or {}
+        if ph.get("anticipation"):
+            react_at = int(ph["anticipation"][0]) + int(round(reaction_time * fps))
+        else:
+            try:
+                ev = impact.find_event(att)
+                react_at = int(ev["frame"]) - int(round(0.25 * fps))
+            except (ValueError, KeyError, StopIteration):
+                react_at = None          # no strike in it: just the living guard
+    doc = stance.idle_doc(pz, int(frames[0]), int(frames[1]), fps, root, heading_deg,
+                          leg_length=animio.leg_length(arm, m), name=f"{pose}_idle",
+                          seed=seed, react_at=react_at, react=react, intensity=intensity)
+    out = {"doc": doc, "note": doc["note"], "react_at": react_at}
+    if import_anim:
+        out["import"] = import_json(doc, armature=arm.name, frames="keys")
+    return out
+
+
+def ragdoll_fall(armature=None, start="auto", end=None, settle=1.5, floor=None, share=0.55):
+    """0.15: the end of a fall goes to physics. The animation sets the path and direction;
+    from `start` ("auto": the first frame the chest has dropped below `share` of its height)
+    rigid bodies take over with the speed the animation gave them, hit the floor and
+    settle; the result is keyed every frame up to `end` (default: start + settle seconds,
+    and the action is extended if it is shorter). Returns {start, end, rest_frame,
+    max_jump_deg, bodies}."""
+    from . import ragdoll as rd
+    arm = _armature(armature)
+    m = _map(arm)
+    sc = bpy.context.scene
+    act = arm.animation_data.action if arm.animation_data else None
+    a0, a1 = (int(act.frame_range[0]), int(act.frame_range[1])) if act else (sc.frame_start, sc.frame_end)
+    if start == "auto":
+        start = rd.auto_start(arm, m, (a0, a1), share)
+        if start is None:
+            raise ValueError("the chest never goes low: no fall to hand to physics (give start)")
+    start = int(start)
+    if end is None:
+        end = start + int(round(settle * sc.render.fps))
+    if floor is None:
+        p = getattr(sc, "cascadeur_lite", None)
+        floor = p.floor_height if p is not None else 0.0
+    sc.frame_end = max(sc.frame_end, int(end))
+    return rd.ragdoll(arm, m, start, int(end), floor=floor, leg_length=animio.leg_length(arm, m))
+
+
 def resample(doc_or_path, n_keys=None, tol=None, peaks=True):
     doc, info = aj.resample(aj.load(doc_or_path), n_keys, tol, peaks)
     return {"doc": doc, "info": info}
@@ -968,6 +1267,202 @@ def fit_pair(attacker, victim, hits, move="victim", turn=False, keep_floor=True)
                     "height_miss_cm": round(100 * float(e[2]), 1)})
     return {"moved": mov.name, "offset": [round(float(x), 3) for x in t],
             "turn_deg": round(math.degrees(ang), 1), "hits": out}
+
+
+def _blade_segment(A, mA, weapon, hand_bone):
+    """World (start, tip) of the weapon: from the wrist (the hand bone's head, so the fist
+    counts too) to the tip. weapon: an object name (the blade is its longest box axis, the
+    tip the end farther from the hand) or {"tip": point spec, "grip": point spec}."""
+    from mathutils import Vector
+    W = A.matrix_world
+    wrist = W @ hand_bone.head
+    if isinstance(weapon, dict) and "tip" in weapon:
+        tip = _point(A, mA, weapon["tip"])
+        return Vector(wrist), Vector(tip)
+    name = weapon["object"] if isinstance(weapon, dict) else weapon
+    ob = bpy.data.objects.get(name)
+    if ob is None:
+        raise ValueError(f"no weapon object {name!r}")
+    Mw = ob.matrix_world
+    bb = [Vector(c) for c in ob.bound_box]
+    lo = Vector((min(c.x for c in bb), min(c.y for c in bb), min(c.z for c in bb)))
+    hi = Vector((max(c.x for c in bb), max(c.y for c in bb), max(c.z for c in bb)))
+    ext = [(Mw.to_3x3() @ Vector([hi[i] - lo[i] if j == i else 0 for j in range(3)])).length
+           for i in range(3)]
+    i = ext.index(max(ext))
+    mid = (lo + hi) / 2
+    a, b = mid.copy(), mid.copy()
+    a[i], b[i] = lo[i], hi[i]
+    a, b = Mw @ a, Mw @ b
+    tip = a if (a - wrist).length > (b - wrist).length else b
+    return Vector(wrist), Vector(tip)
+
+
+def _ray_hit(shields, p0, p1):
+    """First crossing of the segment p0 -> p1 with any shield mesh: (distance from p0,
+    world point, world normal facing p0, object name) or None."""
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get()
+    seg = p1 - p0
+    if seg.length < 1e-6:
+        return None
+    best = None
+    for name in shields:
+        ob = bpy.data.objects.get(name)
+        if ob is None:
+            raise ValueError(f"no shield object {name!r}")
+        tree = BVHTree.FromObject(ob, dg)
+        Mi = ob.matrix_world.inverted()
+        o = Mi @ p0
+        d = Mi @ p1 - o
+        hit = tree.ray_cast(o, d.normalized(), d.length)
+        if hit[0] is None:
+            continue
+        pw = ob.matrix_world @ hit[0]
+        t = (pw - p0).length
+        n = (Mi.transposed().to_3x3() @ hit[1]).normalized()
+        if n.dot(seg) > 0:
+            n = -n
+        if best is None or t < best[0]:
+            best = (t, pw, n, ob.name)
+    return best
+
+
+def _shield_hit(shields, p0, p1, arm_pts=()):
+    """Where the blade (p0 wrist -> p1 tip) is through a shield: (distance from p0 along
+    the blade where it enters, world point, normal facing the attacker, name) or None.
+    arm_pts: (shoulder, elbow) world points: a blade that went through whole, wrist and
+    forearm too, is found by the arm line crossing the shield, and then measured along
+    the blade's own line from behind the shoulder."""
+    hit = _ray_hit(shields, p0, p1)
+    if hit is not None:
+        return hit
+    if len(arm_pts) == 2:
+        sh, el = arm_pts
+        if _ray_hit(shields, sh, el) is None and _ray_hit(shields, el, p0) is None:
+            return None
+        u = (p1 - p0).normalized()
+        back = (p1 - p0).length + (sh - p0).length + 0.3
+        o = p1 - u * back
+        h = _ray_hit(shields, o, p1)
+        if h is not None:
+            return (h[0] - (back - (p1 - p0).length), h[1], h[2], h[3])
+    return None
+
+
+def blade_block(attacker, weapon, shield, frames=None, side="R", margin=0.01, release=4,
+                mode="auto", iterations=4):
+    """0.15: the blade does not go through the shield. Every frame in frames (default the
+    scene range) the line wrist -> blade tip is checked against the shield mesh(es); where
+    it crosses, the attacker's weapon arm is moved back by two-bone IK (the hand keeps its
+    world rotation, so the weapon moves with it unchanged) until the tip rests on the face,
+    margin metres off it. Run it after the victim's reaction is in place: the shield's
+    own motion (a push back, a parry) is what the blade is checked against.
+
+    weapon: the weapon object (parented to the hand; the blade is its longest box axis,
+    the tip the end farther from the wrist) or {"tip": point spec} as in fit_pair.
+    shield: an object name or a list of them (the shield, a helmet, anything solid).
+    mode: "stop" (a thrust stops: the hand goes back along the blade), "slide" (a cut
+    slides off: the hand goes out along the shield's face normal) or "auto" (stop when the
+    blade meets the face within 60 degrees of square on, slide otherwise).
+    release: frames over which the arm eases back to its own animation after the last
+    contact (no snap back). Only the weapon arm's three bones are keyed (every frame of
+    the range, so the clip's own keys between are baked).
+    Returns {"contact_frames", "first_contact", "max_depth_cm" (before), "left_cm"
+    (after, 0 where solved), "unsolved": frames still through it, "per_frame"}."""
+    from mathutils import Matrix, Vector
+    A = _armature(attacker)
+    mA = _map(A)
+    sc = bpy.context.scene
+    ctx = bpy.context
+    shields = [shield] if isinstance(shield, str) else list(shield)
+    limb = "arm_" + side
+    roles = mapping.LIMBS[limb]
+    bones = [A.pose.bones.get(mA.get(r, "")) for r in roles]
+    if any(b is None for b in bones):
+        raise ValueError(f"{A.name}: no {limb} chain in the bone map")
+    up_, lo_, hand = bones
+    a, b = (frames if frames else (sc.frame_start, sc.frame_end))
+    a, b = int(a), int(b)
+    f0 = sc.frame_current
+    # bake the arm first: keys every frame, so the fix of one frame does not bend the
+    # interpolation of the next
+    base = {}
+    for f in range(a, b + 1):
+        sc.frame_set(f)
+        base[f] = [pb.matrix_basis.copy() for pb in bones]
+    for f in range(a, b + 1):
+        for pb, M in zip(bones, base[f]):
+            pb.matrix_basis = M
+            solver._key_bone(pb, f)
+    W = A.matrix_world
+    per, contact, unsolved = [], [], []
+    max_depth = 0.0
+    D_last, k_since = Vector((0, 0, 0)), None
+
+    def move_hand(D):
+        Mh = W @ hand.matrix
+        T = Mh.translation + D
+        solver.two_bone_ik(ctx, A, up_, lo_, hand, T, 1.0)
+        ctx.view_layer.update()
+        Mn = W @ hand.matrix
+        solver._set_world(A, hand, Matrix.LocRotScale(Mn.translation, Mh.to_quaternion(),
+                                                      Mn.to_scale()))
+        ctx.view_layer.update()
+        return (Mn.translation - Mh.translation)
+
+    for f in range(a, b + 1):
+        sc.frame_set(f)
+        D = Vector((0, 0, 0))
+        p0, p1 = _blade_segment(A, mA, weapon, hand)
+        hit = _shield_hit(shields, p0, p1, (W @ up_.head, W @ lo_.head))
+        depth0 = 0.0 if hit is None else (p1 - p0).length - hit[0]
+        if hit is None and k_since is not None and k_since < release and D_last.length > 1e-6:
+            # after the last contact the arm eases back to its own motion; a hand that was
+            # held off the shield is never let into it (checked again below)
+            w = 1.0 - (k_since + 1) / (release + 1.0)
+            D += move_hand(D_last * w)
+            p0, p1 = _blade_segment(A, mA, weapon, hand)
+            hit = _shield_hit(shields, p0, p1, (W @ up_.head, W @ lo_.head))
+        touched = False
+        for _ in range(int(iterations)):
+            if hit is None:
+                break
+            t, pw, n, nm = hit
+            u = (p1 - p0).normalized()
+            rem = (p1 - p0).length - t
+            cos = abs(u.dot(n))
+            how = mode if mode in ("stop", "slide") else ("stop" if cos > 0.5 else "slide")
+            if how == "stop":
+                d = -u * (rem + margin / max(cos, 0.2))
+            else:
+                d = n * (rem * cos + margin)
+            if os.environ.get("CL_DEBUG_BLADE"):
+                print("BLADE", f, nm, how, "rem", round(rem, 3), "cos", round(cos, 2), "t", round(t, 3),
+                      "p0", [round(x, 2) for x in p0], "p1", [round(x, 2) for x in p1],
+                      "hit", [round(x, 2) for x in pw], "n", [round(x, 2) for x in n])
+            D += move_hand(d)
+            touched = True
+            p0, p1 = _blade_segment(A, mA, weapon, hand)
+            hit = _shield_hit(shields, p0, p1, (W @ up_.head, W @ lo_.head))
+        left = 0.0 if hit is None else (p1 - p0).length - hit[0]
+        if touched and depth0 > 0.0:
+            contact.append(f)
+            D_last, k_since = D.copy(), 0
+        elif k_since is not None:
+            k_since += 1
+        if left > 1e-3:
+            unsolved.append(f)
+        max_depth = max(max_depth, depth0)
+        for pb in bones:
+            solver._key_bone(pb, f)
+        per.append({"frame": f, "depth_cm": round(100 * depth0, 1), "left_cm": round(100 * left, 1),
+                    "hand_moved_cm": round(100 * D.length, 1)})
+    sc.frame_set(f0)
+    return {"contact_frames": contact, "first_contact": contact[0] if contact else None,
+            "max_depth_cm": round(100 * max_depth, 1),
+            "left_cm": max((p["left_cm"] for p in per), default=0.0),
+            "unsolved": unsolved, "per_frame": per}
 
 
 def hit_reaction(attacker, victim=None, gain=1.0, mode="auto", kind=None, event=None,

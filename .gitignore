@@ -4,3 +4,11 @@ __pycache__/
 *.blend1
 *.zip
 tests/out/
+test_assets/
+storyboard/on_models/
+storyboard/video/
+demo/**/*.glb
+demo/**/*.npz
+demo/**/*.bvh
+demo/*.bvh
+demo/*.npz

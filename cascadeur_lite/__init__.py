@@ -50,6 +50,12 @@ turn_fall for paired scenes; Kimodo contacts dropped where the foot is clearly u
 v0.14: a fall keeps the feet on their own sides (the legs crossed mid-fall), fit_pair points
 on objects, empties and mesh edges with a surface radius (add_point), the clavicle closes a
 shorter arm's gap on retarget, batch leaves before the bpy module's teardown.
+v0.15: phased strikes (thrust, cut, shield bash) with hand and head orient, look_at, a living
+guard (combat_idle, both feet planted), a ragdoll landing at the end of a fall, a knee never
+bends backwards, blade_block stops the blade on the shield.
+v0.16: offline foot locking (lock_feet, "Lock feet"), combo stitching at the closest pose
+(stitch), strike warping to another distance and angle (warp_strike, warp_variants); fix keys
+every frame first (sparse keys made the hips shift add up).
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """
@@ -567,6 +573,165 @@ class CL_OT_add_point(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class CL_OT_blade_block(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.blade_block"
+    bl_label = "Blade stops on shield"
+    bl_description = ("0.15: select the weapon (parented to the attacker's hand bone) and the shield(s); "
+                      "over the scene range the blade is kept out of the shield: the weapon arm "
+                      "goes back by IK where it would go through. Run it after the victim's reaction")
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        from . import api
+        sel = [o for o in context.selected_objects if o.type == "MESH"]
+        weapons = [o for o in sel if o.parent is not None and o.parent.type == "ARMATURE"
+                   and o.parent_type == "BONE"]
+        act = context.active_object
+        weapon = act if act in weapons else (weapons[0] if weapons else None)
+        shields = [o.name for o in sel if o is not weapon and (weapon is None or o.parent != weapon.parent)]
+        if weapon is None or not shields:
+            self.report({"ERROR"}, "Select the weapon (on the hand bone) and the shield")
+            return {"CANCELLED"}
+        props = context.scene.cascadeur_lite
+        try:
+            out = api.blade_block(weapon.parent.name, weapon.name, shields,
+                                  side=props.weapon_hand)
+        except ValueError as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        if not out["contact_frames"]:
+            self.report({"INFO"}, "The blade never reaches the shield")
+        else:
+            self.report({"INFO"}, f"Contact {out['contact_frames'][0]}-{out['contact_frames'][-1]}, "
+                        f"up to {out['max_depth_cm']} cm through before, "
+                        + ("all out now" if not out["unsolved"] else f"still through on {out['unsolved']}"))
+        return {"FINISHED"}
+
+
+def _other_armature(context):
+    return next((o for o in context.selected_objects
+                 if o.type == "ARMATURE" and o is not context.active_object), None)
+
+
+class CL_OT_look_at(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.look_at"
+    bl_label = "Look at"
+    bl_description = ("0.15: the active armature's head follows the other selected armature's head "
+                      "(or the 3D cursor) over the scene range, with a lag and the neck's limits")
+    bl_options = {"REGISTER", "UNDO"}
+    delay: bpy.props.FloatProperty(name="Lag (frames)", default=3.0, min=0.0, max=12.0)
+
+    @classmethod
+    def poll(cls, context):
+        return context.active_object is not None and context.active_object.type == "ARMATURE"
+
+    def execute(self, context):
+        from . import api
+        o = _other_armature(context)
+        tgt = (o.name + ":head") if o else list(context.scene.cursor.location)
+        sc = context.scene
+        out = api.look_at(tgt, armature=context.active_object.name,
+                          frames=(sc.frame_start, sc.frame_end), delay=self.delay)
+        self.report({"INFO"}, f"look keyed {out['frames']}, neck limit held on {len(out['clamped'])} frames")
+        return {"FINISHED"}
+
+
+class CL_OT_combat_idle(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.combat_idle"
+    bl_label = "Living guard"
+    bl_description = ("0.15: a guard that breathes and shifts its weight, feet planted, over the scene "
+                      "range; with a second armature selected (a phased strike on it), it answers the wind-up")
+    bl_options = {"REGISTER", "UNDO"}
+    react: bpy.props.EnumProperty(name="Answer", items=(
+        ("shield", "Shield up", "Shield up and forward, weight back"),
+        ("evade", "Evade", "Weight back and aside")))
+
+    @classmethod
+    def poll(cls, context):
+        return context.active_object is not None and context.active_object.type == "ARMATURE"
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self)
+
+    def execute(self, context):
+        from . import api
+        sc = context.scene
+        o = _other_armature(context)
+        att = None
+        if o is not None:
+            try:
+                att = api.export_json(armature=o.name, keys="all")["doc"]
+            except Exception:
+                att = None
+        out = api.combat_idle(context.active_object.name, frames=(sc.frame_start, sc.frame_end),
+                              attacker=att, react=self.react)
+        self.report({"INFO"}, out["note"])
+        return {"FINISHED"}
+
+
+class CL_OT_ragdoll_fall(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.ragdoll_fall"
+    bl_label = "Ragdoll landing"
+    bl_description = ("0.15: hand the end of the active armature's fall to physics: the animation sets "
+                      "the path, rigid bodies do the landing, the result is keyed")
+    bl_options = {"REGISTER", "UNDO"}
+    auto: bpy.props.BoolProperty(name="Auto start", default=True,
+                                 description="Start when the chest has dropped to about half its height; "
+                                             "off: start at the current frame")
+    settle: bpy.props.FloatProperty(name="Settle (s)", default=1.5, min=0.3, max=5.0)
+
+    @classmethod
+    def poll(cls, context):
+        return context.active_object is not None and context.active_object.type == "ARMATURE"
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self)
+
+    def execute(self, context):
+        from . import api
+        try:
+            out = api.ragdoll_fall(context.active_object.name,
+                                   start="auto" if self.auto else context.scene.frame_current,
+                                   settle=self.settle)
+        except (ValueError, KeyError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"physics from frame {out['start']} to {out['end']}, still from {out['rest_frame']}")
+        return {"FINISHED"}
+
+
+class CL_OT_strike(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.strike"
+    bl_label = "Phased strike"
+    bl_description = ("0.15: build a strike by phases on the active armature from the current frame: "
+                      "wind-up, pelvis -> chest -> shoulder -> hand, lunge, peak speed on contact, "
+                      "follow-through, recovery. Fitted to the rig's own arm and shoulders")
+    bl_options = {"REGISTER", "UNDO"}
+    kind: bpy.props.EnumProperty(name="Strike", items=(
+        ("thrust", "Thrust", "Gladius thrust from the shoulder with a lunge"),
+        ("cut", "Cut", "Diagonal cut from over the right shoulder"),
+        ("shield_bash", "Shield bash", "Drive with the shield arm and the whole body")))
+    speed: bpy.props.FloatProperty(name="Speed", default=1.0, min=0.4, max=2.0)
+
+    @classmethod
+    def poll(cls, context):
+        return context.active_object is not None and context.active_object.type == "ARMATURE"
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self)
+
+    def execute(self, context):
+        from . import api
+        try:
+            out = api.strike(self.kind, frame=context.scene.frame_current,
+                             armature=context.active_object.name, speed=self.speed)
+        except (ValueError, KeyError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        self.report({"INFO"}, out["note"])
+        return {"FINISHED"}
+
+
 class CL_OT_export_kimodo_npz(bpy.types.Operator, ExportHelper):
     bl_idname = "cascadeur_lite.export_kimodo_npz"
     bl_label = "Export Kimodo NPZ"
@@ -588,6 +753,34 @@ class CL_OT_export_kimodo_npz(bpy.types.Operator, ExportHelper):
             return {"CANCELLED"}
         self.report({"INFO"}, f"{out['n_frames']} frames written, contacts "
                               f"L {out['contacts']['foot_L']} / R {out['contacts']['foot_R']} frames")
+        return {"FINISHED"}
+
+
+class CL_OT_lock_feet(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.lock_feet"
+    bl_label = "Lock feet"
+    bl_description = ("0.16: pin each standing foot to the floor for the scene range (no slide, "
+                      "no foot in the air or under the floor); where the leg cannot reach, the "
+                      "hips go down a little. Run before baking")
+    bl_options = {"REGISTER", "UNDO"}
+    reach: bpy.props.FloatProperty(name="Leg reach", default=0.965, min=0.85, max=1.0,
+                                   description="Share of the full leg length a standing leg may use")
+
+    @classmethod
+    def poll(cls, context):
+        return context.active_object is not None and context.active_object.type == "ARMATURE"
+
+    def execute(self, context):
+        from . import api
+        try:
+            out = api.lock_feet(context.active_object.name, reach=self.reach)
+        except (ValueError, KeyError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        rd = out["reach_drop"]
+        sl = max(out["slide_after_m"].values() or [0.0])
+        self.report({"INFO"}, "Feet locked: slide left %.1f cm, hips down up to %.1f cm"
+                    % (100 * sl, 100 * rd.get("max_m", 0.0)))
         return {"FINISHED"}
 
 
@@ -635,6 +828,7 @@ class CL_PT_panel(bpy.types.Panel):
         col.prop(context.scene, "cascadeur_lite_keep_original")
         col.operator("cascadeur_lite.analyze", icon="VIEWZOOM")
         col.operator("cascadeur_lite.fix", icon="PHYSICS")
+        col.operator("cascadeur_lite.lock_feet", icon="SNAP_FACE")
         col.separator()
         col.label(text="6-point rig (IK/FK)")
         col.operator("cascadeur_lite.build_rig", icon="CON_KINEMATIC")
@@ -688,9 +882,14 @@ class CL_PT_panel(bpy.types.Panel):
         row.prop(p, "fall_yaw")
         row.operator("cascadeur_lite.turn_fall", text="", icon="DRIVER_ROTATIONAL_DIFFERENCE")
         col.operator("cascadeur_lite.add_point", icon="EMPTY_AXIS")
+        col.operator("cascadeur_lite.blade_block", icon="MOD_PHYSICS")
+        col.operator("cascadeur_lite.strike", icon="FORCE_FORCE")
+        col.operator("cascadeur_lite.combat_idle", icon="ARMATURE_DATA")
+        col.operator("cascadeur_lite.look_at", icon="HIDE_OFF")
+        col.operator("cascadeur_lite.ragdoll_fall", icon="PHYSICS")
 
 
-CLASSES = (CL_Props, CL_OT_import_kimodo, CL_OT_import_kimodo_glb, CL_OT_load_kimodo_npz, CL_OT_analyze, CL_OT_fix, CL_OT_build_rig, CL_OT_snap, CL_OT_spread_edit, CL_OT_bake, CL_OT_export_json, CL_OT_import_json, CL_OT_hit_reaction, CL_OT_hit_preset, CL_OT_turn_fall, CL_OT_add_point, CL_OT_export_kimodo_npz, CL_PT_panel)
+CLASSES = (CL_Props, CL_OT_import_kimodo, CL_OT_import_kimodo_glb, CL_OT_load_kimodo_npz, CL_OT_analyze, CL_OT_fix, CL_OT_build_rig, CL_OT_snap, CL_OT_spread_edit, CL_OT_bake, CL_OT_export_json, CL_OT_import_json, CL_OT_hit_reaction, CL_OT_hit_preset, CL_OT_turn_fall, CL_OT_add_point, CL_OT_blade_block, CL_OT_strike, CL_OT_look_at, CL_OT_combat_idle, CL_OT_ragdoll_fall, CL_OT_lock_feet, CL_OT_export_kimodo_npz, CL_PT_panel)
 
 
 def register():

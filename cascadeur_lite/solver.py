@@ -674,6 +674,34 @@ def analyze(context, arm, m, s):
 
 # ---------------------------------------------------------------- writing
 
+def _densify(context, arm, frames):
+    """0.16: key every frame of the range before fix() edits it. fix() reads the pose of each
+    frame after keying the frame before; with sparse keys (a pose library guard keyed on two
+    frames) the new key bent the curve and the next frame's pose already held part of the
+    change, so the hips shift added up frame after frame (1.1 m on a 30-frame guard)."""
+    ad = arm.animation_data
+    act = ad.action if ad else None
+    if act is None:
+        return
+    try:
+        fcs = list(act.fcurves)
+    except AttributeError:          # Blender 5 layered actions
+        fcs = [fc for l in act.layers for st in l.strips for cb in st.channelbags for fc in cb.fcurves]
+    if fcs and all(len(fc.keyframe_points) >= len(frames) for fc in fcs):
+        return
+    names = {fc.data_path.split('"')[1] for fc in fcs if fc.data_path.startswith("pose.bones[")}
+    snap = []
+    for f in frames:
+        context.scene.frame_set(int(f))
+        snap.append({n: arm.pose.bones[n].matrix_basis.copy() for n in names if n in arm.pose.bones})
+    for f, pose in zip(frames, snap):
+        for n, mb in pose.items():
+            pb = arm.pose.bones[n]
+            pb.matrix_basis = mb
+            _key_bone(pb, int(f))
+    context.scene.frame_set(int(frames[0]))
+
+
 def _key_bone(pb, f):
     pb.keyframe_insert("location", frame=f, group=pb.name)
     if pb.rotation_mode == "QUATERNION":
@@ -1329,10 +1357,68 @@ def fix(context, arm, m, s, info=None):
             pts = list(info["eff"][e].values())
             corr = lock_targets(pts, c, s.fade, s.height_tol * s.tol_scale,
                                 info.get("pivots", {}).get(e), fi)
+            # 0.16 (api.lock_feet): a standing foot that hangs a little above the floor is put
+            # down on it (up to s.snap m); the hips come down if the leg cannot reach
+            snap = float(getattr(s, "snap", 0.0)) * s.tol_scale
+            low = info.get("low", {}).get(e)
+            if snap > 0 and e.startswith("foot") and low is not None:
+                floor = s.floor_height * s.tol_scale
+                for a, b in contacts.intervals(c):
+                    g = float(low[a:b + 1, UP].min()) - floor
+                    # a contact that already stands still on the floor is left as it is:
+                    # the IK lock only added about 1 cm of wobble to a clean guard
+                    dev = min(float(np.linalg.norm(p_[a:b + 1, :2] - p_[a:b + 1, :2].mean(axis=0),
+                                                   axis=1).max()) for p_ in pts)
+                    if dev < 0.003 * s.tol_scale and g <= 0.003 * s.tol_scale:
+                        for t, v in list(corr.items()):
+                            if t != "_gap" and v[0] == (a, b):
+                                del corr[t]
+                        info.setdefault("kept_clean", []).append([e, int(frames[a]), int(frames[b])])
+                        continue
+                    if 0.003 * s.tol_scale < g <= snap:
+                        dz = np.array([0.0, 0.0, -g])
+                        for t, v in list(corr.items()):
+                            if t != "_gap" and v[0] == (a, b):
+                                corr[t] = (v[0], v[1] + dz)
+                        info.setdefault("put_down", {})[e] = round(max(
+                            info.get("put_down", {}).get(e, 0.0), g * s.m_per_bu), 4)
             yaw_ref = {}
             for a, b in contacts.intervals(c):
                 yaw_ref[(a, b)] = info["mats"][e][(a + b) // 2].to_quaternion()
             locks[e] = (limb, w, corr, pts[0], yaw_ref)
+
+    # 0.16 (idea from foot placement in UE's GASP): a locked foot the leg cannot reach
+    # (a stance too wide or too long for the rig: the foot hung in the air under a straight
+    # leg) brings the hips down just enough that the leg reaches it with a bend, ramped in
+    # and out over a few frames. Off in plain Fix (s.fix_reach), on in api.lock_feet.
+    drop = np.zeros(len(frames))
+    if getattr(s, "fix_reach", False) and locks:
+        reach = float(getattr(s, "reach", 0.965))
+        for e, (limb, w, corr, end_pts, _yr) in locks.items():
+            if not e.startswith("foot"):
+                continue
+            Hs = info["segs"][limb[0]][:, 0]
+            Ks = info["segs"][limb[1]][:, 0]
+            As = info["segs"][limb[2]][:, 0]
+            leg = float(np.median(np.linalg.norm(Ks - Hs, axis=1) + np.linalg.norm(As - Ks, axis=1)))
+            L = leg * reach
+            for i in range(len(frames)):
+                if w[i] <= 0 or i not in corr:
+                    continue
+                T = np.asarray(end_pts[i], float) + corr[i][1] + np.array([0.0, 0.0, shift[i, UP]])
+                H = Hs[i] + shift[i]
+                d = T - H
+                if float(np.linalg.norm(d)) <= L:
+                    continue
+                h = float(np.hypot(d[0], d[1]))
+                need = (H[UP] - T[UP]) - float(np.sqrt(max(L * L - h * h, 0.0)))
+                drop[i] = max(drop[i], min(max(need, 0.0), 0.25 * leg) * float(w[i]))
+        if drop.any():
+            drop = _smooth_lift(drop, max(2, int(round(s.fps / 10.0))))
+            on = np.nonzero(drop > 0.001 * s.tol_scale)[0]
+            info["reach_drop"] = {"max_m": round(float(drop.max()) * s.m_per_bu, 4),
+                                  "frames": [int(frames[on[0]]), int(frames[on[-1]])] if len(on) else []}
+    info["_drop"] = drop
 
     # floor on the limbs: which limbs need it, and on which frames a foot or hand that was
     # on the floor must follow the body lift back down
@@ -1349,7 +1435,8 @@ def fix(context, arm, m, s, info=None):
             low = info.get("low", {}).get(e)
             if low is None:
                 continue
-            dz = shift[:, UP]
+            # a limb goes down with the hips (reach drop), a locked one stays on its spot
+            dz = shift[:, UP] - drop * (1.0 - (np.clip(locks[e][1], 0.0, 1.0) if e in locks else 0.0))
             mid = info["segs"][limb[1]][:, 0, UP]          # knee / elbow
             end = info["segs"][limb[2]][:, 0, UP]          # ankle / wrist
             on_floor = np.minimum(low[:, UP], end) - floor < touch_tol
@@ -1397,11 +1484,12 @@ def fix(context, arm, m, s, info=None):
                           "at": int(frames[int(a_.argmax())])}
         info["floor_twist_deg"] = tws
 
+    _densify(context, arm, frames)
     for i, f in enumerate(frames):
         scene.frame_set(f)
-        if np.any(shift[i]):
+        if np.any(shift[i]) or drop[i]:
             M = hips.matrix.copy()
-            M.translation = M.translation + Winv3 @ Vector(shift[i])
+            M.translation = M.translation + Winv3 @ Vector(shift[i] - np.array([0.0, 0.0, drop[i]]))
             hips.matrix = M
             context.view_layer.update()
         _key_bone(hips, f)

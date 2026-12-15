@@ -332,6 +332,38 @@ def evaluate(doc, frames=None, clean_contacts=False):
     return res
 
 
+def orient_at(doc, frame):
+    """0.15: the "orient" of the keys (head and hand turns, see animio.orient_bone) at any
+    frame: each role's fwd and up go straight between the two keys around the frame that
+    have it (normalised), and hold before the first and after the last."""
+    tracks = {}
+    for k in sorted_keys(doc):
+        for role, o in (k.get("orient") or {}).items():
+            if o.get("fwd"):
+                tracks.setdefault(role, []).append((float(k["frame"]), o))
+    out = {}
+    for role, tr in tracks.items():
+        if frame <= tr[0][0]:
+            o = dict(tr[0][1])
+        elif frame >= tr[-1][0]:
+            o = dict(tr[-1][1])
+        else:
+            for (fa, oa), (fb, ob) in zip(tr, tr[1:]):
+                if fa <= frame <= fb:
+                    t = (frame - fa) / max(1e-6, fb - fa)
+                    o = dict(oa if t < 0.5 else ob)
+                    for fld in ("fwd", "up"):
+                        if oa.get(fld) and ob.get(fld):
+                            v = (1 - t) * np.asarray(oa[fld], float) + t * np.asarray(ob[fld], float)
+                            n = float(np.linalg.norm(v))
+                            o[fld] = [round(float(x), 4) for x in (v / n if n > 1e-9 else np.asarray(ob[fld], float))]
+                    if "w" in oa or "w" in ob:
+                        o["w"] = (1 - t) * oa.get("w", 1.0) + t * ob.get("w", 1.0)
+                    break
+        out[role] = o
+    return out
+
+
 def _runs(mask):
     out, s = [], None
     for i, v in enumerate(mask):
@@ -519,6 +551,8 @@ def add_hitstop(doc, frame, n):
     hold = key_from_dense(dense, 0, "hitstop")
     hold["frame"] = frame + n
     hold["interp"] = "smooth"
+    if any(k.get("orient") for k in doc.get("keys") or []):
+        hold["orient"] = orient_at(doc, frame)
     d["keys"] = [k for k in d["keys"] if k["frame"] != frame + n] + [hold]
     for k in d["keys"]:
         if k["frame"] == frame:

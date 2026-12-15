@@ -285,6 +285,49 @@ assert fp2["hits"][0]["miss_cm"] - abs(fp2["hits"][0]["height_miss_cm"]) < 1.0, 
 results["points"] = {"empty": fp["hits"][0], "closest": fp2["hits"][0]}
 print("points", results["points"])
 
+# 0.15: blade_block: a blade that would go through a shield stops on its face; the arm is
+# moved by IK only around the contact, frames before it stay, after it the arm eases back
+from mathutils import Matrix as _M, Vector as _V
+hb = att.pose.bones[mR["hand_R"]]
+sc.frame_set(fi)
+Mh = att.matrix_world @ hb.matrix
+bpy.ops.mesh.primitive_cube_add(size=1)
+blade = bpy.context.active_object
+blade.name = "CL_blade_test"
+blade.matrix_world = Mh @ _M.Translation((0, 0.35, 0)) @ _M.Diagonal((0.02, 0.6, 0.05, 1))
+blade.parent, blade.parent_type, blade.parent_bone = att, "BONE", mR["hand_R"]
+blade.matrix_world = Mh @ _M.Translation((0, 0.35, 0)) @ _M.Diagonal((0.02, 0.6, 0.05, 1))
+bpy.context.view_layer.update()
+w0, t0 = api._blade_segment(att, mR, "CL_blade_test", hb)
+u = (t0 - w0).normalized()
+bpy.ops.mesh.primitive_cylinder_add(radius=0.35, depth=0.03)
+wall = bpy.context.active_object
+wall.name = "CL_wall_test"
+wall.matrix_world = _M.Translation(t0 - u * 0.15) @ u.to_track_quat("Z", "Y").to_matrix().to_4x4()
+bpy.context.view_layer.update()
+a0, b0 = max(sc.frame_start, fi - 12), fi + 12
+before = {}
+for f in range(a0, b0 + 1):
+    sc.frame_set(f)
+    before[f] = (att.matrix_world @ hb.head).copy()
+bb = api.blade_block("Rig", "CL_blade_test", "CL_wall_test", frames=(a0, b0), release=4)
+assert bb["contact_frames"] and fi in bb["contact_frames"], bb
+assert bb["max_depth_cm"] > 10 and not bb["unsolved"] and bb["left_cm"] == 0.0, bb
+fc = bb["first_contact"]
+for f in range(a0, fc):
+    sc.frame_set(f)
+    assert ((att.matrix_world @ hb.head) - before[f]).length < 1e-3, ("moved before contact", f)
+last = bb["contact_frames"][-1]
+for f in range(last + 5, b0 + 1):
+    sc.frame_set(f)
+    assert ((att.matrix_world @ hb.head) - before[f]).length < 2e-3, ("not back after release", f)
+for f in range(a0, b0 + 1):
+    sc.frame_set(f)
+    w_, t_ = api._blade_segment(att, mR, "CL_blade_test", hb)
+    assert api._shield_hit(["CL_wall_test"], w_, t_) is None, ("blade through the shield", f)
+results["blade_block"] = {k: bb[k] for k in ("contact_frames", "first_contact", "max_depth_cm", "left_cm")}
+print("blade_block", results["blade_block"])
+
 with open(os.path.join(OUT, "impact_report.json"), "w") as fh:
     json.dump(results, fh, indent=1)
 print("PASS")

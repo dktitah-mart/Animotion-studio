@@ -206,6 +206,72 @@ def test_animjson_timing_and_poses():
     assert aj.validate(bad)
 
 
+def test_strikes_phased():
+    # 0.15: phased strikes: the hand is fastest on the contact frame (or a frame before it
+    # for a cut that goes on through), the pelvis peaks earlier than the hand, there is a
+    # wind-up away from the target first, and the arm is straight from the shoulder at contact
+    from core import animjson as aj, strikes
+    for kind in strikes.KINDS:
+        d = strikes.make_strike(kind)
+        assert aj.validate(d) == [], kind
+        ev = d["events"][0]
+        C, pt = int(ev["frame"]), ev["point"]
+        fr, v = strikes.speed_profile(d, pt)
+        pk = int(fr[v.argmax()])
+        assert C - 1 <= pk <= C, (kind, pk, C)
+        assert v.max() > 4.5, (kind, v.max())
+        frh, vh = strikes.speed_profile(d, "hips")
+        assert int(frh[vh.argmax()]) < pk, kind
+        dn = aj.evaluate(d)
+        fl = list(dn["frames"])
+        A = d["phases"]["anticipation"][1]
+        hips = dn["p"]["hips"]
+        assert hips[fl.index(A)][1] > hips[0][1] + 0.04, kind          # weight back first
+        assert hips[fl.index(C)][1] < hips[0][1] - 0.2, kind           # then the lunge
+        sh = dn["p"]["shoulder_" + pt[-1]][fl.index(C)]
+        hand = dn["p"][pt][fl.index(C)]
+        assert np.linalg.norm(hand - sh) > 0.8 * d["rig"]["arm_length"], kind
+        ff = dn["p"]["foot_L"]
+        assert ff[fl.index(C)][1] < ff[0][1] - 0.25, kind                # the front foot stepped
+    big = strikes.make_strike("thrust", leg_length=1.0)
+    assert abs(big["rig"]["leg_length"] - 1.0) < 1e-9
+
+
+def test_strike_orient_and_stance():
+    from core import strikes, stance, animjson as aj
+    for kind in strikes.KINDS:
+        d = strikes.make_strike(kind)
+        hand = "hand_L" if kind == "shield_bash" else "hand_R"
+        for k in d["keys"]:
+            o = k["orient"]
+            assert abs(np.linalg.norm(o[hand]["fwd"]) - 1) < 1e-3 and "head" in o
+        if kind == "cut":       # at contact the blade crosses the swing: the edge leads
+            C = d["phases"]["contact"]
+            k = next(k for k in d["keys"] if k["frame"] == C)
+            V = np.array(strikes._SPEC["cut"]["contact_dir"], float)
+            V /= np.linalg.norm(V)
+            assert abs(float(np.dot(k["orient"]["hand_R"]["fwd"], V))) < 0.1
+        # orient between keys: unit and in between
+        mid = aj.orient_at({"keys": d["keys"][::5]}, d["keys"][2]["frame"])
+        assert abs(np.linalg.norm(mid[hand]["fwd"]) - 1) < 1e-3
+    lib = aj.load(os.path.join(os.path.dirname(__file__), "..", "cascadeur_lite", "examples",
+                               "poses_legionary.json"))
+    g = lib["poses"]["guard"]
+    pl = stance.plant(g)
+    for s_ in "LR":
+        assert abs(pl["p"]["foot_" + s_][2] - stance.SOLE) < 1e-6
+    assert pl["_drop"] > 0.02           # the library guard's rear leg could not reach the floor
+    out = stance.make_idle(g, 1, 60, react_at=30)
+    ks = out["keys"]
+    hz = [k["p"]["hips"][2] for k in ks[:28]]
+    assert max(hz) - min(hz) > 0.004    # it moves
+    for s_ in "LR":                     # feet never move
+        assert len({tuple(k["p"]["foot_" + s_]) for k in ks}) == 1
+    assert ks[-1]["p"]["hand_L"][1] < ks[20]["p"]["hand_L"][1] - 0.05   # the shield goes forward
+    doc = stance.idle_doc(g, 1, 40, react_at=20, leg_length=0.95)
+    assert not aj.validate(doc)
+
+
 def test_impact_reaction_modes():
     from core import animjson as aj, impact
     root = os.path.join(os.path.dirname(__file__), "..")
@@ -232,6 +298,57 @@ def test_impact_reaction_modes():
     i1 = impact.impulse(att, dict(ev, kind="thrust"), 80, 1.0)
     i2 = impact.impulse(att, dict(ev, kind="thrust"), 80, 2.0)
     assert abs(i2["impulse_Ns"] / i1["impulse_Ns"] - 2.0) < 1e-6
+
+
+def _stand_speed(doc):
+    from core import animjson as aj
+    """Largest foot speed (m/s) on frames where the clip says the foot stands."""
+    dn = aj.evaluate(doc)
+    masks = aj.contact_masks(doc, dn["frames"])
+    worst = 0.0
+    for e in ("foot_L", "foot_R"):
+        v = np.linalg.norm(np.diff(dn["p"][e], axis=0), axis=1) * 30.0
+        m = masks.get(e)
+        if m is None:
+            continue
+        for i in range(len(v)):
+            if m[i] and m[i + 1]:
+                worst = max(worst, float(v[i]))
+    return worst
+
+
+def _template(kind):
+    import json
+    ex = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cascadeur_lite", "examples")
+    return json.load(open(os.path.join(ex, "strike_%s.json" % kind)))
+
+
+def test_016_lock_stitch_warp():
+    from core import footlock, stitch, warp, animjson as aj
+    t, c = _template("thrust"), _template("cut")
+    # foot locking keeps standing feet still and the doc valid
+    d, rep = footlock.lock_feet(t)
+    aj.validate(d)
+    assert _stand_speed(d) < 0.02
+    assert rep["hips_drop_m"] < 0.08
+    # stitching finds the join late in the first clip and early in the second
+    s, info = stitch.stitch(t, c)
+    aj.validate(s)
+    nt = len(aj.evaluate(t)["frames"])
+    assert info["exit"] >= 0.5 * nt and info["cost"] < 0.5
+    assert _stand_speed(s) < 0.02
+    dn = aj.evaluate(s)
+    hv = np.linalg.norm(np.diff(dn["p"]["hips"], axis=0), axis=1) * 30.0
+    assert hv.max() < 3.0                      # no jump of the hips at the seam
+    # warping puts the hand at the asked distance and angle, feet stay planted
+    fr = list(aj.evaluate(t)["frames"])
+    for dist, ang in ((1.4, 30.0), (0.9, -30.0)):
+        w, r = warp.warp(t, distance=dist, angle_deg=ang)
+        aj.validate(w)
+        assert abs(r["distance_to_m"] - dist) < 1e-3
+        assert _stand_speed(w) < 0.02
+        assert r["hips_drop_m"] < 0.08
+        assert abs(r["stance_change_m"]) < 0.05
 
 
 if __name__ == "__main__":

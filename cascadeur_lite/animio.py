@@ -44,6 +44,98 @@ def _set_world(arm, pb, Mw):
     pb.matrix = arm.matrix_world.inverted() @ Mw
 
 
+GRIP_TILT = 25.0     # the handle runs across the palm from the heel to the index base
+
+
+def grip_axes(arm, pb, side):
+    """Hand-local axes of a fist grip: (fist, thumb, back, blade). fist: the bone's own Y
+    (wrist -> knuckles); thumb: across the knuckles from the little finger to the index
+    (from the finger bones when the rig has them, else the bone's X); back: the back of
+    the hand; blade: where a sword held in a hammer grip points (out of the thumb side,
+    tilted GRIP_TILT degrees toward the knuckles)."""
+    k = Vector((0, 1, 0))
+    t = None
+    kids = list(pb.bone.children_recursive)
+    ix = next((b for b in kids if "index" in b.name.lower() and b.parent == pb.bone), None) \
+        or next((b for b in kids if "index" in b.name.lower()), None)
+    pk = next((b for b in kids if "pinky" in b.name.lower() and b.parent == pb.bone), None) \
+        or next((b for b in kids if ("pinky" in b.name.lower() or "little" in b.name.lower())), None)
+    if ix is not None and pk is not None:
+        Ri = pb.bone.matrix_local.inverted()
+        t = (Ri @ ix.head_local) - (Ri @ pk.head_local)
+        t = t - k * t.dot(k)
+        t = t.normalized() if t.length > 1e-5 else None
+    if t is None:
+        t = Vector((1, 0, 0)) if side == "L" else Vector((-1, 0, 0))
+    back = k.cross(t) if side == "R" else t.cross(k)
+    a = math.radians(GRIP_TILT)
+    blade = (t * math.cos(a) + k * math.sin(a)).normalized()
+    return k, t, back.normalized(), blade
+
+
+def _orient_refs(arm, pb, role, ref="fist"):
+    """Bone-local reference axes (fwd, up) for "orient". head: the face (the character's
+    rest forward, -Y of the armature) and up. hand, ref "fist": the knuckles (the bone's Y)
+    and the back of the hand. hand, ref "blade": a sword held in a hammer grip (see
+    grip_axes) and the back of the hand."""
+    if role == "head":
+        Rr = (arm.matrix_world @ pb.bone.matrix_local).to_3x3()
+        Ri = Rr.inverted()
+        A = arm.matrix_world.to_3x3()
+        f = (Ri @ (A @ Vector((0, -1, 0)))).normalized()
+        u = Ri @ (A @ Vector((0, 0, 1))).normalized()
+    else:
+        k, t, back, blade = grip_axes(arm, pb, role[-1])
+        f = blade if ref == "blade" else k
+        u = back
+    u = (u - f * u.dot(f))
+    if u.length < 1e-4:
+        u = Vector((1, 0, 0)) - f * f.x
+    return f, u.normalized()
+
+
+def orient_bone(arm, m, role, fwd, up=None, weight=1.0, ref="fist", wrist_limit=70.0):
+    """0.15: turn a head or hand bone (role "head", "hand_L", "hand_R") so its reference
+    forward points along world fwd and its up as close to world up as it can: the face for
+    the head; for a hand, ref "fist" the knuckles and the back of the hand, ref "blade" a
+    sword in a hammer grip and the back of the hand (see _orient_refs). up None keeps the
+    bone's own roll (a pure swing). weight < 1 blends from the current turn. A hand never
+    bends more than wrist_limit degrees off its forearm (the turn is pulled back toward the
+    forearm, the twist is kept). Returns the pose bone."""
+    pb = _pb(arm, m, role)
+    if pb is None:
+        return None
+    fwd = Vector(fwd).normalized()
+    Mw = _world(arm, pb)
+    R0 = Mw.to_3x3().normalized()
+    f_ref, u_ref = _orient_refs(arm, pb, role, ref)
+    if up is None:
+        cur = (R0 @ f_ref).normalized()
+        Rn = cur.rotation_difference(fwd).to_matrix() @ R0
+    else:
+        u = Vector(up)
+        u = u - fwd * u.dot(fwd)
+        if u.length < 1e-4:
+            u = (R0 @ u_ref) - fwd * (R0 @ u_ref).dot(fwd)
+        u.normalize()
+        L = Matrix((f_ref, u_ref, f_ref.cross(u_ref))).transposed()
+        D = Matrix((fwd, u, fwd.cross(u))).transposed()
+        Rn = D @ L.transposed()
+    q0 = R0.to_quaternion()
+    q = q0.slerp(Rn.to_quaternion(), max(0.0, min(1.0, float(weight))))
+    if role != "head" and wrist_limit and pb.parent is not None:
+        fa = (arm.matrix_world.to_3x3() @ (pb.parent.matrix.to_3x3() @ Vector((0, 1, 0)))).normalized()
+        kn = (q.to_matrix() @ Vector((0, 1, 0))).normalized()
+        ang = math.degrees(kn.angle(fa, 0.0))
+        if ang > wrist_limit:
+            ax = kn.cross(fa)
+            if ax.length > 1e-6:
+                from mathutils import Quaternion
+                q = Quaternion(ax.normalized(), math.radians(ang - wrist_limit)) @ q
+    _set_world(arm, pb, Matrix.LocRotScale(Mw.translation, q, Mw.to_scale()))
+    return pb
+
+
 def leg_length(arm, m):
     b = arm.data.bones
     n = [m.get("thigh_L"), m.get("shin_L")]
@@ -248,11 +340,55 @@ def read_events(scene, a, b):
 
 def _forward(arm, hips):
     """World forward of the character (rest faces -Y), flattened."""
-    R = (arm.matrix_world @ hips.matrix).to_3x3() @ \
-        (arm.matrix_world @ hips.bone.matrix_local).to_3x3().inverted()
+    # 0.15: rest faces -Y in the armature's own space; the object's own turn is applied
+    # once (it was cancelled before, so a turned armature got its forward from the
+    # unturned one: a fall on a character turned 180 degrees bent its knees backwards)
+    R = (arm.matrix_world @ hips.matrix).to_3x3() @ hips.bone.matrix_local.to_3x3().inverted()
     f = R @ Vector((0, -1, 0))
     f.z = 0
     return f.normalized() if f.length > 1e-6 else Vector((0, -1, 0))
+
+
+KNEE_BACK_DOT = -0.25   # 0.15: a leg pole this far behind the pelvis is a knee bent backwards
+_KNEE_FIXES = []        # (limb, frame) of each pole turned to the front, for reports
+
+
+def _knee_front(arm, hips, limb, H, T, pole):
+    """0.15: a knee cannot bend backwards. A key's leg pole that puts the knee behind the
+    pelvis (its forward, in 3D, so a lying body works too), or on the hip-ankle line (no
+    bend direction at all), is mirrored to the front across that line; the knee and the
+    foot then turned 180 degrees and spun through the frames between keys (gladius_thrust's
+    rear leg: toe pointing back, the foot swinging to hip height in between)."""
+    if pole is None or hips is None or not limb.startswith("leg"):
+        return pole
+    # 0.15: rest faces -Y in the armature's own space; the object's own turn is applied
+    # once (it was cancelled before, so a turned armature got its forward from the
+    # unturned one: a fall on a character turned 180 degrees bent its knees backwards)
+    R = (arm.matrix_world @ hips.matrix).to_3x3() @ hips.bone.matrix_local.to_3x3().inverted()
+    fw = (R @ Vector((0, -1, 0))).normalized()
+    a = T - H
+    if a.length < 1e-6:
+        return pole
+    a_ = a.normalized()
+    v = pole - H
+    along = a_ * v.dot(a_)
+    pp = v - along
+    n = pp.length
+    if n < 0.03:
+        f2 = fw - a_ * fw.dot(a_)
+        if f2.length < 1e-6:
+            return pole
+        out = H + along + f2.normalized() * 0.5
+    elif pp.dot(fw) / n < KNEE_BACK_DOT:
+        out = H + along - pp
+    else:
+        return pole
+    _KNEE_FIXES.append((limb, bpy.context.scene.frame_current))
+    import os as _os
+    if _os.environ.get("CL_DEBUG_KNEE"):
+        print("KNEEFIX", arm.name, limb, bpy.context.scene.frame_current, "online" if n < 0.03 else "back",
+              round(n, 3), round(pp.dot(fw) / n, 2) if n > 1e-9 else None)
+    return out
 
 
 def _default_pole(limb, H, T, fwd):
@@ -514,6 +650,7 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
             T = Vector(P[end_name])
             H = W @ up_.head
             pole = Vector(POLE[limb]) if limb in POLE else None
+            pole = _knee_front(arm, hips, limb, H, T, pole)
             # only with the key's shoulder point: the clavicle is aimed from it anew every
             # frame, so a turn made for one frame does not stay on the next
             if _CLAV_REACH and limb.startswith("arm") and "shoulder_" + limb[-1] in P:
@@ -552,6 +689,14 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
         if end_name in P or end_name in Q:
             touched.append(end_)
     flat_sink, on_floor = 0.0, []
+    for role, o in (key.get("orient") or {}).items():
+        # 0.15: hand and head turns ({"fwd": [x, y, z], "up": [x, y, z] or absent, "w": 1})
+        if role in ("head", "hand_L", "hand_R") and o.get("fwd"):
+            pb_ = orient_bone(arm, m, role, o["fwd"], o.get("up"), o.get("w", 1.0),
+                              o.get("ref", "fist"), o.get("wrist_limit", 70.0))
+            if pb_ is not None:
+                context.view_layer.update()
+                touched.append(pb_)
     if floor is not None:
         # toes, knees, hands and fingers under the floor are fixed on the limb (the foot or
         # hand turns or rises, the knee or elbow bends away). Only the trunk, or a foot
@@ -646,6 +791,9 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
     if frames == "all":
         dense = aj.evaluate(doc)
         todo = [(int(round(f)), aj.key_from_dense(dense, i)) for i, f in enumerate(dense["frames"])]
+        if any(k.get("orient") for k in doc.get("keys") or []):
+            for f, k in todo:                 # 0.15: head and hand turns go between keys too
+                k["orient"] = aj.orient_at(doc, f)
     else:
         todo = [(int(k["frame"]), k) for k in aj.sorted_keys(doc)]
     worst = {}
