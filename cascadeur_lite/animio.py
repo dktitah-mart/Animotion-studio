@@ -406,6 +406,7 @@ FLOOR_MARGIN = 0.03   # knees and elbows keep this far above the floor (joint ra
 CLAV_REACH_DEG = 12.0  # 0.14: a hand out of reach of a shorter arm turns the clavicle up to this
 CLAV_REACH_GAP = 0.06  # only for a hand this close to reach: a proportion gap, not a far target
 _CLAV_REACH = 0.0      # the limit while import_anim runs a doc made on a longer-armed rig
+_SPINE_REST = None     # 0.27: the doc's "spine_rest" offsets while import_anim runs it
 _TOE_ROLL = False       # 0.25: set by import_anim for docs with "toe_roll" (walks, transitions)
 TOE_ROLL_MAX = 60.0    # degrees the toes may bend up at push-off
 
@@ -627,7 +628,29 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
         touched.append(hips)
     chest = _pb(arm, m, "chest")
     spine = _pb(arm, m, "spine")
-    if chest is not None and "chest" in P and spine is not None and spine != chest:
+    if (_SPINE_REST and chest is not None and "chest" in P and "hips" in P
+            and spine is not None and spine != chest and hips is not None):
+        # 0.27: the spine keeps the rig's own rest curve relative to the hips and takes only
+        # the doc's turn of the hips -> chest line away from its neutral offset; the shoulder
+        # and hand points then move with the chest by where it really is
+        spine.matrix_basis = Matrix.Identity(4)
+        context.view_layer.update()
+        Dh = _world(arm, hips).to_quaternion() @ (W @ hips.bone.matrix_local).to_quaternion().inverted()
+        c0 = Dh @ Vector(_SPINE_REST["chest"])
+        v = Vector(P["chest"]) - Vector(P["hips"])
+        S = W @ spine.head
+        if c0.length > 1e-6 and v.length > 1e-6:
+            solver._rotate_about(arm, spine, S, c0.rotation_difference(v))
+            context.view_layer.update()
+        touched.append(spine)
+        dC = (W @ chest.head) - Vector(P["chest"])
+        P = dict(P)
+        for n in ("shoulder_L", "shoulder_R", "hand_L", "hand_R"):
+            if n in P and n not in hold:
+                P[n] = list(Vector(P[n]) + dC)
+        if POLE:
+            POLE = {n: (list(Vector(x) + dC) if n.startswith("arm") else x) for n, x in POLE.items()}
+    elif chest is not None and "chest" in P and spine is not None and spine != chest:
         S = W @ spine.head
         C = W @ chest.head
         tgt = Vector(P["chest"])
@@ -658,7 +681,21 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
         touched.append(chest)
     head = _pb(arm, m, "head")
     neck = _pb(arm, m, "neck") or chest
-    if "head" in P and head is not None and neck is not None and neck != head:
+    if (_SPINE_REST and "head" in P and "chest" in P and head is not None and neck is not None
+            and chest is not None and neck != head and neck != chest):
+        # 0.27: the neck keeps its rest bend on the chest and takes only the doc's turn of the
+        # chest -> head line away from its neutral offset (a nod, a look)
+        neck.matrix_basis = Matrix.Identity(4)
+        context.view_layer.update()
+        Dc = _world(arm, chest).to_quaternion() @ (W @ chest.bone.matrix_local).to_quaternion().inverted()
+        h0 = Dc @ Vector(_SPINE_REST["head"])
+        v = Vector(P["head"]) - Vector(P["chest"])
+        N = W @ neck.head
+        if h0.length > 1e-6 and v.length > 1e-6:
+            solver._rotate_about(arm, neck, N, h0.rotation_difference(v))
+            context.view_layer.update()
+        touched.append(neck)
+    elif "head" in P and head is not None and neck is not None and neck != head:
         # aim the neck so the head joint points at the head point (direction only)
         N = W @ neck.head
         Hh = W @ head.head
@@ -806,9 +843,10 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
     prop = {}
     if retarget:
         doc, prop = aj.adapt_proportions(doc, proportions(arm, m))
-    global _CLAV_REACH, _TOE_ROLL
+    global _CLAV_REACH, _TOE_ROLL, _SPINE_REST
     _CLAV_REACH = 0.0
     _TOE_ROLL = bool(doc.get("toe_roll"))
+    _SPINE_REST = doc.get("spine_rest") or None
     if retarget:
         src_arm = (doc.get("rig") or {}).get("arm_length")
         dst_arm = proportions(arm, m).get("arm_length")
@@ -994,6 +1032,7 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
     solver.BEND_MEM = None
     _CLAV_REACH = 0.0
     _TOE_ROLL = False
+    _SPINE_REST = None
     if write_contacts and doc.get("contacts"):
         fr = list(range(a, b + 1))
         masks = aj.contact_masks(doc, fr)

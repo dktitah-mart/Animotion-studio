@@ -784,3 +784,23 @@ def test_026_straight_standing_leg():
     assert gait.make_walk(gait="jog")["rig"]["hip_drop"] == 0.0
     assert "hip_drop" not in gait.make_walk(stairs="up")["rig"]      # stairs: not yet
     assert tr.make_transition("stop")["rig"]["hip_drop"] == 0.0
+
+
+def test_027_arms_back_head_nod():
+    """0.27: walking, the hand swings well behind the trunk (the upper arm further back than
+    forward, checked on a rig in blender_027); the doc names the
+    neutral chest/head offsets ("spine_rest") so the rig keeps its own spine curve; the face
+    nods and rolls a little with the step instead of staying locked."""
+    import numpy as np
+    from core import gait, transitions as tr
+    d = gait.make_walk()
+    assert d["spine_rest"]["chest"] == [float(x) for x in gait.CHEST_OFF]
+    assert tr.make_transition("start")["spine_rest"] == d["spine_rest"]
+    ang = []
+    for k in d["keys"]:
+        v = np.array(k["p"]["hand_L"]) - np.array(k["p"]["shoulder_L"])
+        ang.append(np.degrees(np.arctan2(-v[1], -v[2])))
+    assert min(ang) < -18 and 8 < max(ang) < 35, (min(ang), max(ang))   # hand line; the upper arm: blender_027
+    fz = [k["orient"]["head"]["fwd"][2] for k in d["keys"]]
+    ux = [k["orient"]["head"]["up"][0] for k in d["keys"]]
+    assert 0.01 < max(fz) - min(fz) < 0.06 and max(ux) - min(ux) > 0.01, (fz, ux)

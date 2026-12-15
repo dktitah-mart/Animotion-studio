@@ -52,6 +52,10 @@ HEAD_OFF = np.array([0.0, -0.062, 0.255])
 # the head point turns forward with the chest: the neck is short, so a head point 1.5 cm
 # too far back bends it back 25 deg (the "chest out, hollow back" look)
 NECK_PITCH_WALK, NECK_PITCH_STAND = 3.0, 1.8
+# 0.27 walking: the arm's swing at the hand (centre and gain over arm_swing), the head's nod
+# (degrees at the low point of the bob) and its roll over the standing leg
+ARM_SWING_MID, ARM_SWING_GAIN = -2.0, 1.3
+HEAD_NOD_DEG, HEAD_ROLL_DEG = 2.5, 2.0
 
 
 def _ry(deg):
@@ -297,6 +301,9 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
 
     keys = []
     on_frames = {"L": [], "R": []}
+    hz_mid = 0.5 * (float(np.max(hz)) + float(np.min(hz)))
+    hz_amp = 0.5 * (float(np.max(hz)) - float(np.min(hz)))
+    nod_lag = max(1, int(round(0.05 * N)))
     for i, f in enumerate(list(range(1, N + 1)) + [N + 1]):
         u, hips, feet, g = raw[i] if f <= N else raw[0]
         for s in "LR":
@@ -325,7 +332,12 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         # head: steady, a little ahead of the chest (further forward under a load)
         # (the neck extends so the eyes stay on the road: the head goes forward, not down)
         gl = var["glance"](g)                           # a slow look around, degrees
-        p["head"] = ch + _rz(yaw_c * 0.15 + 0.3 * gl) @ _ry(-0.5 * side) @ _rx(NECK_PITCH_WALK + 0.81 * lv + 0.3 * hfwd) @ HEAD_OFF
+        # 0.27: the head nods with the step, a beat after the pelvis goes down (it rides the
+        # trunk's bob and the neck only half takes it up, so the eyes stay on the road), and
+        # rolls a little over the standing leg after the pelvis list
+        nod = HEAD_NOD_DEG * (hz_mid - hz[(i - nod_lag) % N]) / max(hz_amp, 1e-4)
+        roll_hd = HEAD_ROLL_DEG * math.sin(2 * math.pi * (u - 0.14))
+        p["head"] = ch + _rz(yaw_c * 0.15 + 0.3 * gl) @ _ry(-0.5 * side + roll_hd) @ _rx(NECK_PITCH_WALK + 0.81 * lv + 0.3 * hfwd + nod) @ HEAD_OFF
         q = {"hips": _quat(Rh), "chest": _quat(Rc)}
         for s, (fp, R, on) in feet.items():
             p["foot_" + s] = rf(fp, R) if rf else fp
@@ -357,8 +369,11 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
                 pole["arm_" + s] = elbow + _rz(yaw_c) @ np.array([lat * 2, 0.3, 0.0])
             else:
                 sw = arm_swing * var["arm"](g) * (0.5 if (s == "R" and e["spear_R"]) else 1.0)
-                phi = 4.0 + sw * c                         # + forward
-                fwd = max(phi, 0.0) / (4.0 + sw)
+                # 0.27: the arm goes further behind the trunk than in front (about 25 deg back,
+                # 15 forward at the hand; the upper arm 20 back, 8 forward, Murray 1967)
+                sw = sw * ARM_SWING_GAIN
+                phi = ARM_SWING_MID + sw * c               # + forward
+                fwd = max(phi, 0.0) / max(ARM_SWING_MID + sw, 1.0)
                 bend = 0.92 - 0.06 * fwd                   # elbow bends as the hand comes forward
                 if s == "R" and e["spear_R"]:
                     bend -= 0.07                           # carrying a pilum: elbow more bent
@@ -373,7 +388,10 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
             back = np.array([0.0, -v * g * T, zline(-v * g * T)])
             p = {k: x - back for k, x in p.items()}
             pole = {k: x - back for k, x in pole.items()}
-        look = _rz(gl) @ np.array([0.0, -1.0, -0.12 - (gnd["look_down"] if gnd else 0.0)])
+        # 0.27: the gaze is steadied, not frozen: the face keeps 60% of the nod and the roll
+        # (a head locked to one direction read as a dead head on a moving body)
+        look = _rz(gl) @ _rx(0.6 * nod) @ np.array([0.0, -1.0, -0.12 - (gnd["look_down"] if gnd else 0.0)])
+        hup = _rz(gl) @ _ry(0.6 * roll_hd) @ np.array([0.0, 0.0, 1.0])
         if gnd and gnd["slope_deg"]:
             look = _rx(-gnd["slope_deg"]) @ look
         keys.append({"frame": f, "interp": "linear",
@@ -382,7 +400,7 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
                      "q": {k: [round(float(x), 6) for x in v_] for k, v_ in q.items()},
                      "pole": {k: _r3(x) for k, x in pole.items()},
                      "orient": {"head": {"fwd": [round(float(x), 4) for x in look / np.linalg.norm(look)],
-                                         "up": [0.0, 0.0, 1.0]}}})
+                                         "up": [round(float(x), 4) for x in hup]}}})
     d = aj.new_doc(fps=fps, frame_range=(1, N + 1), leg_length=0.9, name=name)
     d["q_space"] = "rest"
     d["keys"] = keys
@@ -413,6 +431,10 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
             gout["first_step_y"] = round(-strike_ahead, 4)
         d["walk"]["ground"] = {k: (round(x, 4) if isinstance(x, float) else x) for k, x in gout.items()}
     d["rig"]["arm_length"] = al
+    # 0.27: the spine keeps the rig's own rest curve; only the turn from these neutral offsets
+    # is put on it (the chest point placed straight on a rig whose chest sits 6 cm further
+    # back tipped the lower back forward under an upright chest: a hump and a hollow)
+    d["spine_rest"] = {"chest": [float(x) for x in CHEST_OFF], "head": [float(x) for x in HEAD_OFF]}
     if e["load_kg"] > 0:
         watts = _load.pandolf(body_kg, e["load_kg"], v, 100.0 * grade if not (gnd and gnd["mode"]) else 0.0, terrain)
         d["load"] = dict(e, kit=load if isinstance(load, str) else "custom",
