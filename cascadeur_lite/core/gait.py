@@ -54,8 +54,12 @@ HEAD_OFF = np.array([0.0, -0.062, 0.255])
 NECK_PITCH_WALK, NECK_PITCH_STAND = 3.0, 1.8
 # 0.27 walking: the arm's swing at the hand (centre and gain over arm_swing), the head's nod
 # (degrees at the low point of the bob) and its roll over the standing leg
-ARM_SWING_MID, ARM_SWING_GAIN = -2.0, 1.3
+ARM_SWING_MID, ARM_SWING_GAIN = 0.0, 1.4
 HEAD_NOD_DEG, HEAD_ROLL_DEG = 2.5, 2.0
+ARM_BEND_MIN = 12.0
+ARM_BEND_BACK = 0.92
+# 0.27: the chest turns against the pelvis with the arms (was 4.5: the trunk read as stiff)
+CHEST_YAW_DEG = 7.5
 
 
 def _ry(deg):
@@ -318,7 +322,7 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         ya = var["yaw"](g)
         yaw_h = -5.0 * sp["turn"] * ya * math.cos(2 * math.pi * u)
         roll_h = -5.0 * math.sin(2 * math.pi * (u - 0.06))   # 0.25: was 3 (read as a stiff pelvis)
-        yaw_c = 4.5 * sp["turn"] * ya * math.cos(2 * math.pi * u)
+        yaw_c = CHEST_YAW_DEG * sp["turn"] * ya * math.cos(2 * math.pi * u)   # 0.27: was 4.5
         lv = lean + var["lean"](g)
         Rh = _rz(yaw_h) @ _ry(roll_h) @ _rx(0.55 * lv)          # the lean starts at the hips
         Rt = _ry(-side) @ _rx(lv)                       # trunk lean from the load
@@ -373,8 +377,10 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
                 # 15 forward at the hand; the upper arm 20 back, 8 forward, Murray 1967)
                 sw = sw * ARM_SWING_GAIN
                 phi = ARM_SWING_MID + sw * c               # + forward
-                fwd = max(phi, 0.0) / max(ARM_SWING_MID + sw, 1.0)
-                bend = 0.92 - 0.06 * fwd                   # elbow bends as the hand comes forward
+                fwd = (0.5 + 0.5 * c) ** 2                 # 0.27: smooth (max(phi, 0) had a kink)
+                # elbow bends as the hand comes forward; 0.27: over the whole swing (it was
+                # flat over the back half, so the rig's arm sat straight there and then bent)
+                bend = ARM_BEND_BACK - 0.04 * fwd - 0.03 * (1.0 + c)
                 if s == "R" and e["spear_R"]:
                     bend -= 0.07                           # carrying a pilum: elbow more bent
                 hand = sh[s] + _rz(yaw_c) @ _rx(-phi) @ np.array([lat, -0.02, -al * bend])
@@ -435,6 +441,9 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     # is put on it (the chest point placed straight on a rig whose chest sits 6 cm further
     # back tipped the lower back forward under an upright chest: a hump and a hollow)
     d["spine_rest"] = {"chest": [float(x) for x in CHEST_OFF], "head": [float(x) for x in HEAD_OFF]}
+    # 0.27: a walking elbow never locks straight (it stopped dead at 0 deg for half the step
+    # and snapped to 20 deg in a frame); it eases toward this bend instead
+    d["arm_bend_min"] = ARM_BEND_MIN
     if e["load_kg"] > 0:
         watts = _load.pandolf(body_kg, e["load_kg"], v, 100.0 * grade if not (gnd and gnd["mode"]) else 0.0, terrain)
         d["load"] = dict(e, kit=load if isinstance(load, str) else "custom",

@@ -1,5 +1,6 @@
 """0.27 checks in Blender: walking, the upper arm swings further behind the trunk than in
-front; the spine and neck keep the rig's own rest curve (no hump over a hollow back); the
+front; the elbow never locks straight and bends without a jump; the shoulders turn against
+the pelvis (right shoulder forward with the left foot); the spine and neck keep the rig's own rest curve (no hump over a hollow back); the
 head nods a little with the step instead of staying locked.
 Run: python tests/blender_027.py (bpy module) or blender -b --python ...
 Needs a humanoid GLB: CL_TEST_MODEL, else test_assets/models/mh_gaul_body.glb."""
@@ -41,21 +42,34 @@ def main():
         d = api.walk(a.name, gait=gait)["doc"]
         hb = a.pose.bones[m["head"]]
         R0 = (W @ hb.bone.matrix_local).to_quaternion().inverted()
-        ua, sp, hp = [], {r: [] for r in rest}, []
+        ua, sp, hp, el, tw = [], {r: [] for r in rest}, [], {"L": [], "R": []}, []
         for f in range(d["frame_range"][0], d["frame_range"][1]):
             sc.frame_set(f)
             for s in "LR":
                 ua.append(pitch_down((W @ a.pose.bones[m["forearm_" + s]].head)
                                      - (W @ a.pose.bones[m["upper_arm_" + s]].head)))
+            for s in "LR":
+                u = (W @ a.pose.bones[m["forearm_" + s]].head) - (W @ a.pose.bones[m["upper_arm_" + s]].head)
+                v = (W @ a.pose.bones[m["hand_" + s]].head) - (W @ a.pose.bones[m["forearm_" + s]].head)
+                el[s].append(math.degrees(u.angle(v)))
+            fl, fr = ((W @ a.pose.bones[m["foot_" + s]].head)[1] for s in "LR")
+            sl, sr = ((W @ a.pose.bones[m["upper_arm_" + s]].head)[1] for s in "LR")
+            tw.append((fr - fl, sl - sr))
             for r in rest:
                 pb = a.pose.bones[m[r]]
                 sp[r].append(pitch_up((W @ pb.tail) - (W @ pb.head)) - rest[r])
             hp.append(math.degrees(((W @ hb.matrix).to_quaternion() @ R0).to_euler("XYZ").x))
         ua = np.array(ua)
         dev = {r: round(float(np.mean(v)), 1) for r, v in sp.items()}
+        emin = min(min(v) for v in el.values())
+        estep = max(float(np.max(np.abs(np.diff(v)))) for v in el.values())
+        tw = np.array(tw)
         out[gait] = (round(float(ua.min()), 1), round(float(ua.max()), 1), dev,
-                     round(float(max(hp) - min(hp)), 1))
-        assert ua.min() < -15.0, (gait, ua.min())                 # the arm goes behind
+                     round(float(max(hp) - min(hp)), 1), round(emin, 1), round(estep, 1),
+                     round(float(np.corrcoef(tw[:, 0], tw[:, 1])[0, 1]), 2))
+        assert ua.min() < -24.0, (gait, ua.min())                 # the arm goes well behind
+        assert emin > 12.0 and estep < 9.0, (gait, emin, estep)   # no lock, no click
+        assert np.corrcoef(tw[:, 0], tw[:, 1])[0, 1] > 0.8        # right shoulder with left foot
         assert 3.0 < ua.max() < -ua.min(), (gait, ua.max())       # less in front than behind
         # the lower back keeps its rest pitch (0.26: tipped 11 deg forward under an upright
         # chest); the chest and neck stay near theirs (the walk's lean is a few degrees)

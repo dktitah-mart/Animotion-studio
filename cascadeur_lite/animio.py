@@ -407,6 +407,7 @@ CLAV_REACH_DEG = 12.0  # 0.14: a hand out of reach of a shorter arm turns the cl
 CLAV_REACH_GAP = 0.06  # only for a hand this close to reach: a proportion gap, not a far target
 _CLAV_REACH = 0.0      # the limit while import_anim runs a doc made on a longer-armed rig
 _SPINE_REST = None     # 0.27: the doc's "spine_rest" offsets while import_anim runs it
+_ARM_BEND_MIN = None   # 0.27: the doc's "arm_bend_min" (degrees) while import_anim runs it
 _TOE_ROLL = False       # 0.25: set by import_anim for docs with "toe_roll" (walks, transitions)
 TOE_ROLL_MAX = 60.0    # degrees the toes may bend up at push-off
 
@@ -742,7 +743,8 @@ def apply_pose(context, arm, m, key, frame=None, insert_keys=True, floor=None, _
                                fallback_pole=_default_pole(limb, H, T, fwd),
                                floor=None if floor is None else floor + FLOOR_MARGIN,
                                reach_soft=soft_arms if limb.startswith("arm") else None,
-                               floor_turn=(floor_turns or {}).get(lo_.name))
+                               floor_turn=(floor_turns or {}).get(lo_.name),
+                               bend_min=_ARM_BEND_MIN if limb.startswith("arm") else None)
             reach[end_name] = float(((W @ end_.head) - T).length)
             touched += [up_, lo_]
         if end_name not in Q and end_name in turn:
@@ -843,10 +845,11 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
     prop = {}
     if retarget:
         doc, prop = aj.adapt_proportions(doc, proportions(arm, m))
-    global _CLAV_REACH, _TOE_ROLL, _SPINE_REST
+    global _CLAV_REACH, _TOE_ROLL, _SPINE_REST, _ARM_BEND_MIN
     _CLAV_REACH = 0.0
     _TOE_ROLL = bool(doc.get("toe_roll"))
     _SPINE_REST = doc.get("spine_rest") or None
+    _ARM_BEND_MIN = doc.get("arm_bend_min") or None
     if retarget:
         src_arm = (doc.get("rig") or {}).get("arm_length")
         dst_arm = proportions(arm, m).get("arm_length")
@@ -1033,6 +1036,7 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
     _CLAV_REACH = 0.0
     _TOE_ROLL = False
     _SPINE_REST = None
+    _ARM_BEND_MIN = None
     if write_contacts and doc.get("contacts"):
         fr = list(range(a, b + 1))
         masks = aj.contact_masks(doc, fr)

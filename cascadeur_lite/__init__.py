@@ -79,6 +79,8 @@ v0.26: walking on a straightening standing leg (knee about 8 degrees at mid-stan
 level with the hip joints (rig hip_drop 0) and a pelvis up to 0.991 of the leg.
 v0.27: walking arms swing further back than forward; the spine and neck keep the rig's rest
 curve ("spine_rest"); the head nods and rolls a little with the step.
+v0.27.1: the walking elbow never locks straight ("arm_bend_min"), the arm goes further back,
+the chest turns more against the pelvis.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

@@ -900,7 +900,8 @@ def _hinge_pose(context, arm, upper, lower, end, H, K, A, K_new, A_new, hl):
 
 
 def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_pole=None,
-                soft=False, floor=None, twist=0.0, reach_soft=None, floor_turn=None):
+                soft=False, floor=None, twist=0.0, reach_soft=None, floor_turn=None,
+                bend_min=None):
     """Analytic two-bone IK in world space, written as FK rotations.
 
     Keeps the current bend plane (knee/elbow direction) and bone twist,
@@ -917,6 +918,9 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
     reach_soft: (0.11) from this share of the full length on the limb straightens gradually
     whatever the animation had, and never quite fully: near full reach a centimetre of
     target movement bent or straightened the elbow 10-45 degrees in one frame.
+    bend_min: (0.27) the least bend of the knee/elbow, degrees: from 3% of the length short of
+    that reach the limb straightens gradually and stops at it (a walking arm locked straight
+    for half the step and snapped bent: the elbow "click").
     floor_turn: (0.11.1) turn the bend plane at least this far (radians, signed as the floor
     turn) when the floor turn is not larger already; import_anim plans it over frames so
     the knee/elbow starts turning away from the floor a few frames before it reaches it.
@@ -930,7 +934,7 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
         # twist) swing through angles neither end has: the hand release clicked 16-18 deg.
         b0 = (upper.matrix_basis.copy(), lower.matrix_basis.copy())
         two_bone_ik(context, arm, upper, lower, end, target, 1.0, pole, fallback_pole,
-                    soft, floor, twist, reach_soft, floor_turn)
+                    soft, floor, twist, reach_soft, floor_turn, bend_min)
         for pb, m0 in zip((upper, lower), b0):
             q = m0.to_quaternion().slerp(pb.matrix_basis.to_quaternion(), float(w))
             loc = m0.translation.lerp(pb.matrix_basis.translation, float(w))
@@ -957,6 +961,11 @@ def two_bone_ik(context, arm, upper, lower, end, target, w, pole=None, fallback_
     if reach_soft is not None:
         ls, le = float(reach_soft) * L, L
         if d > ls and le > ls:
+            d = ls + (le - ls) * (1.0 - np.exp(-(d - ls) / (le - ls)))
+    if bend_min:
+        le = (l1 * l1 + l2 * l2 + 2 * l1 * l2 * float(np.cos(np.radians(float(bend_min))))) ** 0.5
+        ls = le - 0.03 * L
+        if d > ls:
             d = ls + (le - ls) * (1.0 - np.exp(-(d - ls) / (le - ls)))
     d = min(max(d, abs(l1 - l2) + 1e-5), L - 1e-5)
     u = d_vec.normalized()

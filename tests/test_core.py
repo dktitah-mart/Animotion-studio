@@ -796,6 +796,8 @@ def test_027_arms_back_head_nod():
     d = gait.make_walk()
     assert d["spine_rest"]["chest"] == [float(x) for x in gait.CHEST_OFF]
     assert tr.make_transition("start")["spine_rest"] == d["spine_rest"]
+    assert d["arm_bend_min"] >= 10 and tr.make_transition("stop")["arm_bend_min"] == d["arm_bend_min"]
+    assert gait.CHEST_YAW_DEG >= 7.0           # the chest turns against the pelvis (was 4.5)
     ang = []
     for k in d["keys"]:
         v = np.array(k["p"]["hand_L"]) - np.array(k["p"]["shoulder_L"])

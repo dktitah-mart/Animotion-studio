@@ -474,6 +474,8 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
     d["rig"]["hip_drop"] = 0.0                    # 0.26: as in the walk (hips level with the hip joints)
     if steady.get("spine_rest"):
         d["spine_rest"] = steady["spine_rest"]    # 0.27: the rig's own spine curve, as in the walk
+    if steady.get("arm_bend_min"):
+        d["arm_bend_min"] = steady["arm_bend_min"]
     step_len = []
     allst = sorted([(e_[0], s, e_[2]) for s in "LR" for e_ in steps[s] if e_[0] is not None], key=lambda x: x[0])
     for (ta_, sa, pa), (tb_, sb, pb) in zip(allst, allst[1:]):
