@@ -397,8 +397,70 @@ def _foot_fit(arm, m, k0):
     return (round(bf, 4), round(ah, 4), round(th, 4))
 
 
+
+_FINGERS = ("Index", "Middle", "Ring", "Pinky", "Thumb")
+
+
+def hand_curl(armature=None, amount=0.6, frames=None, sides="LR"):
+    """0.33: curl the fingers into a loose fist (amount 0 = the rest hand, 1 = a closed
+    fist), keyed on `frames` (default: the scene range ends). Finds finger bones by name
+    (Index, Middle, Ring, Pinky, Thumb with 1/2/3, Left/Right or _l/_r), bends each joint
+    toward the palm: the palm normal is taken from the hand to the index and pinky roots,
+    so it works whatever the bones' roll. The thumb bends half as much. A rig with no
+    finger bones is left as it is. Returns the number of bones keyed."""
+    from mathutils import Quaternion, Vector
+    arm = _armature(armature)
+    bones = arm.data.bones
+    if frames is None:
+        sc = bpy.context.scene
+        frames = (sc.frame_start, sc.frame_end)
+    n = 0
+    for s in sides:
+        side = ("Left", "_l", ".l", "_L", ".L") if s == "L" else ("Right", "_r", ".r", "_R", ".R")
+
+        def find(fg, j):
+            for b in bones:
+                nm = b.name
+                if fg.lower() in nm.lower() and nm.endswith(str(j)) and any(t in nm for t in side):
+                    return b
+            return None
+        i1, p1 = find("Index", 1), find("Pinky", 1)
+        if i1 is None or p1 is None or i1.parent is None:
+            continue
+        hand = i1.parent
+        while hand.parent is not None and "hand" not in hand.name.lower():
+            hand = hand.parent
+        h0 = hand.head_local
+        fwd = ((i1.head_local + p1.head_local) * 0.5 - h0).normalized()
+        across = (i1.head_local - p1.head_local).normalized()
+        palm = fwd.cross(across).normalized()      # palm side for a left hand
+        if s == "R":
+            palm = -palm
+        for fg in _FINGERS:
+            for j in (1, 2, 3):
+                b = find(fg, j)
+                if b is None:
+                    continue
+                d = (b.tail_local - b.head_local).normalized()
+                ax = d.cross(palm)                  # turns the bone's tip toward the palm
+                if ax.length < 1e-6:
+                    continue
+                ax.normalize()
+                ang = math.radians((55.0 if j == 1 else 70.0 if j == 2 else 45.0) * amount)
+                if fg == "Thumb":
+                    ang *= 0.45
+                loc = b.matrix_local.to_3x3().inverted() @ ax
+                pb = arm.pose.bones[b.name]
+                pb.rotation_mode = "QUATERNION"
+                pb.rotation_quaternion = Quaternion(loc.normalized(), ang)
+                for f in frames:
+                    pb.keyframe_insert("rotation_quaternion", frame=f)
+                n += 1
+    return n
+
+
 def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, import_anim=True,
-         overlap=0.0, props=False, prop_objects=None, **kw):
+         overlap=0.0, props=False, prop_objects=None, fist=None, **kw):
     """0.17: a relaxed walk cycle (core/gait.py): heel-to-toe foot roll, pelvis bob, sway and
     turn, chest counter-turn, arm swing, level head. Fitted to the armature's leg and arms.
     in_place=True: the game clip (move the character at doc["walk"]["speed_mps"]); False:
@@ -420,6 +482,7 @@ def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, impor
     foot=None turns that off, foot=(ball_fwd, ankle_h, toe_h) in template units sets it.
     0.28: live = liveliness sliders (core/live.py): 1.3, or {"all": 1.1, "arms": 1.5, "trunk":
     1.2, "pelvis": 0.8, "head": 1.0}; api.live_variants tries several in one call.
+    0.33: fist=0..1 curls the fingers (see hand_curl); None = 0.6 for a run, 0 for a walk.
     Returns {"doc", "note", "speed_mps", "import"}."""
     from .core import gait
     arm = _armature(armature)
@@ -479,6 +542,11 @@ def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, impor
         out["import"] = import_json(doc, armature=arm.name, frames="keys")
         if doc.get("props"):
             out["props"] = bake_props(arm.name, doc, prop_objects)
+        if fist is None:                   # 0.33: running hands close into a loose fist
+            fist = 0.6 if doc["walk"].get("running") else 0.0
+        if fist:
+            out["fingers"] = hand_curl(arm.name, fist, frames=tuple(doc["frame_range"]))
+            doc["walk"]["fist"] = fist
     return out
 
 

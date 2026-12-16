@@ -382,7 +382,8 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
                 phi = -10.0 + sw * c
                 ua = 0.48 * al
                 du = _rz(yaw_c) @ _rx(-phi) @ np.array([lat * 0.5, 0.0, -1.0])
-                df = _rz(yaw_c) @ _rx(-(phi + sp["elbow"] - 6.0 * c)) @ np.array([-lat * 1.2, 0.0, -1.0])
+                # 0.33: + (was -): the elbow closes as the hand comes forward, as the note says
+                df = _rz(yaw_c) @ _rx(-(phi + sp["elbow"] + 8.0 * c)) @ np.array([-lat * 1.2, 0.0, -1.0])
                 elbow = sh[s] + ua * du / np.linalg.norm(du)
                 hand = elbow + (al - ua) * df / np.linalg.norm(df)
                 p["hand_" + s] = hand
@@ -590,7 +591,10 @@ def _speed_params(speed, gait, step_m, cycle_s):
         out.update(step_m=sm, cycle_s=2.0 * sm / v, stance_add=-0.24 - 0.03 * x, lean=4.0 + 2.0 * x,
                    arm_scale=1.45 + 0.2 * x, strike_pitch=5.0, push_pitch=44.0, lift=0.20 + 0.06 * x,
                    flat_frac=0.12, rise_frac=0.52, lift_at=0.33, lift_w=0.17, ahead=0.42,
-                   h_mid=0.915, h_low=0.845, turn=1.3, elbow=64.0, reach=REACH)
+                   # 0.33: hips 6 cm higher (the knee sat at 44 deg on landing and 62 in the
+                   # stance, a crouched run; now about 32 and 45, Novacheck 1998) and the
+                   # elbow at 95 here, which the rig's arm reads as 83 to 88 deg (it was 44)
+                   h_mid=0.975, h_low=0.905, turn=1.3, elbow=95.0, reach=REACH)
     return out
 
 
