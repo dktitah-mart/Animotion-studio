@@ -912,3 +912,31 @@ def test_windup_from_stance_single_step():
     mvR = {fr[i] for i in range(1, len(fr)) if np.linalg.norm(frr[i] - frr[i - 1]) > 1e-4}
     C = d["phases"]["contact"]
     assert not (mvL & mvR & set(range(1, C + 1)))   # never both feet moving before the hit
+
+
+def test_034_defense_moves_join_the_guard():
+    """0.34: blocks, parries, hit reactions, steps and turns start on combat_idle's first
+    frame (same pose and seed) and end on it in place; steps and turns carry the root."""
+    from core import defense, stance, animjson as aj
+    lib = aj.load(os.path.join(os.path.dirname(__file__), "..", "cascadeur_lite", "examples", "poses_legionary.json"))
+    pz = lib["poses"]["guard"]
+    idle = stance.idle_doc(pz, 1, 60, 30, (0, 0, 0), 0.0, leg_length=0.9, name="i", seed=0)["keys"][0]
+    clips = defense.all_clips(30)
+    assert len(clips) == 17
+    for nm, d in clips.items():
+        a, b = d["keys"][0], d["keys"][-1]
+        assert "head" not in a["p"]
+        for r, v in idle["p"].items():
+            assert np.linalg.norm(np.array(a["p"][r]) - v) < 1e-4, (nm, r)
+            assert np.linalg.norm(np.array(b["p"][r]) - v) < 1e-3, (nm, r)
+        for r, v in idle["pole"].items():
+            assert np.linalg.norm(np.array(a["pole"][r]) - v) < 1e-4, (nm, r)
+        for k in d["keys"]:
+            assert k["p"]["foot_L"][2] >= 0.039 and k["p"]["foot_R"][2] >= 0.039, nm
+        kind = nm.split("_")[0]
+        if kind in ("block", "parry", "hit"):
+            assert d["events"] and d["events"][0]["type"] == kind, nm
+    assert clips["step_left"]["root_end"][:2] == [0.32, 0.0]
+    assert clips["step_back"]["root_end"][:2] == [0.0, 0.32]
+    assert abs(clips["turn_left"]["root_end"][2] - 90) < 1e-6
+    assert any(k.get("q") for k in clips["turn_right"]["keys"])

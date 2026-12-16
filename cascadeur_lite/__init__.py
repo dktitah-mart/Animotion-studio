@@ -100,6 +100,8 @@ v0.32: the unloaded walk checked against a side-on reference: longer step, stron
 v0.32.1: the swing knee folds to about 56 deg again (the foot drops only after that).
 v0.32.2: the walk is back to 0.31 (it read livelier).
 v0.33: the easy run (gait="jog"): hips higher (knee 32 deg on landing), elbows near 90, loose fists (api.hand_curl).
+v0.34: combat_move: shield blocks, sword parries and hit reactions by direction, steps and turns in
+       the line, each from the combat guard and back to it (core/defense.py, api.import_move).
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

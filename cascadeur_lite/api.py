@@ -17,6 +17,7 @@ needs no Blender: cascadeur_lite/core/animjson.py, also as a CLI:
 (run from the cascadeur_lite folder).
 """
 import math
+import copy
 import os
 
 import bpy
@@ -858,6 +859,70 @@ def combat_idle(armature=None, frames=(1, 60), pose="guard", library=None, root=
     if import_anim:
         out["import"] = import_json(doc, armature=arm.name, frames="keys")
     return out
+
+
+
+def combat_move(kind, direction="front", armature=None, in_place=True, pose="guard", library=None,
+                seed=0, import_anim=True, **kw):
+    """0.34: defence, hit reactions and moves in the line (core/defense.py), each from the
+    combat guard and back to it (frame 1 and the last frame equal combat_idle's frame 1 with
+    the same pose and seed, so the engine blend at both joins can be 1-3 frames).
+      kind "block":  direction front | high | left | right (shield)
+      kind "parry":  front | high | right (sword)
+      kind "hit":    front | back | left | right (a blow from there gets through)
+      kind "step":   left | right | back | forward (dist= metres, 0.32 on a 0.9 m leg)
+      kind "turn":   left | right (angle= degrees, 90)
+    doc["events"][0]["frame"]: the frame the blow lands (block, parry, hit). Steps and turns
+    with in_place=True keep the body on the spot: doc["root"] per key and doc["root_end"]
+    ([x, y, yaw_deg]) move and turn the character. strength= scales a blow.
+    Returns {"doc", "note", "import"}."""
+    from .core import defense
+    arm = _armature(armature)
+    m = _map(arm)
+    lib = aj.load(library if library is not None else BUNDLED_POSES)
+    doc = defense.make(kind, direction, fps=bpy.context.scene.render.fps, pose=lib["poses"][pose],
+                       seed=seed, in_place=in_place, leg_length=animio.leg_length(arm, m), **kw)
+    out = {"doc": doc, "note": doc["note"]}
+    if import_anim:
+        bpy.context.scene.frame_end = max(bpy.context.scene.frame_end, doc["frame_range"][1])
+        out["import"] = import_move(doc, arm.name)
+    return out
+
+
+def import_move(doc_or_path, armature=None):
+    """0.34: import a combat_move doc (or several chained, see defense.chain): a turned hand
+    (the blade of a parry) or head (a hit's whip) is solved at full weight and then eased in
+    and out against the guard's own turn of that bone (its rest turn, as combat_idle leaves
+    it), so it comes back exactly and nothing of it sticks after the move."""
+    doc = _doc(doc_or_path)
+    arm = _armature(armature)
+    m = _map(arm)
+    roles = {r for k in doc["keys"] for r in (k.get("orient") or {})}
+    if not roles:
+        return import_json(doc, armature=arm.name, frames="keys")
+    full = copy.deepcopy(doc)
+    for k in full["keys"]:
+        for o in (k.get("orient") or {}).values():
+            o["w"] = 1.0
+    res = import_json(full, armature=arm.name, frames="keys")
+    from mathutils import Quaternion
+    sc = bpy.context.scene
+    for r in roles:
+        pb = arm.pose.bones.get(m.get(r) or "")
+        if pb is None:
+            continue
+        got = {}
+        for k in doc["keys"]:
+            f = int(k["frame"])
+            sc.frame_set(f)
+            got[f] = (pb.rotation_quaternion.copy(),
+                      float(((k.get("orient") or {}).get(r) or {}).get("w", 0.0)))
+        pb.rotation_mode = "QUATERNION"
+        for f, (q, w) in got.items():
+            pb.rotation_quaternion = Quaternion((1, 0, 0, 0)).slerp(q, max(0.0, min(1.0, w)))
+            pb.keyframe_insert("rotation_quaternion", frame=f)
+    sc.frame_set(doc["frame_range"][0])
+    return res
 
 
 def ragdoll_fall(armature=None, start="auto", end=None, settle=1.5, floor=None, share=0.55,
