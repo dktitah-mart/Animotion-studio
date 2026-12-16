@@ -175,12 +175,7 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
         if e:
             f_["strike_pitch"] *= e["strike_pitch_scale"]
             f_["push_pitch"] += e["push_pitch_add"]
-        # 0.32: the light walk's stronger push, earlier heel rise and low swing (gait.make_walk)
-        f_["push_pitch"] += _gait.LIGHT_PUSH * light
-        f_["rise_at"] += _gait.LIGHT_RISE * light
-        f_["skim"] = _gait.LIGHT_SKIM * light
         return f_
-    light = steady["walk"].get("light", 0.0)
     fk = _fk(sp, stance_f)
     T1, v1 = T, v0
     if blend:
@@ -387,9 +382,7 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
             d = ankle - hj
             horiz = math.hypot(d[0], d[1])
             L = 0.9 * sp.get("reach", _gait.REACH)
-            # (0.32: and a foot far ahead or behind just over the ground: the light walk's raised
-            # pelvis at the strike over-reached it in a turn that ends on the level)
-            if on or p[2] < zg(p[0], p[1]) + _gait.SOLE + (0.12 if horiz > 0.3 else 0.03):
+            if on or p[2] < zg(p[0], p[1]) + _gait.SOLE + 0.03:
                 z = min(z, ankle[2] + math.sqrt(max(L * L - horiz * horiz, 0.0)))
         hz.append(z)
     hz = np.array(hz)
