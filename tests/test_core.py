@@ -940,3 +940,33 @@ def test_034_defense_moves_join_the_guard():
     assert clips["step_back"]["root_end"][:2] == [0.0, 0.32]
     assert abs(clips["turn_left"]["root_end"][2] - 90) < 1e-6
     assert any(k.get("q") for k in clips["turn_right"]["keys"])
+
+
+def test_035_lively_moves_and_variants():
+    """0.35: the moves are livelier (weight, breath, follow-through) and come in variants with
+    their own pace, delay and reach; every one still starts and ends on the guard."""
+    from core import defense, stance, animjson as aj
+    lib = aj.load(os.path.join(os.path.dirname(__file__), "..", "cascadeur_lite", "examples", "poses_legionary.json"))
+    pz = lib["poses"]["guard"]
+    idle = stance.idle_doc(pz, 1, 60, 30, (0, 0, 0), 0.0, leg_length=0.9, name="i", seed=0)["keys"][0]
+    clips = defense.all_clips(30, variants=(0, 1, 2))
+    assert len(clips) == 51
+    for nm, d in clips.items():
+        a, b = d["keys"][0], d["keys"][-1]
+        for r, v in idle["p"].items():
+            assert np.linalg.norm(np.array(a["p"][r]) - v) < 1e-4, (nm, r)
+            assert np.linalg.norm(np.array(b["p"][r]) - v) < 2e-3, (nm, r)
+    # the variants differ in length and timing, steps keep their distance, turns their angle
+    lens = {len(clips[f"block_front{s}"]["keys"]) for s in ("", "_v1", "_v2")}
+    assert len(lens) > 1
+    assert clips["step_left_v2"]["root_end"][:2] == [0.32, 0.0]
+    assert abs(clips["turn_right_v1"]["root_end"][2] + 90) < 1e-6
+    ev = [clips[f"hit_front{s}"]["events"][0]["frame"] for s in ("", "_v1", "_v2")]
+    assert len(set(ev)) > 1
+    # live=0: no weight, breath or lag on top of the move; the default adds some
+    still = defense.make("step", "left", live=0)
+    lively = defense.make("step", "left")
+    dh = max(np.linalg.norm(np.subtract(x["p"]["hips"], y["p"]["hips"])) for x, y in zip(still["keys"], lively["keys"]))
+    assert 0.015 < dh < 0.06
+    assert lively.get("live") is None and defense.make("block", "front", live=1.5)["live"]["pelvis"] == 1.5
+    assert clips["block_high_v1"]["variant"]["n"] == 1 and clips["block_high_v1"]["name"] == "block_high_v1"

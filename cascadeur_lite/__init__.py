@@ -102,6 +102,9 @@ v0.32.2: the walk is back to 0.31 (it read livelier).
 v0.33: the easy run (gait="jog"): hips higher (knee 32 deg on landing), elbows near 90, loose fists (api.hand_curl).
 v0.34: combat_move: shield blocks, sword parries and hit reactions by direction, steps and turns in
        the line, each from the combat guard and back to it (core/defense.py, api.import_move).
+v0.35: the combat moves come alive (live= sliders: weight onto the standing foot, the sink and
+       spring after a blow, the breath it costs, hands and head lagging the trunk) and come in
+       variants (variant=1, 2: own pace, delay and reach) so a line does not move as one man.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

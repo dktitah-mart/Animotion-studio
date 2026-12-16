@@ -875,6 +875,10 @@ def combat_move(kind, direction="front", armature=None, in_place=True, pose="gua
     doc["events"][0]["frame"]: the frame the blow lands (block, parry, hit). Steps and turns
     with in_place=True keep the body on the spot: doc["root"] per key and doc["root_end"]
     ([x, y, yaw_deg]) move and turn the character. strength= scales a blow.
+    0.35: live= (a number or {"all","arms","trunk","pelvis","head"}) sets how alive the move
+    is: the weight, the breath, the hands' and head's lag; give combat_idle the same trunk and
+    pelvis for an exact join. variant=1, 2, ...: another take for the next man in the line
+    (own pace, delay, reach), same guard at both ends.
     Returns {"doc", "note", "import"}."""
     from .core import defense
     arm = _armature(armature)

@@ -22,6 +22,8 @@ Line moves (formation):
 in_place=True removes the root motion like the walk transitions: doc["root"] holds, per
 key, [x, y, yaw_deg] of the root in the world; doc["root_end"] is the last one.
 Root space faces -Y, +X is the fighter's left, metres for a 0.9 m leg (scaled to the rig).
+0.35: live= (core/live.py) lays weight, breath and follow-through over every move, and
+variant=1, 2, ... gives a take with its own pace, delay and reach (see make and _vary).
 """
 import copy
 import math
@@ -195,13 +197,56 @@ def _turn(direction, angle=90.0):
 
 # ------------------------------------------------------------------ build
 
+def _vary(mv, kind, variant):
+    """0.35: variant 1, 2, ... of a move for a line that should not move as one man: its own
+    pace (time x0.9..1.1), a later or earlier answer (up to 60 ms), its own reach (blows:
+    x0.88..1.12, each limb a little apart). Variant 0 is the tuned move. Steps keep their
+    distance and turns their angle, so the line keeps its spacing."""
+    if not variant:
+        return mv, 1.0, 0.0
+    rng = np.random.default_rng(7919 * int(variant) + 13)
+    ts = float(rng.uniform(0.9, 1.1))
+    delay = float(rng.uniform(0.0, 0.06 if mv["hit"] is not None else 0.04))
+    if kind in ("block", "parry", "hit"):
+        mv = copy.deepcopy(mv)
+        amp = float(rng.uniform(0.88, 1.12))
+        jit = {e: amp * float(rng.uniform(0.93, 1.07)) for e in EFF}
+        mv["poses"] = [(t, {e: np.asarray(v, float) * jit[e] for e, v in p.items()})
+                       for t, p in mv["poses"]]
+        mv["shake"] = {e: np.asarray(v, float) * amp for e, v in mv["shake"].items()}
+    return mv, ts, delay
+
+
+def _bump(t, a, b, rise=0.12, fall=0.14):
+    """0 before a, up to 1 over `rise`, down to 0 again over `fall` ending at b."""
+    return _smooth((t - a) / rise) * (1.0 - _smooth((t - (b - fall)) / fall))
+
+
+def _settle(x):
+    """The body's answer to a weight it took: down first, a little back up past the guard,
+    dying away (x s after the event)."""
+    if x <= 0:
+        return 0.0
+    return -math.exp(-x / 0.32) * math.sin(2 * math.pi * x / 0.62)
+
+
 def make(kind, direction, fps=30, pose=None, seed=0, in_place=True, leg_length=0.9,
-         strength=1.0, dist=None, angle=90.0, name=None):
+         strength=1.0, dist=None, angle=90.0, name=None, live=None, variant=0):
     """One clip as an anim doc (world = root space, facing -Y), see the module note.
     pose: the guard (a library pose dict, default the bundled legionary "guard").
-    strength scales the blow's shake and the reaction; dist (m) the step; angle the turn."""
+    strength scales the blow's shake and the reaction; dist (m) the step; angle the turn.
+    0.35 live (core/live.py: a number or {"all","arms","trunk","pelvis","head"}; 0 = only
+    the move, no breathing guard under it): pelvis = the weight (it goes onto the standing foot before a step, the body
+    sinks into a landing and into a blow and settles back past the guard); trunk = the
+    breath it costs (the chest heaves after a blow and the arms go with it) and the guard's
+    own breathing; arms = the hands' follow-through (they lag and catch up with the body);
+    head = the head's lag. variant 1, 2, ...: see _vary (each starts and ends on the same
+    guard frame as variant 0)."""
+    from . import live as _live
+    from .secondary import _spring
     if kind not in KINDS or direction not in KINDS[kind]:
         raise ValueError(f"{kind!r} {direction!r}: one of {KINDS}")
+    LV = _live.parse(live)
     if pose is None:
         import os
         lib = aj.load(os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples",
@@ -217,9 +262,15 @@ def make(kind, direction, fps=30, pose=None, seed=0, in_place=True, leg_length=0
         mv = _step(direction, dist if dist else 0.32)
     else:
         mv = _turn(direction, angle)
+    mv, ts, delay = _vary(mv, kind, variant)
     st = float(strength)
-    F = int(round(mv["end"] * fps)) + 1
-    idle = stance.make_idle(pose, 1, F, fps, seed=seed, leg_length=0.9)["keys"]
+    end = delay + mv["end"] * ts                      # real time
+    F = int(round(end * fps)) + 1
+    tmv = lambda t: max(0.0, (t - delay) / ts)        # real time -> the move's own time
+    treal = lambda u: delay + u * ts
+    # the guard under the move breathes as combat_idle(live=...) does (stance.idle_doc)
+    inten = 0.5 * (LV["trunk"] + LV["pelvis"])
+    idle = stance.make_idle(pose, 1, F, fps, seed=seed, leg_length=0.9, intensity=inten)["keys"]
     k0 = idle[0]
     B0 = {n: np.asarray(v, float) for n, v in k0["p"].items()}
     B0["head"] = B0["chest"] + HEAD_OFF
@@ -230,32 +281,107 @@ def make(kind, direction, fps=30, pose=None, seed=0, in_place=True, leg_length=0
     yaw_total = mv.get("turn", 0.0)
     feet0 = {s: B0["foot_" + s].copy() for s in "LR"}
     if yaw_total:
-        a = abs(yaw_total)
         mv["steps"] = [("L", 0.12, 0.44, None), ("R", 0.40, 0.74, None)]
-    on = {s: [] for s in "LR"}
-    keys, root = [], []
-    hd = max((float(np.linalg.norm(tracks["head"][j] - tracks["chest"][j])) for j in range(len(tp))), default=0.0)
-    head_on = (0.02, mv["end"] - 0.45) if (hd > 0.01 or "head" in mv["shake"]) else None
-    for i in range(F):
-        f = i + 1
+    # ---- 0.35 liveliness: the weight, the breath (body space, before a turn)
+    kp, kt, ka, kh = LV["pelvis"], LV["trunk"], LV["arms"], LV["head"]
+    th = treal(mv["hit"]) if mv["hit"] is not None else None
+    env = lambda t: _smooth(t / 0.12) * (1.0 - _smooth((t - (end - 0.32)) / 0.3))
+    steps_r = [(s, treal(a), treal(b), m) for (s, a, b, m) in mv["steps"]]
+    sink = {"block": 0.026, "parry": 0.016, "hit": 0.018}.get(kind, 0.0) * st
+
+    def extra(t):
+        """Offsets of hips, chest (and the hands and head, carried by the chest)."""
+        h = np.zeros(3)
+        c = np.zeros(3)
+        if th is not None and kp > 0:
+            h[2] += sink * kp * _settle(t - th)
+            c[2] += 0.8 * sink * kp * _settle(t - th - 0.05)
+        if kt > 0:
+            if th is not None:
+                x = t - th
+                amp, T = 0.007, 0.85
+            else:
+                x = t - treal(0.15)
+                amp, T = 0.004, 0.9
+            if x > 0:
+                rb = amp * kt * _smooth(x / 0.2) * math.exp(-x / 1.3) * math.sin(2 * math.pi * x / T)
+                c = c + np.array([0.0, -0.4 * rb, rb])
+        if kp > 0:
+            for (s, a, b, _m) in steps_r:
+                o = "R" if s == "L" else "L"
+                if kind != "hit":
+                    # the weight onto the standing foot before this one lifts
+                    sh = feet0[o] - feet0[s]
+                    sh[2] = 0.0
+                    n = np.linalg.norm(sh)
+                    if n > 1e-6:
+                        sh = sh / n * 0.026 * kp
+                        h = h + sh * _bump(t, a - 0.12, b - 0.02, 0.12, 0.16)
+                        c = c + 0.6 * sh * _bump(t, a - 0.08, b + 0.02, 0.12, 0.16)
+                # the foot lands: the body sinks into it and comes back
+                w = (t - (b - 0.03)) / 0.24
+                if 0.0 < w < 1.0:
+                    d_ = 0.016 * kp * math.sin(math.pi * w)
+                    h[2] -= d_
+                    c[2] -= 0.7 * d_ * (1.0 if w > 0.12 else w / 0.12)
+        e = env(t)
+        return {"hips": h * e, "chest": c * e}
+
+    def pre(i):
         t = i / float(fps)
-        we = _smooth((t - (mv["end"] - blend_end)) / blend_end)      # the end eases into frame 1's guard
+        u = tmv(t)
+        we = _smooth((t - (end - blend_end)) / blend_end)
         base = {n: (1 - we) * np.asarray(v, float) + we * np.asarray(k0["p"][n], float)
                 for n, v in idle[i]["p"].items()}
         base["head"] = base["chest"] + HEAD_OFF
         bpole = {n: (1 - we) * np.asarray(v, float) + we * np.asarray(k0["pole"][n], float)
                  for n, v in idle[i]["pole"].items()}
+        ex = extra(t)
         p = {}
         for e in EFF:
-            off = _herm(tp, tracks[e], t)
+            off = _herm(tp, tracks[e], u)
             if mv["hit"] is not None and e in mv["shake"]:
-                off = off + st * mv["shake"][e] * _jolt(t - mv["hit"])
+                off = off + st * mv["shake"][e] * _jolt(u - mv["hit"])
+            off = off + ex.get(e, ex["chest"] if e != "hips" else 0.0)
             p[e] = base[e] + off
+        return t, u, base, bpole, p
+
+    PRE = [pre(i) for i in range(F)]
+    # follow-through: the hands and the head lag behind the trunk that carries them (a step,
+    # the weight, a push) and catch up; their own move (the shield to the threat) stays sharp
+    follow = {e: np.zeros((F, 3)) for e in ("hand_L", "hand_R", "head")}
+    for e, k_, (fq, z_, lim) in (("hand_L", ka, (2.4, 0.5, 0.045)), ("hand_R", ka, (2.4, 0.5, 0.045)),
+                                 ("head", kh, (2.6, 0.55, 0.03))):
+        if k_ <= 0:
+            continue
+        tgt = np.array([pp[4]["chest"] for pp in PRE])   # what carries them, not their own move
+        sim = _spring(tgt, fps, fq / max(0.3, k_) ** 0.5, z_, False)
+        off = (sim - tgt) * min(1.5, k_)
+        nrm = np.linalg.norm(off, axis=1, keepdims=True)
+        off = np.where(nrm > lim, off * (lim / np.maximum(nrm, 1e-9)), off)
+        follow[e] = off * np.array([[env(pp[0])] for pp in PRE])
+    on = {s: [] for s in "LR"}
+    keys, root = [], []
+    hd = max((float(np.linalg.norm(tracks["head"][j] - tracks["chest"][j])) for j in range(len(tp))), default=0.0)
+    head_on = (0.02, mv["end"] - 0.45) if (hd > 0.01 or "head" in mv["shake"] or kh > 0) else None
+    for i in range(F):
+        f = i + 1
+        t, u, base, bpole, p = PRE[i]
+        p0 = p
+        p = {e: v + follow[e][i] if e in follow else v for e, v in p.items()}
+        for s in "LR":
+            # a lagging hand never reaches farther from the chest than the move puts it
+            # (else the arm straightens and the elbow snaps)
+            sh_ = p["chest"] + np.array([0.17 if s == "L" else -0.17, 0.0, 0.17])   # ~ the shoulder
+            r0 = float(np.linalg.norm(p0["hand_" + s] - sh_))
+            r1 = float(np.linalg.norm(p["hand_" + s] - sh_))
+            if r1 > r0:
+                p["hand_" + s] = sh_ + (p["hand_" + s] - sh_) * (r0 / r1)
         # turn: the body turns about the hips' vertical, the chest a beat ahead
         yaw = 0.0
         q = {}
         if yaw_total:
-            s_ = _smooth((t - 0.10) / 0.68)
+            s_ = _smooth((u - 0.10) / 0.68)
             yaw = yaw_total * s_
             lead = yaw_total * 0.08 * math.sin(math.pi * s_)
             Rh = _rz(yaw)
@@ -272,22 +398,20 @@ def make(kind, direction, fps=30, pose=None, seed=0, in_place=True, leg_length=0
             for (foot, t0, t1, mvec) in mv["steps"]:
                 if foot != s:
                     continue
+                uu = _smooth((u - t0) / (t1 - t0))
                 if yaw_total:
                     tgt = _rz(yaw_total) @ feet0[s]
-                    u = _smooth((t - t0) / (t1 - t0))
-                    if t >= t0:
-                        fp = feet0[s] + (tgt - feet0[s]) * u
-                        fyaw = yaw_total * u
+                    if u >= t0:
+                        fp = feet0[s] + (tgt - feet0[s]) * uu
+                        fyaw = yaw_total * uu
                 else:
-                    u = _smooth((t - t0) / (t1 - t0))
-                    if t >= t0:
-                        fp = fp + np.asarray(mvec) * u
-                if t0 < t < t1:
+                    if u >= t0:
+                        fp = fp + np.asarray(mvec) * uu
+                if t0 < u < t1:
                     lifted = True
-                    fp = fp + np.array([0, 0, 0.055 * math.sin(math.pi * (t - t0) / (t1 - t0))])
+                    fp = fp + np.array([0, 0, 0.055 * math.sin(math.pi * (u - t0) / (t1 - t0))])
             p["foot_" + s] = fp
             fyaws[s] = fyaw
-
             if not lifted:
                 on[s].append(f)
         # a leg never locks straight: past REACH from its hip joint to the ankle the whole
@@ -302,11 +426,9 @@ def make(kind, direction, fps=30, pose=None, seed=0, in_place=True, leg_length=0
         if drop > 0:
             for e in EFF:
                 p[e] = p[e] - np.array([0.0, 0.0, drop])
-        # poles follow their limbs: the guard's own poles (so the first and the last frame are
-        # combat_idle's), carried along with the limb (a leg's by its hip-foot midpoint, turned
-        # with its foot; an arm's with the chest and a share of the hand's own move)
+        # poles follow their limbs (see 0.34)
         pole = {}
-        lead_ = (yaw_total * 0.08 * math.sin(math.pi * _smooth((t - 0.10) / 0.68))) if yaw_total else 0.0
+        lead_ = (yaw_total * 0.08 * math.sin(math.pi * _smooth((u - 0.10) / 0.68))) if yaw_total else 0.0
         Rc = _rz(yaw + lead_) if yaw_total else np.eye(3)
         for n, v in bpole.items():
             s = n[-1]
@@ -322,7 +444,7 @@ def make(kind, direction, fps=30, pose=None, seed=0, in_place=True, leg_length=0
         look_w = Rc @ LOOK + HEAD_GAIN * ((p["head"] - p["chest"]) - Rc @ (base["head"] - base["chest"]))
         # in place: the root takes the travel and the turn
         rm = mv.get("root_move")
-        rxy = (_smooth((t - 0.10) / 0.60) * rm) if rm is not None else np.zeros(3)
+        rxy = (_smooth((u - 0.10) / 0.60) * rm) if rm is not None else np.zeros(3)
         rx = np.array([rxy[0], rxy[1], 0.0])
         if in_place and (rm is not None or yaw_total):
             Ri = _rz(-yaw)
@@ -331,25 +453,23 @@ def make(kind, direction, fps=30, pose=None, seed=0, in_place=True, leg_length=0
             q = {k: _quat(Ri @ _qmat(v)) for k, v in q.items()}
         root.append([round(float(rx[0]), 4), round(float(rx[1]), 4), round(float(yaw), 3)])
         key = {"frame": f, "interp": "linear",
-               "label": _label(mv, t),
+               "label": _label(mv, u) if t < end - 0.02 else "guard",
                "p": {k: [round(float(c), 5) for c in x] for k, x in p.items() if k != "head"},
                "pole": {k: [round(float(c), 5) for c in x] for k, x in pole.items()}}
         if q:
             key["q"] = {k: [round(float(c), 6) for c in v] for k, v in q.items()}
         orient = {}
         for role, ref, tab, (ta, tb), upv in mv.get("orient") or []:
-            w = _smooth((t - ta) / 0.16) * (1.0 - _smooth((t - tb) / 0.3))
+            w = _smooth((u - ta) / 0.16) * (1.0 - _smooth((u - tb) / 0.3))
             if w > 0.001:
                 tt = [x for x, _ in tab]
-                fw = _herm(tt, [np.asarray(v, float) for _, v in tab], t) if len(tab) > 1 else np.asarray(tab[0][1], float)
+                fw = _herm(tt, [np.asarray(v, float) for _, v in tab], u) if len(tab) > 1 else np.asarray(tab[0][1], float)
                 orient[role] = {"fwd": [round(float(c), 4) for c in fw / np.linalg.norm(fw)],
                                 "ref": ref, "w": round(float(w), 3)}
                 if upv is not None:
                     orient[role]["up"] = [round(float(c), 4) for c in upv]
         if head_on:
-            # the head is not pulled by a position (combat_idle leaves it on the neck): its
-            # lag behind the chest becomes a turn of the face, eased in and out
-            w = _smooth((t - head_on[0]) / 0.12) * (1.0 - _smooth((t - head_on[1]) / 0.25))
+            w = _smooth((u - head_on[0]) / 0.12) * (1.0 - _smooth((u - head_on[1]) / 0.25))
             if w > 0.001:
                 look = look_w if not (in_place and (rm is not None or yaw_total)) else _rz(-yaw) @ look_w
                 orient["head"] = {"fwd": [round(float(c), 4) for c in look / np.linalg.norm(look)],
@@ -360,6 +480,8 @@ def make(kind, direction, fps=30, pose=None, seed=0, in_place=True, leg_length=0
     # scale to the rig and finish the doc as stance.idle_doc does
     scale = leg_length / 0.9 if leg_length else 1.0
     nm = name or f"{kind}_{direction}" + (f"_{int(round(abs(angle)))}" if kind == "turn" else "")
+    if variant and not name:
+        nm += f"_v{int(variant)}"
     d = aj.new_doc(fps=fps, frame_range=(1, F), leg_length=leg_length or 0.9, name=nm)
     out = []
     for k in keys:
@@ -377,7 +499,7 @@ def make(kind, direction, fps=30, pose=None, seed=0, in_place=True, leg_length=0
     d["rig"]["hip_drop"] = 0.0
     d["spine_rest"] = {"chest": [0.0, -0.012, 0.33], "head": [0.0, -0.062, 0.255], "lift": 1.0}
     if mv["hit"] is not None:
-        d["events"] = [{"type": mv["event"], "frame": int(round(mv["hit"] * fps)) + 1,
+        d["events"] = [{"type": mv["event"], "frame": int(round(th * fps)) + 1,
                         "direction": direction}]
     if in_place and (mv.get("root_move") is not None or yaw_total):
         d["root"] = [[round(r[0] * scale, 4), round(r[1] * scale, 4), r[2]] for r in root]
@@ -385,6 +507,9 @@ def make(kind, direction, fps=30, pose=None, seed=0, in_place=True, leg_length=0
     elif mv.get("root_move") is not None or yaw_total:
         r = root[-1]
         d["root_end"] = [round(r[0] * scale, 4), round(r[1] * scale, 4), r[2]]   # where it ends up
+    _live.stamp(d, LV)
+    if variant:
+        d["variant"] = {"n": int(variant), "pace": round(ts, 3), "delay_s": round(delay, 3)}
     d["move"] = {"kind": kind, "direction": direction, "in_place": bool(in_place),
                  "starts_ends": "combat guard (combat_idle frame 1)"}
     what = {"block": "shield block", "parry": "sword parry", "hit": "hit reaction",
@@ -475,7 +600,13 @@ def _label(mv, t):
     return ""
 
 
-def all_clips(fps=30, in_place=True, leg_length=0.9, **kw):
-    """Every kind and direction: {name: doc}."""
-    return {f"{k}_{dr}": make(k, dr, fps=fps, in_place=in_place, leg_length=leg_length, **kw)
-            for k, drs in KINDS.items() for dr in drs}
+def all_clips(fps=30, in_place=True, leg_length=0.9, variants=(0,), **kw):
+    """Every kind and direction: {name: doc}; variants=(0, 1, 2) adds the _v1, _v2 takes of
+    each (0.35) for a line that should not move as one man."""
+    out = {}
+    for k, drs in KINDS.items():
+        for dr in drs:
+            for v in variants:
+                d = make(k, dr, fps=fps, in_place=in_place, leg_length=leg_length, variant=v, **kw)
+                out[f"{k}_{dr}" + (f"_v{int(v)}" if v else "")] = d
+    return out
