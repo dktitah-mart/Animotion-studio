@@ -404,8 +404,12 @@ def test_018_load():
         spm = lambda d: 60.0 / (d["walk"]["cycle_s"] / 2)
         assert spm(w) > spm(w0)                                    # quicker steps under load
         assert w["walk"]["step_m"] < w0["walk"]["step_m"]
-        hz = lambda d: np.mean([kk["p"]["hips"][2] for kk in d["keys"]])
-        assert hz(w) < hz(w0) - 0.01                               # rides lower
+        hz = lambda d: [kk["p"]["hips"][2] for kk in d["keys"]]
+        # 0.37: the load dips the hips at weight acceptance (lower on average, lowest at the
+        # double support) but the standing knee still straightens at mid-stance (same top)
+        assert np.mean(hz(w)) < np.mean(hz(w0)) - 0.005
+        assert min(hz(w)) < min(hz(w0)) - 0.01
+        assert abs(max(hz(w)) - max(hz(w0))) < 0.002
         lean = lambda d: np.mean([kk["p"]["chest"][1] - kk["p"]["hips"][1] for kk in d["keys"]])
         assert lean(w) < lean(w0)                                  # chest ahead of the hips (-Y)
         assert w["load"]["metabolic_w"] > 0 and w["load"]["breaths_per_min"] > 12

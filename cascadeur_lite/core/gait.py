@@ -58,6 +58,32 @@ NECK_PITCH_WALK, NECK_PITCH_STAND = 3.0, 1.8
 # (degrees at the low point of the bob) and its roll over the standing leg
 ARM_SWING_MID, ARM_SWING_GAIN = 0.0, 1.4
 HEAD_NOD_DEG, HEAD_ROLL_DEG = 2.5, 2.0
+# 0.37: walking, the standing knee always straightens to this share of the leg at mid-stance
+# (no "half crouch" under a load: the load leans the chest and punches the weight acceptance
+# instead) and a held shield bends the trunk sideways at most SIDE_BEND_MAX degrees
+WALK_REACH_RANGE = (0.988, 0.992)
+SIDE_BEND_MAX = 1.2
+SHIELD_CARRY = ("auto", "side", "front", "overhead")
+# 0.37: the character of a walk (style=). Every knob is a scale (1 = neutral) or an addition
+# (0 = neutral); "neutral" is the walk of 0.36 exactly. soldier_march is the hastatus march
+# (the "bold" code path: quick knee drive, heel plant punch, wider base, shoulder girdle
+# forward, a nod 2 frames after the heel strike).
+STYLES = {
+    "neutral": {},
+    "soldier_march": {"bold": True},
+    # triarii / hoplites: little bob, the whole foot set down, a short right arm swing, a
+    # strong chest counter-turn
+    "heavy_veteran": {"bob": 0.55, "strike_k": 0.6, "push_add": -6.0, "lift": 0.045,
+                      "arm_R": 0.55, "chest_yaw": 1.6, "sway": 0.85, "lean_add": 2.0,
+                      "stance_add": 0.02, "step": 0.97},
+    # velites / slingers / archers: springy, trunk leant 9-11 deg, a high foot swing, the head
+    # looking around
+    "skirmisher": {"bob": 1.2, "lean_to": 10.0, "lift": 0.075, "lift_at": 0.25, "arm": 1.15,
+                   "step": 1.04, "speed": 1.06, "look_deg": 8.0, "push_add": 4.0},
+    # a tired unit / a retreat: head and chest down, the foot barely clears, more sway
+    "exhausted": {"head_down": 14.0, "lean_add": 5.0, "lift": 0.036, "sway": 1.6, "arm": 0.6,
+                  "step": 0.9, "speed": 0.86, "strike_k": 0.75},
+}
 ARM_BEND_MIN = 12.0
 ARM_BEND_BACK = 0.92
 # 0.27: the chest turns against the pelvis with the arms (was 4.5: the trunk read as stiff)
@@ -197,7 +223,7 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
               shoulder_offset=None, arm_swing=17.0, name="walk_free", load=None, body_kg=70.0,
               terrain="road", cycles=1, variation=0.0, seed=0, speed=None, gait=None,
               slope=0.0, stairs=None, stair_rise=0.17, stair_tread=0.29, foot=None, live=None,
-              shield_carry="front"):
+              shield_carry="auto", style=None, midstance_reach=None, shield_side_x=0.225):
     """One relaxed gait cycle (left heel strike to the next one), keyed every frame,
     frame N+1 = frame 1. See the module docstring. load: a kit (core.load.KITS name or item
     list); its weight changes posture and timing as core.load.effects() describes.
@@ -213,7 +239,18 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     origin and doc["walk"]["ground"]["grade"] says how much height the root gains per metre
     (move the character along the slope or the stairs at the walk speed).
     foot=(ball_fwd, ankle_h, toe_h): 0.24, the target rig's foot (see _rig_foot); the foot
-    points become the rig's ankles, so its toe joint does not slide at push-off."""
+    points become the rig's ankles, so its toe joint does not slide at push-off.
+    0.37: style = "neutral" | "soldier_march" | "heavy_veteran" | "skirmisher" | "exhausted"
+    (see STYLES); None = soldier_march for a shield carried at the side, else neutral (as
+    0.36). midstance_reach (0.988-0.992 of the leg, WALK_REACH by default): how straight the
+    standing knee gets at mid-stance on a walk, whatever the load. shield_carry = "auto"
+    (front, as 0.36) | "side" (along the left thigh, the board parallel to the march,
+    shield_side_x metres out from the shoulder) | "front" (35-45 deg in front of the body) |
+    "overhead" (testudo: the left hand holds it over the head, shorter steps)."""
+    if shield_carry not in SHIELD_CARRY:
+        raise ValueError(f"shield_carry {shield_carry!r}: one of {SHIELD_CARRY}")
+    if style is not None and style not in STYLES and style != "auto":
+        raise ValueError(f"style {style!r}: one of {sorted(STYLES)}")
     al = float(arm_length or ARM_LENGTH)
     sp = _speed_params(speed, gait, step_m, cycle_s)
     step_m, cycle_s = sp["step_m"], sp["cycle_s"]
@@ -227,13 +264,29 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         step_m, cycle_s = sp["step_m"], sp["cycle_s"]
     so = {s: np.asarray((shoulder_offset or SHOULDER_OFFSET)[s], float) for s in "LR"}
     e = _load.effects(load, body_kg)
-    bold_march = (shield_carry == "side" and e["shield_L"])
+    carry = "front" if shield_carry == "auto" else shield_carry
+    if style in (None, "auto"):
+        style = "soldier_march" if (carry == "side" and e["shield_L"]) else "neutral"
+    ST = STYLES[style]
+    walking = not run and not gnd
+    if walking:
+        # 0.37: the load does not lower the hips on a walk (that bent the standing knee into a
+        # crouch at mid-stance); it leans the chest and the weight acceptance dips instead
+        e = dict(e)
+        e["pelvis_drop_m"] = 0.0
+        e["trunk_lean_deg"] = e["trunk_lean_deg"] + 0.5 * e["load_frac"] * 10.0
+        e["side_bend_deg"] = max(-SIDE_BEND_MAX, min(SIDE_BEND_MAX, e["side_bend_deg"]))
+        r_ = float(midstance_reach) if midstance_reach is not None else WALK_REACH
+        if not WALK_REACH_RANGE[0] <= r_ <= WALK_REACH_RANGE[1]:
+            raise ValueError(f"midstance_reach {r_}: {WALK_REACH_RANGE[0]}..{WALK_REACH_RANGE[1]}")
+        sp = dict(sp, reach=r_)
+    bold_march = bool(ST.get("bold"))
     if bold_march:
         # Confident, masculine, slightly aggressive soldier march:
         # chest-led forward intent, grounded base, crisp heel slap, full straight-leg power drive
         e = dict(e)
         e["side_bend_deg"] = min(e["side_bend_deg"], 1.0)
-        e["pelvis_drop_m"] = 0.003
+        e["pelvis_drop_m"] = 0.0 if walking else 0.003
         e["strike_knee_m"] = 0.012          # sharper weight-acceptance punch right after heel strike
         e["trunk_lean_deg"] = max(e["trunk_lean_deg"], 5.8)
         e["head_forward_deg"] = 1.5         # chin slightly tucked, eyes locked forward (not craning neck)
@@ -241,6 +294,21 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         e["stance_frac"] = 0.61             # punchier, less plodding ground time
         e["step_scale"] = 0.98
         e["speed_scale"] = 1.0
+    if not bold_march and ST:
+        e = dict(e)
+        e["step_scale"] *= ST.get("step", 1.0)
+        e["speed_scale"] *= ST.get("speed", 1.0)
+        e["arm_swing_scale"] *= ST.get("arm", 1.0)
+        e["sway_scale"] *= ST.get("sway", 1.0)
+        e["stance_frac"] += ST.get("stance_add", 0.0)
+        e["head_forward_deg"] += ST.get("head_down", 0.0)
+        e["trunk_lean_deg"] += ST.get("lean_add", 0.0)
+        if "lean_to" in ST:
+            e["trunk_lean_deg"] = max(e["trunk_lean_deg"], ST["lean_to"] - sp["lean"])
+    if carry == "overhead" and e["shield_L"]:
+        e = dict(e)
+        e["step_scale"] *= 0.8                  # testudo: short, close steps
+        e["arm_swing_scale"] *= 0.5
     v0 = 2.0 * step_m / cycle_s
     step_m = step_m * e["step_scale"]
     cycle_s = 2.0 * step_m / (v0 * e["speed_scale"])
@@ -253,18 +321,19 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     # the pelvis list lifts the standing hip: above 1 it grows slowly (the leg would lock)
     kr = min(LV["pelvis"], 1.0) + 0.3 * max(LV["pelvis"] - 1.0, 0.0)
     fk = dict(stance=stance_f,
-              strike_pitch=(20.0 if bold_march else sp["strike_pitch"] * e["strike_pitch_scale"]),
-              push_pitch=sp["push_pitch"] + e["push_pitch_add"] + (3.0 if bold_march else 0.0),
-              lift=(0.046 if bold_march else sp["lift"]),
+              strike_pitch=(20.0 if bold_march else sp["strike_pitch"] * e["strike_pitch_scale"]
+                            * ST.get("strike_k", 1.0)),
+              push_pitch=sp["push_pitch"] + e["push_pitch_add"] + (3.0 if bold_march else ST.get("push_add", 0.0)),
+              lift=(0.046 if bold_march else ST.get("lift", sp["lift"])),
               flat_at=(0.065 if bold_march else sp["flat_frac"] * (0.62 + sp["stance_add"])),
               rise_at=(0.39 if bold_march else sp["rise_frac"] * (0.62 + sp["stance_add"])),
-              lift_at=sp["lift_at"], lift_w=sp["lift_w"], bold=bold_march)
+              lift_at=ST.get("lift_at", sp["lift_at"]), lift_w=sp["lift_w"], bold=bold_march)
     n = int(round(cycle_s * fps))
     T = n / float(fps)
     stride = 2.0 * step_m
     v = stride / T
-    feet_x = {"L": 0.106, "R": -0.106} if bold_march else {"L": 0.085, "R": -0.085}
-    toe_out = {"L": 10.5, "R": -10.5} if bold_march else {"L": 6.0, "R": -6.0}
+    feet_x = {"L": 0.105, "R": -0.105} if bold_march else {"L": 0.085, "R": -0.085}
+    toe_out = {"L": 10.0, "R": -10.0} if bold_march else {"L": 6.0, "R": -6.0}
     # flat-foot point ahead of the hips at the strike: a share of the ground the body
     # covers while the foot is down (0.34 m for the relaxed walk)
     # (the load lengthens the stance at the push-off end: it does not move the strike)
@@ -276,6 +345,8 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     h_mid, h_low = sp["h_mid"], sp["h_low"]  # pelvis height: mid-stance / double support
     h_mid -= e["pelvis_drop_m"]              # (running: lowest at mid-stance, see state)
     h_low -= e["pelvis_drop_m"] + e["strike_knee_m"]
+    if "bob" in ST:                          # 0.37: the style's bob grows down from the top
+        h_low = h_mid - (h_mid - h_low) * ST["bob"]
 
     grade = gnd["grade"] if gnd else 0.0     # root height gained per metre travelled
 
@@ -388,7 +459,7 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         ya = var["yaw"](g)
         yaw_h = -(5.6 if bold_march else 5.0) * sp["turn"] * LV["pelvis"] * ya * math.cos(2 * math.pi * u)
         roll_h = -(5.4 if bold_march else 5.0) * kr * math.sin(2 * math.pi * (u - 0.06))
-        yaw_c = CHEST_YAW_DEG * sp["turn"] * LV["trunk"] * ya * math.cos(2 * math.pi * u)
+        yaw_c = CHEST_YAW_DEG * ST.get("chest_yaw", 1.0) * sp["turn"] * LV["trunk"] * ya * math.cos(2 * math.pi * u)
         roll_c = (1.8 * LV["trunk"] * math.sin(2 * math.pi * (u - 0.09))) if bold_march else 0.0
         # Trunk inertia: subtle 2-frame lagged forward pitch compression on heel strike from carried armour
         trunk_imp = 1.15 * ((hz_mid - hz[(i - max(1, nod_lag)) % N]) / max(hz_amp, 1e-4)) if bold_march else 0.0
@@ -411,6 +482,8 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         p = {"hips": hips, "chest": ch, "shoulder_L": sh["L"], "shoulder_R": sh["R"]}
         # head: steady, a little ahead of the chest (further forward under a load)
         gl = var["glance"](g)                           # a slow look around, degrees
+        if ST.get("look_deg"):                          # 0.37 skirmisher: scans to the sides
+            gl += ST["look_deg"] * math.sin(2 * math.pi * (g / K + 0.15))
         # 3-frame (~100ms) cranio-cervical lag on head nod & roll for physical helmet inertia
         hlag = max(2, int(round(0.09 * n))) if bold_march else nod_lag
         nod = HEAD_NOD_DEG * LV["head"] * (hz_mid - hz[(i - hlag) % N]) / max(hz_amp, 1e-4)
@@ -427,10 +500,16 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
             c = math.cos(2 * math.pi * (u - ph - 0.04))    # a beat behind the leg
             lat = 0.045 if s == "L" else -0.045
             if s == "L" and e["shield_L"]:
-                if shield_carry == "side":
+                if carry == "overhead":
+                    # 0.37 testudo: the upper arm up and forward, the elbow bent, the fist above
+                    # the head a little to the left; the board rides on it, face up
+                    hand = sh[s] + Rc @ _rx(-1.0 * c) @ np.array([-0.02, -0.16, 0.40])
+                    p["hand_" + s] = hand
+                    pole["arm_" + s] = (sh[s] + hand) / 2 + Rc @ np.array([0.30, 0.05, -0.05])
+                elif carry == "side":
                     # Masculine march carry: left arm held comfortably wider to the left so the curved
                     # scutum clears the striding left leg, greave, and tunic completely
-                    hand = sh[s] + _rz(yaw_c * 0.55) @ np.array([0.225, -0.045 - 0.045 * c, -0.84 * al])
+                    hand = sh[s] + _rz(yaw_c * 0.55) @ np.array([float(shield_side_x), -0.045 - 0.045 * c, -0.84 * al])
                     p["hand_" + s] = hand
                     pole["arm_" + s] = (sh[s] + hand) / 2 + _rz(yaw_c * 0.55) @ np.array([0.24, 0.22, 0.0])
                 else:
@@ -467,7 +546,7 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
                 sw = arm_swing * var["arm"](g) * (0.5 if (s == "R" and e["spear_R"]) else 1.0)
                 # 0.27: the arm goes further behind the trunk than in front (about 25 deg back,
                 # 15 forward at the hand; the upper arm 20 back, 8 forward, Murray 1967)
-                sw = sw * ARM_SWING_GAIN
+                sw = sw * ARM_SWING_GAIN * (ST.get("arm_R", 1.0) if s == "R" else 1.0)
                 phi = ARM_SWING_MID + sw * c               # + forward
                 fwd = (0.5 + 0.5 * c) ** 2                 # 0.27: smooth (max(phi, 0) had a kink)
                 # elbow bends as the hand comes forward; 0.27: over the whole swing (it was
@@ -517,7 +596,8 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
                  "gait": sp["name"], "froude": round(v * v / (9.81 * leg), 3), "running": run,
                  "duty_factor": round(stance_f, 3),
                  "hips_lowered_max_m": round(drop_max, 4),
-                 "shield_carry": shield_carry}
+                 "shield_carry": carry, "style": style,
+                 "midstance_reach": round(float(sp.get("reach", REACH)), 4)}
     if rf:
         d["walk"]["foot"] = [round(float(x), 4) for x in foot]
     if gnd:

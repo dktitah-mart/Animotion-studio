@@ -109,6 +109,11 @@ v0.36: Take in hand (grip.py, api.grab / api.release): the prop's handle goes in
        stays there (a shield by the bar behind the boss, a sword or pilum on its long axis), the
        fingers close; follow the prop: the wrist turns with a prop's own (lagging) motion. Let go
        keeps its motion as keys. walk(shield_carry="side"): the hastatus march (side carry).
+v0.37: walk(style=...): neutral (as before), soldier_march, heavy_veteran, skirmisher, exhausted;
+       shield_carry = auto | side | front | overhead (testudo); on a walk the standing knee always
+       straightens at mid-stance (midstance_reach 0.988-0.992), the load leans the chest and
+       dips the weight acceptance, a held shield bends the trunk at most 1.2 deg; the toes lift
+       with the heel at push-off so the ball of the foot stays still on the floor.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

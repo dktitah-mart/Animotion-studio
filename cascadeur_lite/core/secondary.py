@@ -215,12 +215,16 @@ def props(doc, kit=None, scabbard=True, shield=None):
         sh = (_track(doc, "shoulder_L") - dr) if "shoulder_L" in doc["keys"][0]["p"] else hand + np.array([0, 0.2, 0.3])
         # face direction: forward of the body, tilted by the forearm; a soft rotational
         # spring = a spring on a point 0.5 m in front of the grip
-        side_carry = (doc.get("walk") or {}).get("shield_carry") == "side"
-        face_dir = np.array([0.485, -0.12, 0.055]) if side_carry else np.array([0.0, -0.5, 0.0])
+        carry_ = (doc.get("walk") or {}).get("shield_carry")
+        side_carry = carry_ == "side"
+        over = carry_ == "overhead"             # 0.37 testudo: the face looks up
+        face_dir = (np.array([0.485, -0.12, 0.055]) if side_carry else
+                    np.array([0.0, -0.05, 0.5]) if over else np.array([0.0, -0.5, 0.0]))
         face_t = np.array([hand[i] + B[i] @ face_dir for i in range(len(hand))])
         face = _spring(face_t, fps, 2.2 if side_carry else 2.0, 0.6 if side_carry else 0.5, loop)
         top_k = 0.06 if side_carry else 0.25
-        top_up = np.array([-0.055, 0.0, 0.5]) if side_carry else np.array([0.0, 0.0, 0.5])
+        top_up = (np.array([-0.055, 0.0, 0.5]) if side_carry else
+                  np.array([0.0, -0.5, 0.0]) if over else np.array([0.0, 0.0, 0.5]))
         top_t = np.array([hand[i] + B[i] @ top_up + top_k * (hand[i] - sh[i])
                           for i in range(len(hand))])
         top = _spring(top_t, fps, 1.8, 0.45, loop)

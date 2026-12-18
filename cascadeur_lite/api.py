@@ -484,6 +484,8 @@ def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, impor
     0.28: live = liveliness sliders (core/live.py): 1.3, or {"all": 1.1, "arms": 1.5, "trunk":
     1.2, "pelvis": 0.8, "head": 1.0}; api.live_variants tries several in one call.
     0.33: fist=0..1 curls the fingers (see hand_curl); None = 0.6 for a run, 0 for a walk.
+    0.37: style="neutral" | "soldier_march" | "heavy_veteran" | "skirmisher" | "exhausted",
+    shield_carry="auto" | "side" | "front" | "overhead", midstance_reach (see core/gait.py).
     Returns {"doc", "note", "speed_mps", "import"}."""
     from .core import gait
     arm = _armature(armature)

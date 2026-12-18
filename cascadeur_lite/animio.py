@@ -410,6 +410,7 @@ _SPINE_REST = None     # 0.27: the doc's "spine_rest" offsets while import_anim 
 _ARM_BEND_MIN = None   # 0.27: the doc's "arm_bend_min" (degrees) while import_anim runs it
 _TOE_ROLL = False       # 0.25: set by import_anim for docs with "toe_roll" (walks, transitions)
 TOE_ROLL_MAX = 60.0    # degrees the toes may bend up at push-off
+TOE_LIFT = 1.0         # 0.37: share of the heel rise the toes add on top (see _toe_roll)
 
 
 def _toe_roll(context, arm, m, side, floor):
@@ -448,6 +449,17 @@ def _toe_roll(context, arm, m, side, floor):
     if axis.length < 1e-6:
         return toe
     ang = min(want - cur, math.radians(TOE_ROLL_MAX)) * w
+    # 0.37: and a little further, by TOE_LIFT of the foot's own heel rise: with the toes only
+    # back at their rest angle the skin of the ball (half on the foot, half on the toe bone)
+    # folded under the floor by 3 mm and slid 14 mm at push-off on mh_roman_1; lifted this
+    # way the pad stays on the floor, still, and the tips rise as the heel does
+    fv_ = (W @ foot.tail) - (W @ foot.head)
+    fr_ = (W @ fb.tail_local) - (W @ fb.head_local)
+    if fv_.length > 1e-6 and fr_.length > 1e-6:
+        rise = (math.asin(max(-1.0, min(1.0, fr_.z / fr_.length)))
+                - math.asin(max(-1.0, min(1.0, fv_.z / fv_.length))))
+        if rise > 0.0:
+            ang += TOE_LIFT * rise * w
     solver._rotate_about(arm, toe, H, Quaternion(axis.normalized(), ang))
     context.view_layer.update()
     return toe
