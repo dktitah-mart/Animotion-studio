@@ -129,6 +129,10 @@ v0.40: api.slide_grip: a blade leaves its scabbard along the mouth's axis (the r
        hip) until the tip is clear, then eases into the clip's hand. api.two_hand_grip: the
        second fist on the shaft's axis on every frame (past the arm's reach the shaft slides
        through it); mode="bow_draw" pulls the string to the cheek and lets go.
+v0.41: api.paired_finisher: one call builds a paired finisher from a template (chest impale,
+       shield bash + throat thrust, hamstring slash + back thrust): fit_pair, the point through
+       the target bone, hit-stop, kneel, hold_weapon, a straight pull along the wound (a rail
+       in the victim's bone), ragdoll; writes attacker.glb, victim.glb and sync_meta.json.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

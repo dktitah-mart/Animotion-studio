@@ -745,6 +745,30 @@ def release(obj, keep="motion", frames=None):
     return grip.release(obj, keep=keep, frames=frames)
 
 
+def paired_finisher(attacker, victim, weapon, shield=None, template="shield_bash_throat_thrust",
+                    target_bone=None, penetration_m=None, hold_frames=16,
+                    victim_end="kneel_then_ragdoll", export_dir=None, hitstop=3, pull_margin=0.03):
+    """0.41: one paired finisher in one call (finisher.paired). template: "chest_impale_kickoff",
+    "shield_bash_throat_thrust", "hamstring_slash_back_thrust" (finisher.TEMPLATES) or a dict
+    {"phases": compose_clip phases, "entry": frame, "bash"/"slash": frame, "kneel_at": frame,
+    "target", "penetration_m", "events": {name: frame}}. The attacker's clip is built from the
+    phases with the weapon (R) and the shield (L) in the fists; the victim lives in a guard, takes
+    the bash or the slash (an "add" flinch, a step back), is stood by fit_pair where the thrust
+    lands; the arm leads the point the last centimetres so it enters through target_bone
+    ("chest" | "stomach" | "neck" | "shoulder_L" | "head") to penetration_m; both freeze for
+    hitstop frames, the victim kneels while the hand rides his bone (the blade stays in the wound
+    for hold_frames), the blade comes out straight back along itself (a rail on the victim's bone,
+    grip.slide), the victim goes to the ragdoll (blend 6, pin 4) and the attacker ends in his guard.
+    victim_end: "kneel" | "ragdoll" | "kneel_then_ragdoll". export_dir: attacker.glb, victim.glb,
+    sync_meta.json ({sync_distance_m, victim_offset_m, victim_yaw_deg, events, hitstop_frames,
+    duration_s}). Returns the info (fit, entry miss/depth, hold drift, pull, sync_meta)."""
+    from . import finisher
+    return finisher.paired(attacker, victim, weapon, shield=shield, template=template,
+                           target_bone=target_bone, penetration_m=penetration_m,
+                           hold_frames=hold_frames, victim_end=victim_end, export_dir=export_dir,
+                           hitstop=hitstop, pull_margin=pull_margin)
+
+
 def slide_grip(prop, scabbard_or_axis, armature=None, frames=None, hand="R", clear_margin=0.02,
                axis="Z", blend=None):
     """0.40: draw a blade (or slide a shaft) along a rail: until the tip is clear_margin past the

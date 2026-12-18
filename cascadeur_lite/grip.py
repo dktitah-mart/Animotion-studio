@@ -545,13 +545,14 @@ def _smooth01(x):
 
 
 def slide(obj, scabbard, armature=None, side="R", frames=None, clear_margin=0.02, axis="Z",
-          blend=None):
+          blend=None, on_hand=False):
     """Draw a blade along its scabbard: from frames[0] (the prop seated, the hand on it) the prop
     moves only along the rail until its tip is clear_margin past the mouth, then eases (Hermite)
     into where the hand's own animation takes it. The hand follows the prop (arm IK), so the
     clip's arm path past the rail is kept. A scabbard object carries its rail with it (on the
     hip it moves with the pelvis); {"a", "b"} points are fixed in the world.
     frames: default the range of the prop's baked grab.
+    on_hand: the fist already holds the prop on frames[0] (a blade in a wound): no handle search.
     Returns {"frames", "exit_frame", "travel_m", "lateral_mm_max", "fist_err_mm"}."""
     sc = bpy.context.scene
     arm = _arm(armature)
@@ -563,7 +564,7 @@ def slide(obj, scabbard, armature=None, side="R", frames=None, clear_margin=0.02
         frames = tuple(info["frames"])
     a, b = int(frames[0]), int(frames[1])
     end_hold = b
-    held = info is not None
+    held = info is not None or bool(on_hand)
     if info is not None:
         # back to where it was before the grab: in the scabbard
         end_hold = max(b, int(info["frames"][1]))
