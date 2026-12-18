@@ -125,6 +125,10 @@ v0.39: api.compose_clip(phases): a clip from 3-6 phases (core/compose.py): libra
        pelvis, "look", "orient", "chest_turn_deg", "snap", "step"; grips go in and out of the
        fists on their frames ("throw" flies on the hand's speed). Planted feet keep one turn,
        legs never lock straight, the last frame equals the last pose imported alone.
+v0.40: api.slide_grip: a blade leaves its scabbard along the mouth's axis (the rail rides the
+       hip) until the tip is clear, then eases into the clip's hand. api.two_hand_grip: the
+       second fist on the shaft's axis on every frame (past the arm's reach the shaft slides
+       through it); mode="bow_draw" pulls the string to the cheek and lets go.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

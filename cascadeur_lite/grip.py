@@ -282,6 +282,8 @@ def grab(obj, armature=None, side="L", bone=None, grip="auto", follow="hand", fr
     hand = hand_bone(arm, side, bone)
     keep = sc.frame_current
 
+    sc.frame_set(a)
+    basis0 = ob.matrix_basis.copy()
     orig = {}
     for f in range(a, b + 1):
         sc.frame_set(f)
@@ -321,7 +323,7 @@ def grab(obj, armature=None, side="L", bone=None, grip="auto", follow="hand", fr
         hand_curl(arm.name, float(curl), frames=(a, b), sides=side)
 
     info = {"armature": arm.name, "bone": hand, "side": side, "attach": attach,
-            "frames": [a, b]}
+            "frames": [a, b], "start_basis": [float(x) for row in basis0 for x in row]}
     sock_name = ""
     if attach == "parent":
         info["backup"] = _backup_action(ob, "before_grab")
@@ -420,7 +422,13 @@ def release(obj, keep="motion", frames=None):
             if hasattr(ob.animation_data, "action_slot") and hasattr(bk, "slots") and len(bk.slots):
                 ob.animation_data.action_slot = bk.slots[0]
         else:
-            ob.matrix_world = Mcur
+            # 0.40: no keys of its own before the grab: drop the baked ones, back where it was
+            _clear_transform_keys(ob)
+            sb = info.get("start_basis")
+            if sb:
+                ob.matrix_basis = Matrix([sb[i:i + 4] for i in range(0, 16, 4)])
+            else:
+                ob.matrix_world = Mcur
     elif keep == "motion":
         if ob.rotation_mode != "QUATERNION":
             ob.rotation_mode = "QUATERNION"
@@ -439,3 +447,340 @@ def release(obj, keep="motion", frames=None):
     del ob[TAG]
     sc.frame_set(cur)
     return {"object": ob.name, "keep": keep, "frames": [a, b]}
+
+
+# ---------------------------------------------------------------------------------------------
+# 0.40: a blade along its scabbard (slide) and a second hand on the shaft (two_hand)
+
+def _arm_chain(arm, side):
+    """(upper arm, forearm, IK end, grip hand) pose bones of one arm."""
+    m = mapping.get_map(arm, bpy.data.texts)
+    up = arm.pose.bones.get(m.get("upper_arm_" + side) or "")
+    lo = arm.pose.bones.get(m.get("forearm_" + side) or "")
+    end = arm.pose.bones.get(m.get("hand_" + side) or "")
+    hand = arm.pose.bones[hand_bone(arm, side)]
+    if up is None or lo is None:
+        raise ValueError(f"no upper arm / forearm mapped on side {side}")
+    return up, lo, end or hand, hand
+
+
+def _key_pb(pb, f):
+    pb.keyframe_insert("location", frame=f, group=pb.name)
+    if pb.rotation_mode == "QUATERNION":
+        pb.keyframe_insert("rotation_quaternion", frame=f, group=pb.name)
+    elif pb.rotation_mode == "AXIS_ANGLE":
+        pb.keyframe_insert("rotation_axis_angle", frame=f, group=pb.name)
+    else:
+        pb.keyframe_insert("rotation_euler", frame=f, group=pb.name)
+
+
+def place_hand(arm, side, Hw, f=None, iters=3, keep_turn=False):
+    """Put the grip hand bone at the world matrix Hw (its head and its turn) with the arm's
+    two-bone IK (the elbow keeps its plane); keys the chain on frame f. keep_turn: only the
+    wrist goes there, the hand keeps its turn. Returns the miss in metres."""
+    from . import solver
+    ctx = bpy.context
+    up, lo, end, hand = _arm_chain(arm, side)
+    W = arm.matrix_world
+    Ht = Hw.translation.copy()
+    Rt = Hw.to_quaternion()
+    for _ in range(iters):
+        # the IK end's head where the grip hand head has to be: the two are one rigid piece
+        He = W @ end.matrix
+        Hh = W @ hand.matrix
+        off = He.translation - Hh.translation
+        if not keep_turn:
+            off = Rt.to_matrix() @ (Hh.to_quaternion().to_matrix().inverted() @ off)
+        solver.two_bone_ik(ctx, arm, up, lo, end, Ht + off, 1.0)
+        ctx.view_layer.update()
+        if not keep_turn:
+            Hh = W @ hand.matrix
+            D = Rt @ Hh.to_quaternion().inverted()
+            Me = W @ end.matrix
+            t, q, s = Me.decompose()
+            end.matrix = W.inverted() @ Matrix.LocRotScale(t, D @ q, s)
+            ctx.view_layer.update()
+    miss = ((W @ hand.matrix).translation - Ht).length
+    if f is not None:
+        for pb in (up, lo, end, hand):
+            _key_pb(pb, f)
+    return miss
+
+
+def rail(ob, axis="Z", mouth=None):
+    """A scabbard's rail in world space on the current frame: (origin, unit direction out of the
+    mouth, mouth point). ob: the scabbard (axis "Z", "-Y", ... of its own, out of the mouth; the
+    mouth is its mesh's end on that side) or {"a", "b"} world points (a -> b out of the mouth,
+    the mouth at b)."""
+    if isinstance(ob, dict):
+        a, b = Vector(ob["a"]), Vector(ob["b"])
+        return a, (b - a).normalized(), b
+    ob = _obj(ob)
+    Mw = ob.matrix_world
+    sg = -1.0 if axis.startswith("-") else 1.0
+    col = "XYZ".index(axis.lstrip("+-").upper())
+    u = (Mw.to_3x3() @ Vector([1.0 if i == col else 0.0 for i in range(3)])).normalized() * sg
+    O = Mw.translation.copy()
+    if mouth is None and ob.type == "MESH" and len(ob.data.vertices):
+        co = np.empty(len(ob.data.vertices) * 3)
+        ob.data.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3) @ np.array(Mw.to_3x3()).T + np.array(O)
+        t = co @ np.array(u)
+        mouth = O + u * (float(t.max()) - float(np.dot(np.array(O), np.array(u))))
+    return O, u, Vector(mouth) if mouth is not None else O
+
+
+def blade_tip(ob, u):
+    """The prop's vertex furthest along -u (the point that leaves the scabbard last), world."""
+    Mw = ob.matrix_world
+    co = np.empty(len(ob.data.vertices) * 3)
+    ob.data.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3) @ np.array(Mw.to_3x3()).T + np.array(Mw.translation)
+    return Vector(co[int(np.argmin(co @ np.array(u)))])
+
+
+def _smooth01(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3.0 - 2.0 * x)
+
+
+def slide(obj, scabbard, armature=None, side="R", frames=None, clear_margin=0.02, axis="Z",
+          blend=None):
+    """Draw a blade along its scabbard: from frames[0] (the prop seated, the hand on it) the prop
+    moves only along the rail until its tip is clear_margin past the mouth, then eases (Hermite)
+    into where the hand's own animation takes it. The hand follows the prop (arm IK), so the
+    clip's arm path past the rail is kept. A scabbard object carries its rail with it (on the
+    hip it moves with the pelvis); {"a", "b"} points are fixed in the world.
+    frames: default the range of the prop's baked grab.
+    Returns {"frames", "exit_frame", "travel_m", "lateral_mm_max", "fist_err_mm"}."""
+    sc = bpy.context.scene
+    arm = _arm(armature)
+    ob = _obj(obj)
+    info = ob.get(TAG)
+    if frames is None:
+        if info is None:
+            raise ValueError("give frames=(a, b) or grab the prop first (a baked range)")
+        frames = tuple(info["frames"])
+    a, b = int(frames[0]), int(frames[1])
+    end_hold = b
+    held = info is not None
+    if info is not None:
+        # back to where it was before the grab: in the scabbard
+        end_hold = max(b, int(info["frames"][1]))
+        release(ob, keep="original")
+    hand = hand_bone(arm, side)
+    keep = sc.frame_current
+    scab = None if isinstance(scabbard, dict) else _obj(scabbard)
+
+    def S():
+        """The rail's frame on the current frame (world)."""
+        return _norm(scab.matrix_world) if scab is not None else Matrix.Identity(4)
+    # everything below is in the rail's frame (scabbard space), so the rail rides the hip
+    sc.frame_set(a)
+    Sa = S()
+    Sai = Sa.inverted()
+    O, u, mouth = rail(scabbard, axis)
+    O, mouth = Sai @ O, Sai @ mouth
+    u = (Sai.to_3x3() @ u).normalized()
+    Mp0w = _norm(ob.matrix_world.copy())
+    s0 = ob.matrix_world.to_scale()
+    basis0 = ob.matrix_basis.copy()
+    Mp0 = Sai @ Mp0w
+    P, R = fist(arm, hand, side)
+    Ha = _norm(_hand_world(arm, hand))
+    if held:
+        G = P.copy()                                   # the grab already sat the fist on the hilt
+    else:
+        G, ax = handle(ob, P, "auto")
+        Ha = Matrix.Translation(G - P) @ Ha            # the hand put on the handle
+    Hrel = Mp0w.inverted() @ Ha                         # the hand in the prop's axes
+    tip0 = Sai @ blade_tip(ob, Sa.to_3x3() @ u)
+    G0 = Sai @ G
+    s_exit = (mouth - tip0).dot(u) + clear_margin + 0.005   # a few mm more: clear, not touching
+    # the hand's own path (from the clip) and the prop it would carry, in the rail's frame
+    Ms, Sf = {}, {}
+    for f in range(a, end_hold + 1):
+        sc.frame_set(f)
+        Sf[f] = S()
+        Ms[f] = Sf[f].inverted() @ _norm(_hand_world(arm, hand)) @ Hrel.inverted()
+    s_run, s_of = 0.0, {}
+    for f in range(a, end_hold + 1):
+        s_run = max(s_run, (Ms[f].translation - Mp0.translation).dot(u))
+        s_of[f] = max(0.0, s_run)
+    fx = next((f for f in range(a, end_hold + 1) if s_of[f] >= s_exit), None)
+    if fx is None:
+        # the clip's hand never pulls that far out: the rail takes the first half of the range
+        fx = a + max(1, (b - a) // 2)
+        for f in range(a, fx + 1):
+            s_of[f] = s_exit * _smooth01((f - a) / float(fx - a))
+        for f in range(fx + 1, end_hold + 1):
+            s_of[f] = s_exit
+    if blend is not None:
+        nb = int(blend)
+    else:
+        # long enough that the blade doesn't jump: ~4 cm a frame for the way from the rail to the
+        # clip's hand (its origin and its tip), at least 0.2 s, at most what is left of the range
+        Mr = Matrix.Translation(u * s_of[fx]) @ Mp0
+        Mt = Mr @ Mp0.inverted()
+        gap = 0.0
+        for g in range(fx, end_hold + 1):
+            Mg = Ms[g] @ Mp0.inverted()
+            gap = max(gap, (Mg.translation - Mt.translation).length,
+                      ((Mg @ tip0) - (Mt @ tip0)).length)
+        nb = max(round(0.2 * sc.render.fps), int(math.ceil(gap / 0.04)))
+        nb = max(1, min(nb, end_hold - fx))
+    want = {}
+    for f in range(a, end_hold + 1):
+        Mr = Matrix.Translation(u * s_of[f]) @ Mp0
+        if f <= fx:
+            want[f] = Mr
+        else:
+            w = _smooth01((f - fx) / float(nb))
+            tr, qr, _ = Mr.decompose()
+            th, qh, _ = Ms[f].decompose()
+            Mb = Matrix.LocRotScale(tr.lerp(th, w), qr.slerp(qh, w), None)
+            # the blend never takes the tip back into the mouth (while it is still over it)
+            tb = Mb @ Mp0.inverted() @ tip0
+            back = (tip0.dot(u) + s_exit) - tb.dot(u)
+            vt = tb - O
+            if back > 0.0 and (vt - u * vt.dot(u)).length < 0.06:
+                Mb = Matrix.Translation(u * back) @ Mb
+            want[f] = Mb
+
+    def perp(p):
+        v = p - O
+        return v - u * v.dot(u)
+    ref = [perp(tip0), perp(G0)]
+    # key the prop, then the hand on it
+    if ob.rotation_mode != "QUATERNION":
+        ob.rotation_mode = "QUATERNION"
+    lat, err = 0.0, 0.0
+    for f in range(a, end_hold + 1):
+        sc.frame_set(f)
+        Ww = Sf[f] @ want[f]
+        M = Matrix.LocRotScale(*Ww.decompose()[:2], s0)
+        if ob.parent:
+            M = (ob.parent.matrix_world @ ob.matrix_parent_inverse).inverted() @ M
+        ob.matrix_basis = M
+        ob.keyframe_insert("location", frame=f)
+        ob.keyframe_insert("rotation_quaternion", frame=f)
+        bpy.context.view_layer.update()
+        err = max(err, place_hand(arm, side, Ww @ Hrel, f))
+        if f <= fx:
+            # the blade's axis against the rail: its tip and its handle moved off the line
+            Mn = Sf[f].inverted() @ _norm(ob.matrix_world) @ Mp0.inverted()
+            for p, r0 in zip((Mn @ tip0, Mn @ G0), ref):
+                lat = max(lat, (perp(p) - r0).length)
+    info2 = {"armature": arm.name, "bone": hand, "side": side, "attach": "bake",
+             "frames": [a, end_hold], "slide": True,
+             "start_basis": [float(x) for row in basis0 for x in row]}
+    ob[TAG] = info2
+    sc.frame_set(keep)
+    return {"object": ob.name, "frames": [a, end_hold], "exit_frame": fx,
+            "travel_m": round(s_exit, 4), "lateral_mm_max": round(lat * 1000.0, 3),
+            "fist_err_mm": round(err * 1000.0, 3)}
+
+
+def two_hand(obj, armature=None, primary="R", secondary="L", offset_m=None, frames=None,
+             curl=0.92, release_frame=None, secondary_slide=False, draw_to=None):
+    """A second hand on the prop: the primary hand holds it (api.grab, done here when it isn't),
+    the secondary hand's fist goes onto the prop's long axis offset_m from the primary grip
+    (None: where the secondary hand is on the first frame, projected onto the axis), its palm
+    turned so the shaft lies across it, on every frame (arm IK, the elbow keeps its plane).
+    Bow: secondary_slide=True, draw_to = a world point, a bone name or an object (the cheek);
+    the second hand starts on the string point (offset_m along the axis, or the grip) and pulls
+    it to draw_to until release_frame, where the fingers open (curl 0.15).
+    Returns {"frames", "offset_m", "fist_err_mm", "axis_err_mm"}."""
+    sc = bpy.context.scene
+    arm = _arm(armature)
+    ob = _obj(obj)
+    if not ob.get(TAG) or ob[TAG].get("side") != primary:
+        grab(ob.name, armature=arm.name, side=primary, frames=frames, curl=curl)
+    info = ob[TAG]
+    a, b = (int(frames[0]), int(frames[1])) if frames else (int(info["frames"][0]), int(info["frames"][1]))
+    hp = hand_bone(arm, primary)
+    hs = hand_bone(arm, secondary)
+    keep = sc.frame_current
+    sc.frame_set(a)
+    Pp, _ = fist(arm, hp, primary)
+    G, ax = handle(ob, Pp, "auto")
+    if ax is None:
+        raise ValueError(f"{ob.name}: no long axis to hold with two hands")
+    Mo = _norm(ob.matrix_world)
+    axl = (Mo.to_3x3().inverted() @ ax).normalized()       # the axis in the prop's own axes
+    Gl = Mo.inverted() @ Pp                               # the primary fist in the prop's axes
+    Ps, Rs = fist(arm, hs, secondary)
+    if offset_m is None:
+        offset_m = (Ps - Pp).dot(ax)
+    offset_m = float(offset_m)
+    # the secondary hand relative to its fist, turned so the shaft lies across the palm
+    Hs0 = _norm(_hand_world(arm, hs))
+    acr = Rs.col[0].copy()
+    if acr.dot(ax) < 0:
+        acr = -acr
+    turn = acr.rotation_difference(ax)
+    Hs_fist = Matrix.Translation(Ps) @ turn.to_matrix().to_4x4() @ Matrix.Translation(-Ps) @ Hs0
+    rel_s = Mo.inverted() @ Matrix.Translation((Pp + ax * offset_m) - Ps) @ Hs_fist   # in prop axes
+    tgt = None
+    if secondary_slide and draw_to is not None:
+        if isinstance(draw_to, str) and draw_to in arm.pose.bones:
+            tgt = lambda: arm.matrix_world @ arm.pose.bones[draw_to].head
+        elif isinstance(draw_to, str):
+            tgt = lambda: bpy.data.objects[draw_to].matrix_world.translation.copy()
+        else:
+            pt = Vector(draw_to)
+            tgt = lambda: pt
+    rf = int(release_frame) if release_frame is not None else b
+    W = arm.matrix_world
+    up_s, lo_s, _e, _h = _arm_chain(arm, secondary)
+    reach_s = (up_s.length + lo_s.length) * 0.97
+    slid = 0
+    err, axe = 0.0, 0.0
+    for f in range(a, b + 1):
+        sc.frame_set(f)
+        Mf = _norm(ob.matrix_world)
+        Hw = Mf @ rel_s
+        if tgt is not None:
+            # the string hand: from the grip on the string to the cheek, eased, held, let go
+            w = _smooth01((f - a) / max(1.0, float(rf - a - 2)))
+            if f > rf:
+                w = max(0.0, 1.0 - (f - rf) / 2.0)
+            d = (tgt() - Hw.translation) * w
+            Hw = Matrix.Translation(d) @ Hw
+        else:
+            # past the arm's reach the shaft slides through the front hand: the fist stays on the
+            # axis at the nearest point it can reach (a thrust at full stretch)
+            sh = W @ up_s.head
+            axw0 = (Mf.to_3x3() @ axl).normalized()
+            v0 = Hw.translation - sh
+            if v0.length > reach_s:
+                # the wrist on a line along the shaft through it: |v0 + axw0 t| = reach
+                bq = v0.dot(axw0)
+                disc = bq * bq - (v0.dot(v0) - reach_s * reach_s)
+                if disc >= 0.0:
+                    r = math.sqrt(disc)
+                    t1 = min((-bq - r, -bq + r), key=abs)
+                    Hw = Matrix.Translation(axw0 * t1) @ Hw
+                    slid += 1
+        m_ = place_hand(arm, secondary, Hw, f)
+        bpy.context.view_layer.update()
+        P2, _ = fist(arm, hs, secondary)
+        # how far the fist is from the shaft line
+        q = Mf @ Gl
+        axw = (Mf.to_3x3() @ axl).normalized()
+        v = P2 - q
+        if tgt is None:
+            axe = max(axe, (v - axw * v.dot(axw)).length)
+        err = max(err, m_)
+    if curl is not None:
+        from .api import hand_curl
+        if tgt is None:
+            hand_curl(arm.name, float(curl), frames=(a, b), sides=secondary)
+        else:
+            hand_curl(arm.name, float(curl), frames=(a, rf), sides=secondary)
+            if rf < b:
+                hand_curl(arm.name, 0.15, frames=(rf + 1, b), sides=secondary)
+    sc.frame_set(keep)
+    return {"object": ob.name, "frames": [a, b], "offset_m": round(offset_m, 4),
+            "fist_err_mm": round(err * 1000.0, 3), "axis_err_mm": round(axe * 1000.0, 3),
+            "release_frame": rf if tgt is not None else None, "slid_frames": slid}

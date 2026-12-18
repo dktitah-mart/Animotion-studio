@@ -745,6 +745,38 @@ def release(obj, keep="motion", frames=None):
     return grip.release(obj, keep=keep, frames=frames)
 
 
+def slide_grip(prop, scabbard_or_axis, armature=None, frames=None, hand="R", clear_margin=0.02,
+               axis="Z", blend=None):
+    """0.40: draw a blade (or slide a shaft) along a rail: until the tip is clear_margin past the
+    scabbard's mouth the prop moves only along the scabbard's axis (no cut through its wall
+    or the thigh), then eases into where the clip's hand takes it; the hand rides the prop
+    (arm IK). scabbard_or_axis: the scabbard object (axis= its own axis out of the mouth,
+    "Z" by default) or {"a", "b"} world points (out of the mouth from a to b). frames: default
+    the range of the prop's baked grab (compose_clip grips do that).
+    Returns {"frames", "exit_frame", "travel_m", "lateral_mm_max", "fist_err_mm"}."""
+    from . import grip
+    return grip.slide(prop, scabbard_or_axis, armature=armature, side=hand, frames=frames,
+                      clear_margin=clear_margin, axis=axis, blend=blend)
+
+
+def two_hand_grip(prop, armature=None, primary="R", secondary="L", offset_m=None, frames=None,
+                  curl=0.92, mode="shaft", draw_to=None, release_frame=None):
+    """0.40: both hands on one weapon or tool. The primary hand holds it (api.grab, if it does
+    not yet), the secondary fist goes onto the prop's long axis offset_m from the primary grip
+    (None: where that hand is on the first frame) on every frame, the shaft across its palm.
+    mode="bow_draw": the primary hand holds the bow, the secondary takes the string at the
+    grip (or offset_m along the axis), pulls it to draw_to (a world point, a bone such as the
+    head, or an object) and opens its fingers on release_frame.
+    At full stretch (a thrust) the shaft slides through the secondary hand: its fist stays on
+    the axis at the nearest point the arm reaches.
+    Returns {"frames", "offset_m", "fist_err_mm", "axis_err_mm", "release_frame", "slid_frames"}."""
+    from . import grip
+    return grip.two_hand(prop, armature=armature, primary=primary, secondary=secondary,
+                         offset_m=offset_m, frames=frames, curl=curl,
+                         release_frame=release_frame, secondary_slide=(mode == "bow_draw"),
+                         draw_to=draw_to)
+
+
 def breathing_stance(armature=None, style="ease", seconds=8.0, intensity=1.0, pose="guard",
                      library=None, import_anim=True, load=None, body_kg=70.0, exertion=None,
                      overlap=0.0, props=False, prop_objects=None, spring=1.0, live=None):
