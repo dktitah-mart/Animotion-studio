@@ -21538,55 +21538,14 @@
  },
  "note": "ease stance, breathing every 5.0 s, loops over 5 s (frame 151 = frame 1)",
  "vat_mode": "loop",
- "grip_game": {
-  "gladius": {
-   "bone": "RightHand",
-   "p": [
-    0.06822,
-    0.13367,
-    0.02544
-   ],
-   "q_xyzw": [
-    0.25689,
-    -0.117585,
-    0.837062,
-    0.468518
-   ],
-   "scale": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "frames": [
-    88,
-    157
-   ],
-   "drift_mm": 0.009
-  },
-  "scutum": {
-   "bone": "LeftHand",
-   "p": [
-    0.01451,
-    0.08207,
-    0.0298
-   ],
-   "q_xyzw": [
-    0.991581,
-    -0.094839,
-    0.036507,
-    -0.080247
-   ],
-   "scale": [
-    0.9999,
-    1.0,
-    1.0001
-   ],
-   "frames": [
-    1,
-    157
-   ],
-   "drift_mm": 0.002
-  }
+ "game": {
+  "seconds": 5.0,
+  "once": false,
+  "move": 0.0,
+  "release": null,
+  "label": "Idle in line",
+  "name": "male/idle",
+  "props": "scripts/props.gd ITEMS (gladius prop_01, scutum prop_02)"
  },
  "extra_bones": {
   "Scabbard": "at rest",

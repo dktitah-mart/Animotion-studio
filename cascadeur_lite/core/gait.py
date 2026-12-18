@@ -224,7 +224,7 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
               terrain="road", cycles=1, variation=0.0, seed=0, speed=None, gait=None,
               slope=0.0, stairs=None, stair_rise=0.17, stair_tread=0.29, foot=None, live=None,
               shield_carry="auto", style=None, midstance_reach=None, shield_side_x=0.225,
-              weapon_carry=None, arms=None):
+              weapon_carry=None, arms=None, foot_strike=None):
     """One relaxed gait cycle (left heel strike to the next one), keyed every frame,
     frame N+1 = frame 1. See the module docstring. load: a kit (core.load.KITS name or item
     list); its weight changes posture and timing as core.load.effects() describes.
@@ -252,7 +252,11 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     RUN_STYLE. On those runs the shield (shield_carry side | front) is pressed to the body and
     weapon_carry = "gladius_low" | "pilum_ready" | "spear_mid" | "unarmed" keeps the right hand
     in its lane (RUN_WEAPON); in the charge arms = "shield_ram" (shield forward as a wedge, the
-    sword at the hip) | "weapon_raised" (sword or pilum up over the shoulder)."""
+    sword at the hip) | "weapon_raised" (sword or pilum up over the shoulder).
+    0.44: foot_strike = "heel" | "mid" | "fore" (None = "heel"): how the foot meets the
+    ground. Heel: the toes come up late in the swing, the heel touches first, the foot lowers
+    over a few frames, rolls onto the ball and pushes off the toes (walks always did this; runs
+    now do it too, see FOOT_STRIKE). "mid" is the 0.43 run (lands nearly flat)."""
     if weapon_carry not in (None, "unarmed") and weapon_carry not in RUN_WEAPON:
         raise ValueError(f"weapon_carry {weapon_carry!r}: gladius_low | pilum_ready | spear_mid | unarmed")
     if arms not in (None, "shield_ram", "weapon_raised"):
@@ -263,6 +267,12 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         raise ValueError(f"style {style!r}: one of {sorted(STYLES)}")
     al = float(arm_length or ARM_LENGTH)
     sp = _speed_params(speed, gait, step_m, cycle_s)
+    if foot_strike not in (None, "heel", "mid", "fore"):
+        raise ValueError(f"foot_strike {foot_strike!r}: heel | mid | fore")
+    if sp["run"]:                       # 0.44: the run lands on the heel unless told otherwise
+        sp = dict(sp, **FOOT_STRIKE[foot_strike or "heel"])
+    elif foot_strike == "fore":
+        sp = dict(sp, **FOOT_STRIKE["fore"])
     step_m, cycle_s = sp["step_m"], sp["cycle_s"]
     run = sp["run"]
     gnd = _ground(slope, stairs, stair_rise, stair_tread)
@@ -696,6 +706,13 @@ GAITS = {"walk": 0.145,      # relaxed, 1.13 m/s for a 0.9 m leg (the 0.17 walk)
          "combat_run": 3.6 ** 2 / (9.81 * 0.9),   # 0.38: running in kit, 3.6 m/s (3.4-3.8)
          "charge": 4.7 ** 2 / (9.81 * 0.9)}       # 0.38: the charge, 4.7 m/s (4.4-5.0)
 FR_RUN = 0.5
+# 0.44: the foot's landing on a run. strike_pitch = toes up at contact (deg, a negative value
+# lands on the ball), flat_frac = share of the stance the foot takes to lower onto the ground.
+# Heel: about 15 deg toes up and the foot flat by a third of the stance (2-3 frames at a combat
+# run's 30 fps), so the heel-to-toe roll reads from the game camera.
+FOOT_STRIKE = {"heel": {"strike_pitch": 15.0, "flat_frac": 0.33},
+               "mid": {"strike_pitch": 5.0, "flat_frac": 0.12},
+               "fore": {"strike_pitch": -8.0, "flat_frac": 0.22}}
 # 0.38: what sets the armed runs apart from the jog (on top of the run branch of
 # _speed_params): trunk lean 12-15 deg running in kit, 18-22 in the charge; a shorter
 # stance and a higher knee drive in the charge; hips a little lower (a soldier runs

@@ -45,7 +45,7 @@ PACK = os.path.abspath(os.path.join(HERE, ".."))
 REPO = os.environ.get("CASCADEUR_LITE_REPO") or os.path.abspath(os.path.join(PACK, ".."))
 sys.path.insert(0, REPO)
 sys.path.insert(0, HERE)
-from cascadeur_lite import api, animio                              # noqa: E402
+from cascadeur_lite import api, animio, grip as cgrip, gamepack as gp  # noqa: E402
 from cascadeur_lite.core import animjson as aj, strikes, defense    # noqa: E402
 import scabbard_bones as sbones                                     # noqa: E402
 
@@ -110,6 +110,9 @@ def import_one(path):
     return ob
 
 
+OLD_FRAME = {}      # item -> (scale k, model point at the copy's origin, axes D): copy local = D @ (k * (v - o))
+
+
 def import_scutum(path, target_len=1.10):
     ob = import_one(path)
     zs = [v.co.z for v in ob.data.vertices]
@@ -123,6 +126,7 @@ def import_scutum(path, target_len=1.10):
     for v in ob.data.vertices:
         v.co = (v.co - Vector((cx, gy, gz))) * scale
     ob.data.update()
+    OLD_FRAME["scutum"] = (scale, Vector((cx, gy, gz)), Matrix.Identity(3))
     return ob
 
 
@@ -160,6 +164,11 @@ def import_gladius(path, blade_len):
             p = Vector((p.y, -p.x, p.z))
         v.co = p
     ob.data.update()
+    D = Matrix(((1, 0, 0), (0, 1, 0), (0, 0, sgn)))
+    if not wide_x:
+        D = Matrix(((0, 1, 0), (-1, 0, 0), (0, 0, 1))) @ D
+    OLD_FRAME["gladius"] = (k, Vector((cx, cy, zg)), D)
+    ob["guard_z"] = 0.0
     return ob
 
 
@@ -530,7 +539,7 @@ def blade_points():
     z = [v.co.z for v in gladius.data.vertices]
     tip_i = int(np.argmin(z))
     tip = co[tip_i]
-    root = gladius.matrix_world @ Vector((0, 0, 0))
+    root = gladius.matrix_world @ Vector((0, 0, gladius.get("guard_z", 0.0)))
     n = 22
     return [root.lerp(tip, i / n) for i in range(2, n + 1)], (tip - root).normalized()
 
@@ -706,7 +715,7 @@ def export_clip(name):
     arm.select_set(True)
     bpy.context.view_layer.objects.active = arm
     bpy.ops.export_scene.gltf(filepath=raw, use_selection=True, export_animations=True,
-                              export_force_sampling=True)
+                              export_force_sampling=True, export_frame_range=True, export_anim_slide_to_zero=True)
     turned = sbones.to_body_frames(raw, BODY_GLB, out, keep=name)
     os.remove(raw)
     return out, turned
@@ -721,7 +730,7 @@ _KD = None
 
 def game_check(name, clip_glb, frames):
     """VatBake's skinning of body.glb with the exported clip against Blender's mesh, and where the
-    props sit in the game's hand sockets (must be march_stop_draw's grip_game)."""
+    game's props sit in the game's hand sockets (must be props.gd's formula, 0 mm / 0 deg)."""
     global _KD
     from mathutils import kdtree
     jb, bb = sbones.read_glb(BODY_GLB)
@@ -734,7 +743,7 @@ def game_check(name, clip_glb, frames):
             kd.insert(_gl(v.co), v.index)
         kd.balance()
         _KD = np.array([kd.find(p)[1] for p in gpos])
-    ts = [f / float(FPS) for f in frames]
+    ts = [(f - frames[0]) / float(FPS) for f in frames]
     sk = sbones.skin_check(BODY_GLB, clip_glb, ts)
     out = {"body_mm": {}, "grip_mm": {}, "grip_deg": {}}
     hv = None
@@ -750,14 +759,12 @@ def game_check(name, clip_glb, frames):
             hv = np.zeros(len(e), bool)
         out["body_mm"][f] = round(float(np.percentile(e, 99.9)), 2)
         G = sbones.node_globals(BODY_GLB, clip_glb, t)
-        for ob, key in ((gladius, "gladius"), (scutum, "scutum")):
-            g = GRIP_GAME[key]
-            Gh = G[g["bone"]].copy()
+        for key, ob in GAME_PROPS.items():
+            Gh = G[gp.ITEMS[key]["socket"]].copy()
             Gh[:3, :3] /= np.linalg.norm(Gh[:3, :3], axis=0)[None, :]
             Pm = np.array(C4 @ ob.matrix_world @ C4.inverted())
             loc = np.linalg.inv(Gh) @ Pm
-            x, y, z, w = g["q_xyzw"]
-            want = np.array(Matrix.LocRotScale(Vector(g["p"]), Quaternion((w, x, y, z)), None))
+            want = np.array(XF[key])
             dp = float(np.linalg.norm(loc[:3, 3] - want[:3, 3])) * 1000
             Rl = loc[:3, :3] / np.linalg.norm(loc[:3, :3], axis=0)[None, :]
             dr = math.degrees(math.acos(max(-1.0, min(1.0, (np.trace(Rl.T @ want[:3, :3]) - 1) / 2))))
@@ -1090,7 +1097,7 @@ def keep_blade_above_floor(f0, f1, clear=0.025):
         sc.frame_set(f)
         bpy.context.view_layer.update()
         pts, d = blade_points()
-        root = gladius.matrix_world @ Vector((0, 0, 0))
+        root = gladius.matrix_world @ Vector((0, 0, gladius.get("guard_z", 0.0)))
         tip = pts[-1]
         L = (tip - root).length
         if tip.z >= clear:
@@ -1131,18 +1138,1022 @@ def clip_death():
         d["frame_range"] = [1, int(res["end"])]
         d["ragdoll"] = {k: res[k] for k in ("start", "end", "rest_frame", "max_jump_deg") if k in res}
         sc.frame_start, sc.frame_end = 1, int(res["end"])
-        d["parts_turned_deg"] = turn_parts_off_floor(int(res["start"]), int(res["end"]))
-        d["body_lifted_mm"] = lift_body_to_floor(int(res["start"]), int(res["end"]))
-        d["sword_lifted_frames"] = keep_blade_above_floor(int(res["start"]), int(res["end"]))
-        print("RAGDOLL:", d["ragdoll"], "parts turned", d["parts_turned_deg"], "body lifted", d["body_lifted_mm"], "mm, sword lifted on", len(d["sword_lifted_frames"]), "frames")
+        # the floor (whole body on the sole floor, no part under it) and the sword above the ground
+        # are done by the game pass over the whole clip, so the standing frames before the fall too
+        print("RAGDOLL:", d["ragdoll"])
     return doc, {"after": after}
+
+
+# ---------------------------------------------------------------- game-ready pass (18 Dec review)
+# The game seats props one way for every clip (scripts/props.gd, ported in cascadeur_lite.gamepack):
+# the real prop_01 / prop_02 models in the hand sockets by a fixed formula. The clips are built with
+# the old prop copies (their placement is what the shield clearance and the blade checks were tuned
+# on); this pass then moves the hands so the game's placement puts the real props where the copies
+# were, spreads the sword hand's twist into the forearm, keeps trunk/neck/clavicles in the game's
+# joint limits, stands the feet on the sole floor, cuts strikes to ~1 s, and starts/ends every
+# combat clip on the exact guard frame.
+GBODY = gp.Body(BODY_GLB)
+GLIM = gp.Limits(GBODY)
+FLOOR_Z = gp.FLOOR                       # body.glb gltf Y == Blender world Z (the armature is identity)
+E_ALL = {}
+for _b in arm.data.bones:
+    if _b.name in GBODY.names:
+        E_ALL[_b.name] = (arm.matrix_world @ _b.matrix_local).inverted() @ C4.inverted() @ game_rest(_b.name)
+
+
+def game_global(name):
+    G = C4 @ (arm.matrix_world @ arm.pose.bones[name].matrix) @ E_ALL[name]
+    t, q, _s = G.decompose()
+    return Matrix.LocRotScale(t, q, None)
+
+
+def game_local_q(name):
+    pb = arm.pose.bones[name]
+    q = game_global(pb.parent.name).to_quaternion().inverted() @ game_global(name).to_quaternion()
+    return np.array([q.x, q.y, q.z, q.w])
+
+
+def set_game_local_q(name, qx):
+    pb = arm.pose.bones[name]
+    Gp, Gb = game_global(pb.parent.name), game_global(name)
+    R = Gp.to_quaternion() @ Quaternion((qx[3], qx[0], qx[1], qx[2]))
+    W = C4.inverted() @ Matrix.LocRotScale(Gb.translation, R, None) @ E_ALL[name].inverted()
+    pb.matrix = arm.matrix_world.inverted() @ W
+    bpy.context.view_layer.update()
+
+
+def guard_z_of(ob):
+    """Bottom of the cross-guard on the model's long axis (Z), hilt on top."""
+    co = np.array([v.co[:] for v in ob.data.vertices])
+    z0, z1 = co[:, 2].min(), co[:, 2].max()
+    n = 48
+    edges = np.linspace(z0, z1, n + 1)
+    w = np.array([max(np.ptp(s[:, 0]), np.ptp(s[:, 1])) if len(s) else 0.0
+                  for s in (co[(co[:, 2] >= edges[i]) & (co[:, 2] <= edges[i + 1])] for i in range(n))])
+    gi = int(np.argmax(w))
+    lo = gi
+    while lo > 0 and w[lo - 1] > 0.6 * w[gi]:
+        lo -= 1
+    return float(edges[lo])
+
+
+def import_game_prop(item, path):
+    ob = import_one(path)
+    ob.name = item.capitalize() + "Game"
+    co = np.array([C4.to_3x3() @ v.co for v in ob.data.vertices])       # the model's own (gltf) axes
+    lo, hi = co.min(0), co.max(0)
+    XF[item] = Matrix(gp.prop_xf(item, lo, hi).tolist())
+    d = gp.ITEMS[item]
+    h = hi[1] - lo[1]
+    GRIP_C[item] = C4.inverted().to_3x3() @ Vector((lo[0] + 0.5 * (hi[0] - lo[0]), lo[1] + h * d["grip"],
+                                                    lo[2] + 0.5 * (hi[2] - lo[2])))
+    if item == "gladius":
+        ob["guard_z"] = guard_z_of(ob)
+    ob.hide_render = True
+    return ob
+
+
+XF, GRIP_C = {}, {}
+GAME_PROPS = {"gladius": import_game_prop("gladius", GLADIUS_GLB), "scutum": import_game_prop("scutum", SCUTUM_GLB)}
+OLD_PROPS = {"gladius": gladius, "scutum": scutum}
+SIDE = {"gladius": "R", "scutum": "L"}
+print("GAME PROPS:", {k: [round(x, 4) for x in np.array(v)[:3, 3]] for k, v in XF.items()},
+      "gladius guard z", round(GAME_PROPS["gladius"]["guard_z"], 3))
+
+
+def use_props(which):
+    """Point the checks and the render at the old copies or at the game's props."""
+    global gladius, scutum, SCUTUM_PTS
+    src = OLD_PROPS if which == "old" else GAME_PROPS
+    gladius, scutum = src["gladius"], src["scutum"]
+    SCUTUM_PTS = None
+    for d_, show in ((OLD_PROPS, which == "old"), (GAME_PROPS, which != "old")):
+        for ob in d_.values():
+            ob.hide_render = not show
+            ob.hide_viewport = not show
+
+
+def seat_game_props():
+    """Parent the game's props to their socket bones by the game's formula (current frame)."""
+    for item, ob in GAME_PROPS.items():
+        sock = gp.ITEMS[item]["socket"]
+        world = C4.inverted() @ hand_game(sock) @ XF[item] @ C4
+        ob.parent = None
+        ob.parent = arm
+        ob.parent_type = "BONE"
+        ob.parent_bone = sock
+        bpy.context.view_layer.update()
+        ob.matrix_world = world
+        bpy.context.view_layer.update()
+
+
+def game_prop_target(item):
+    """World matrix (Blender) of the game prop that puts it where the old copy is now: same turn,
+    the grip point of the real model on the same point of the copy."""
+    k, o, D = OLD_FRAME[item]
+    Wo = OLD_PROPS[item].matrix_world
+    t, q, _s = Wo.decompose()
+    Wo = Matrix.LocRotScale(t, q, None)
+    R = Wo.to_3x3() @ D
+    c = GRIP_C[item]
+    gw = Wo @ (D @ ((c - o) * k))
+    Wn = R.to_4x4()
+    Wn.translation = gw - R @ c
+    return Wn
+
+
+CUR_CLIP = {"name": ""}
+# idle and run carry the gladius point forward-down beside the leg (the game's grip puts the blade
+# out of the thumb side of the fist, so a point straight down would need a wrist the game does not
+# allow): (deg below horizontal, deg out to the right)
+CARRY = {"idle": (50.0, 14.0), "run": (32.0, 16.0)}
+
+
+def carry_target(item, Wn):
+    if item != "gladius" or CUR_CLIP["name"] not in CARRY:
+        return Wn
+    down, out = (math.radians(x) for x in CARRY[CUR_CLIP["name"]])
+    R = Wn.to_3x3().normalized()
+    cur = (R @ Vector((0, 0, -1))).normalized()            # the blade, guard -> tip
+    h = Vector((-math.sin(out), -math.cos(out), 0.0))       # forward (-Y), out to the right (-X)
+    want = (h * math.cos(down) + Vector((0, 0, -1)) * math.sin(down)).normalized()
+    q = cur.rotation_difference(want)
+    gc = Wn @ GRIP_C[item]
+    return Matrix.Translation(gc) @ q.to_matrix().to_4x4() @ Matrix.Translation(-gc) @ Wn
+
+
+def hand_for_prop(item, Wn):
+    """The socket hand's world matrix (Blender pose bone) that seats the game prop at Wn."""
+    sock = gp.ITEMS[item]["socket"]
+    H = (C4 @ Wn @ C4.inverted()) @ XF[item].inverted()
+    t, q, _s = H.decompose()
+    E = E_FIX[sock]
+    te, qe, _se = E.decompose()
+    return C4.inverted() @ Matrix.LocRotScale(t, q, None) @ Matrix.LocRotScale(te, qe, None).inverted()
+
+
+TWIST_OK = 16.0
+_TWIST_PREV = {}
+
+
+def spread_twist(side, Hw):
+    """Hand twist past the wrist's +-20 deg goes into the forearm (+-90): turn the forearm about its
+    own axis and give the hand back its world turn Hw. The turn changes smoothly from frame to frame
+    (no pops). Returns the hand twist left (deg)."""
+    hd, fa = M["hand_" + side], M["forearm_" + side]
+    pbe, pbf = arm.pose.bones[hd], arm.pose.bones[fa]
+    pbh = arm.pose.bones[cgrip.hand_bone(arm, side)]
+    W = arm.matrix_world
+    Wf0 = W @ pbf.matrix
+    rel = (W @ pbe.matrix).inverted() @ (W @ pbh.matrix)
+
+    def put(ang):
+        Wf = Wf0.copy()
+        ax = (Wf.to_3x3() @ Vector((0, 1, 0))).normalized()
+        piv = Wf.translation.copy()
+        pbf.matrix = W.inverted() @ (Matrix.Translation(piv) @ Matrix.Rotation(ang, 4, ax) @ Matrix.Translation(-piv) @ Wf)
+        bpy.context.view_layer.update()
+        pbe.matrix = W.inverted() @ Hw @ rel.inverted()
+        bpy.context.view_layer.update()
+        return GLIM.angles(hd, game_local_q(hd))[2], GLIM.excess(fa, game_local_q(fa))
+
+    prev = _TWIST_PREV.get(side, 0.0)
+    tw0 = GLIM.angles(hd, game_local_q(hd))[2]
+    cands = [0.0, prev]
+    if abs(tw0) > TWIST_OK:
+        cands += [math.radians(sg * (abs(tw0) - 0.6 * TWIST_OK)) for sg in (1.0, -1.0)]
+    best = None
+    for ang in cands:
+        t2, ex = put(ang)
+        score = max(0.0, abs(t2) - TWIST_OK) + 3.0 * ex + 0.25 * abs(math.degrees(ang - prev))
+        if best is None or score < best[0]:
+            best = (score, ang, t2)
+    # a step toward the best, at most 12 deg a frame: the forearm turns, it does not jump
+    ang = prev + max(-math.radians(12), min(math.radians(12), best[1] - prev))
+    t2, _ex = put(ang)
+    _TWIST_PREV[side] = ang
+    return t2
+
+
+TRUNK = ("Spine", "Spine1", "Spine2", "Neck", "Head_d", "LeftShoulder", "RightShoulder")
+
+
+def clamp_trunk(bones=TRUNK, margin=1.0):
+    """Trunk, neck, head and clavicles pulled into the game's joint limits (root first)."""
+    worst = 0.0
+    for bn in bones:
+        if bn not in GLIM.J:
+            continue
+        q = game_local_q(bn)
+        ex = GLIM.excess(bn, q)
+        if ex > 0.5:
+            worst = max(worst, ex)
+            set_game_local_q(bn, GLIM.clamp(bn, q, margin))
+    return worst
+
+
+_FOOT_IDX = {}
+
+
+def foot_points(side):
+    """Skinned foot + toe vertices (the game's way: body.glb rest x the current pose), world Z up."""
+    if side not in _FOOT_IDX:
+        names = GBODY.descendants(("Left" if side == "L" else "Right") + "Foot")
+        mask = np.isin(GBODY.dominant, sorted(names))
+        used = np.unique(GBODY.jnt[mask][GBODY.w[mask] > 0])
+        nodes = [GBODY.joints[k] for k in used]
+        _FOOT_IDX[side] = (mask, [(i, GBODY.j["nodes"][i].get("name", "")) for i in nodes])
+    mask, nodes = _FOOT_IDX[side]
+    g = list(GBODY.rest_g)
+    for i, nm in nodes:
+        if nm in E_ALL:
+            g[i] = np.array(game_global(nm))
+    V = GBODY.skin(g, mask)          # gltf
+    return np.column_stack([V[:, 0], -V[:, 2], V[:, 1]])     # -> Blender
+
+
+def toe_off_floor(side, floor):
+    """Bend the toes up (the least turn) where the toe skin would go under the floor."""
+    pb = arm.pose.bones[("Left" if side == "L" else "Right") + "ToeBase"]
+    W = arm.matrix_world
+    z0 = float(foot_points(side)[:, 2].min())
+    if z0 >= floor:
+        return 0.0
+    W0 = (W @ pb.matrix).copy()
+    ax = (W0.to_3x3() @ Vector((1, 0, 0))).normalized()
+    piv = W0.translation.copy()
+    best = (z0, 0.0)
+    for deg in range(4, 61, 4):
+        for sgn in (1.0, -1.0):
+            R = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(sgn * deg), 4, ax) @ Matrix.Translation(-piv)
+            pb.matrix = W.inverted() @ R @ W0
+            bpy.context.view_layer.update()
+            z = float(foot_points(side)[:, 2].min())
+            if z > best[0] + 1e-4:
+                best = (z, sgn * deg)
+        if best[0] >= floor:
+            break
+    R = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(best[1]), 4, ax) @ Matrix.Translation(-piv)
+    pb.matrix = W.inverted() @ R @ W0
+    bpy.context.view_layer.update()
+    return best[1]
+
+
+# ---- the clip as per-frame pose snapshots (local TRS of every pose bone)
+def snapshot(a, b):
+    S = []
+    for f in range(a, b + 1):
+        sc.frame_set(f)
+        S.append({pb.name: tuple(x.copy() for x in pb.matrix_basis.decompose()) for pb in arm.pose.bones})
+    return S
+
+
+def apply_pose(P):
+    for pb in arm.pose.bones:
+        if pb.name in P:
+            t, q, s = P[pb.name]
+            pb.rotation_mode = "QUATERNION"
+            pb.location, pb.rotation_quaternion, pb.scale = t, q, s
+    bpy.context.view_layer.update()
+
+
+def read_pose():
+    return {pb.name: tuple(x.copy() for x in pb.matrix_basis.decompose()) for pb in arm.pose.bones}
+
+
+def mix_pose(A, B, u):
+    out = {}
+    for n in A:
+        ta, qa, sa = A[n]
+        tb, qb, sb = B.get(n, A[n])
+        out[n] = (ta.lerp(tb, u), qa.slerp(qb, u) if qa.dot(qb) >= 0 else qa.slerp(-qb, u), sa.lerp(sb, u))
+    return out
+
+
+def sample_S(S, x):
+    """Pose at fractional index x (0-based) of the snapshot list."""
+    x = min(max(x, 0.0), len(S) - 1.0)
+    i = int(math.floor(x))
+    if i >= len(S) - 1:
+        return S[-1]
+    return mix_pose(S[i], S[i + 1], x - i)
+
+
+def write_action(S, name):
+    """A fresh action: every pose bone keyed on every frame 1..len(S) (nothing past the clip)."""
+    if arm.animation_data is None:
+        arm.animation_data_create()
+    old = arm.animation_data.action
+    for a_ in list(bpy.data.actions):          # the exporter names the animation after the action
+        if a_.name == name or a_.name.startswith(name + "."):
+            a_.name = "_old_" + a_.name
+    act = bpy.data.actions.new(name)
+    arm.animation_data.action = act
+    if old is not None:
+        bpy.data.actions.remove(old)
+    act.name = name
+    n = len(S)
+    frames = np.arange(1, n + 1, dtype=np.float32)
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        if pb.name not in S[0]:
+            continue
+        cols = {"location": [S[i][pb.name][0] for i in range(n)],
+                "rotation_quaternion": [S[i][pb.name][1] for i in range(n)],
+                "scale": [S[i][pb.name][2] for i in range(n)]}
+        qs = cols["rotation_quaternion"]
+        for i in range(1, n):                       # one hemisphere: no 360 spins between keys
+            if qs[i].dot(qs[i - 1]) < 0:
+                qs[i] = -qs[i]
+        for path, vals in cols.items():
+            dim = 4 if path == "rotation_quaternion" else 3
+            for c in range(dim):
+                dp = f'pose.bones["{pb.name}"].{path}'
+                fc = act.fcurve_ensure_for_datablock(arm, dp, index=c, group_name=pb.name)
+                fc.keyframe_points.clear()
+                fc.keyframe_points.add(n)
+                co = np.empty(2 * n, np.float32)
+                co[0::2] = frames
+                co[1::2] = [v[c] for v in vals]
+                fc.keyframe_points.foreach_set("co", co)
+                fc.keyframe_points.foreach_set("interpolation", [1] * n)     # LINEAR
+                fc.update()
+    sc.frame_start, sc.frame_end = 1, n
+    sc.frame_set(1)
+    bpy.context.view_layer.update()
+    return act
+
+
+def warp_strike(S, contact, src_end, seconds=1.0, frac=0.32):
+    """One strike, once: the source's [first, contact] into [0, frac * seconds], [contact, src_end]
+    into the rest; ends where the source is back in the guard."""
+    n = int(round(seconds * FPS)) + 1
+    tc = frac * (n - 1)
+    out = []
+    for i in range(n):
+        x = (contact - 1) * (i / tc) if i <= tc else (contact - 1) + (src_end - contact) * ((i - tc) / (n - 1 - tc))
+        out.append(sample_S(S, x))
+    return out, (lambda f_src: 1 + (f_src - 1) * tc / (contact - 1) if f_src <= contact
+                 else 1 + tc + (f_src - contact) * (n - 1 - tc) / max(1e-6, src_end - contact))
+
+
+def blend_ends(S, P0, n_in=7, n_out=9, start=True, end=True):
+    """Frame 1 and the last frame exactly P0 (the guard's first frame), eased into the clip."""
+    n = len(S)
+    out = list(S)
+    for i in range(n):
+        w = 0.0
+        if start and i < n_in:
+            w = max(w, 0.5 * (1 + math.cos(math.pi * i / n_in)))
+        if end and i > n - 1 - n_out:
+            w = max(w, 0.5 * (1 + math.cos(math.pi * (n - 1 - i) / n_out)))
+        if w > 0:
+            out[i] = mix_pose(S[i], P0, w)
+    return out
+
+
+def lift_hips(S, dz):
+    """Add dz (world Z, per frame) to the root's location."""
+    hb = arm.data.bones[M["hips"]]
+    R = (arm.matrix_world @ hb.matrix_local).to_3x3().normalized()
+    out = []
+    for P, d in zip(S, dz):
+        P = dict(P)
+        t, q, s_ = P[hb.name]
+        P[hb.name] = (t + R.inverted() @ Vector((0, 0, float(d))), q, s_)
+        out.append(P)
+    return out
+
+
+# ---- where the hand goes: the game's prop placement fixes the hand's turn; the hand's place and the
+# elbow are chosen so the wrist stays near straight (the game's wrist limits), the prop stays out
+# of the body, and the prop moves as little as it can from where the clip had it
+CAPS = gp.capsules(GBODY)
+_CAP_BONES = sorted({c[0] for c in CAPS} | {c[1] for c in CAPS if c[1]})
+OWN_ARM = {"L": ("LeftArm", "LeftForeArm_d"), "R": ("RightArm", "RightForeArm")}
+ITEM_PTS = {}
+for _it, _ob in GAME_PROPS.items():
+    _co = np.array([v.co[:] for v in _ob.data.vertices])
+    ITEM_PTS[_it] = _co[::max(1, len(_co) // 400)]
+UP_BONE = {"L": "LeftArm", "R": "RightArm"}
+
+
+def cap_globals():
+    """Game globals (gl, numpy) of the capsule bones, by node index."""
+    g = {}
+    for bn in _CAP_BONES:
+        if bn in E_ALL:
+            g[GBODY.names[bn]] = np.array(game_global(bn))
+    return g
+
+
+def cap_depth(g, P_gl, skip):
+    best = 0.0
+    for bn, cn, r in CAPS:
+        if bn in skip:
+            continue
+        a = g[GBODY.names[bn]][:3, 3]
+        b = g[GBODY.names[cn]][:3, 3] if cn else a + g[GBODY.names[bn]][:3, :3] @ np.array([0.0, 0.18, 0.0])
+        d = r - float(gp._seg_dist(P_gl, a, b).min())
+        best = max(best, d)
+    return best
+
+
+def _hand_dir_local(side):
+    """The hand's pointing direction (wrist -> middle finger root) in the grip bone's axes."""
+    hd = arm.pose.bones[M["hand_" + side]]
+    mid = next(c for c in hd.children if "Middle1" in c.name)
+    gh = arm.pose.bones[cgrip.hand_bone(arm, side)]
+    W = arm.matrix_world
+    d = (W @ mid.head) - (W @ hd.head)
+    return ((W @ gh.matrix).to_3x3().normalized().inverted() @ d).normalized()
+
+
+HAND_DIR = {}
+OFFS = {"L": [(f, u, l) for f in (0.0, 0.04, 0.08, 0.12, 0.16, 0.20, 0.24, 0.28)
+              for u in (-0.20, -0.15, -0.10, -0.05, 0.0, 0.05) for l in (-0.05, 0.0, 0.05)],
+        "R": [(f, u, l) for f in (-0.04, 0.0, 0.04, 0.08) for u in (-0.04, 0.0, 0.04)
+              for l in (-0.06, -0.03, 0.0, 0.03, 0.06)]}
+W_OFF = {"L": 3.0, "R": 25.0}          # how much moving the prop away from the clip's place costs
+OFFS["R_carry"] = [(f, u, l) for f in (-0.04, 0.0, 0.04, 0.08) for u in (-0.04, 0.0, 0.04, 0.08)
+                   for l in (-0.04, 0.0, 0.04, 0.08, 0.12)]
+BEND_OK = 24.0
+# the gladius may turn about its own blade (the edge's lean is free in a thrust, nearly so in a cut):
+# that lets the fist sit so the wrist is near straight and the twist stays in the forearm's range
+ROLLS = (-90.0, -60.0, -30.0, 0.0, 30.0, 60.0, 90.0)
+ROLL_W = {"slash": 0.02}               # cost per deg^2 of turning the edge from the clip's (default 0.005)
+TWIST_SOFT = 50.0                      # hand + forearm twist (deg) over this costs
+_TW_SIGN = {}
+
+
+def roll_prop(item, Wn, deg):
+    if not deg:
+        return Wn
+    R = Wn.to_3x3().normalized()
+    ax = (R @ Vector((0, 0, -1))).normalized()
+    gc = Wn @ GRIP_C[item]
+    return Matrix.Translation(gc) @ Matrix.Rotation(math.radians(deg), 4, ax) @ Matrix.Translation(-gc) @ Wn
+
+
+def _twist_now(side):
+    hd, fa = M["hand_" + side], M["forearm_" + side]
+    return GLIM.angles(hd, game_local_q(hd))[2] + GLIM.angles(fa, game_local_q(fa))[2]
+
+
+def _wrap(a):
+    return (a + 180.0) % 360.0 - 180.0
+
+
+def _alpha(s, e, p, X):
+    """Turn (deg) of the hand's X about the forearm, from the elbow's hinge axis."""
+    f = p - e
+    if f.length < 1e-6:
+        return None
+    f = f.normalized()
+    h = (e - s).cross(p - e)
+    if h.length < 1e-4:
+        return None
+    h = (h - f * h.dot(f)).normalized()
+    x = X - f * X.dot(f)
+    if x.length < 1e-6:
+        return None
+    x = x.normalized()
+    a = math.degrees(h.angle(x))
+    return -a if h.cross(x).dot(f) < 0 else a
+
+
+def twist_sign(side):
+    """+1 or -1: how the game's twist angles go when the forearm turns about itself."""
+    if side in _TW_SIGN:
+        return _TW_SIGN[side]
+    fa = arm.pose.bones[M["forearm_" + side]]
+    W = arm.matrix_world
+    keep = fa.matrix.copy()
+    t0 = _twist_now(side)
+    Wf = W @ fa.matrix
+    ax = (Wf.to_3x3() @ Vector((0, 1, 0))).normalized()
+    piv = Wf.translation.copy()
+    fa.matrix = W.inverted() @ (Matrix.Translation(piv) @ Matrix.Rotation(math.radians(10), 4, ax) @ Matrix.Translation(-piv) @ Wf)
+    bpy.context.view_layer.update()
+    t1 = _twist_now(side)
+    fa.matrix = keep
+    bpy.context.view_layer.update()
+    _TW_SIGN[side] = 1.0 if _wrap(t1 - t0) >= 0 else -1.0
+    print("TWIST SIGN", side, _TW_SIGN[side], round(_wrap(t1 - t0), 2))
+    return _TW_SIGN[side]
+
+
+def arm_options(side, item, Wn, g):
+    """Score the hand's place (prop moved by an offset in its own axes), the gladius' turn about its
+    blade and the elbow's swing: returns a list of
+    (cost, offset(world Vector), elbow(world Vector), bend deg, depth m, roll deg)."""
+    W = arm.matrix_world
+    up, lo, end, hand = cgrip._arm_chain(arm, side)
+    s = W @ up.head
+    e0 = W @ lo.head
+    w0 = W @ end.head
+    Lu, Lf = (e0 - s).length, (w0 - e0).length
+    if side not in HAND_DIR:
+        HAND_DIR[side] = _hand_dir_local(side)
+    # the twist now (clip's pose) and its hinge angle: the twist a new arm needs is measured from it
+    hb = arm.pose.bones[cgrip.hand_bone(arm, side)]
+    Xc = (W @ hb.matrix).to_3x3().normalized() @ Vector((1, 0, 0))
+    a_cur = _alpha(s, e0, w0, Xc)
+    t_cur = _twist_now(side)
+    tsg = twist_sign(side)
+    R = Wn.to_3x3().normalized()
+    fwd = (R @ (C4.inverted().to_3x3() @ Vector((0, 0, 1)))).normalized() if item == "scutum" else Vector((0, -1, 0))
+    upv = Vector((0, 0, 1))
+    lat = fwd.cross(upv).normalized()
+    sgn = 1.0 if side == "L" else -1.0
+    torso = [g[GBODY.names[b]][:3, 3] for b in ("Hips", "Spine2")]
+    out = []
+    phis = np.linspace(-math.pi, math.pi, 36, endpoint=False)
+    grid = OFFS["R_carry"] if (side == "R" and CUR_CLIP["name"] in CARRY) else OFFS[side]
+    w_off = 8.0 if (side == "R" and CUR_CLIP["name"] in CARRY) else W_OFF[side]
+    rolls = ROLLS if item == "gladius" else (0.0,)
+    rw = ROLL_W.get(CUR_CLIP["name"], 0.005)
+    for rl in rolls:
+        Wr = roll_prop(item, Wn, rl)
+        Hw = hand_for_prop(item, Wr)
+        Hr = Hw.to_3x3().normalized()
+        hdir = (Hr @ HAND_DIR[side]).normalized()
+        Xh = Hr @ Vector((1, 0, 0))
+        P = np.array([Wr @ Vector(p) for p in ITEM_PTS[item]])
+        P_gl = np.column_stack([P[:, 0], P[:, 2], -P[:, 1]])
+        for f_, u_, l_ in grid:
+            off = fwd * f_ + upv * u_ + lat * l_
+            p = Hw.translation + off
+            D = (p - s).length
+            if D > Lu + Lf - 0.01 or D < abs(Lu - Lf) + 0.02:
+                continue
+            n = (p - s) / D
+            a = (Lu * Lu - Lf * Lf + D * D) / (2 * D)
+            r = math.sqrt(max(0.0, Lu * Lu - a * a))
+            c = s + n * a
+            u1 = (e0 - c) - n * (e0 - c).dot(n)
+            u1 = u1.normalized() if u1.length > 1e-6 else n.orthogonal().normalized()
+            u2 = n.cross(u1)
+            best = None
+            for ph in phis:
+                e = c + r * (math.cos(ph) * u1 + math.sin(ph) * u2)
+                fdir = (p - e).normalized()
+                bend = math.degrees(fdir.angle(hdir))
+                cost = max(0.0, bend - BEND_OK) ** 2 * 0.2
+                # the elbow out at the side and not above the shoulder; near where the clip had it
+                if sgn * (e.x - s.x) < -0.03:
+                    cost += 400 * (-0.03 - sgn * (e.x - s.x)) ** 2 * 100
+                if e.z > s.z + 0.05:
+                    cost += 400 * (e.z - s.z - 0.05) ** 2 * 100
+                if a_cur is not None:
+                    ac = _alpha(s, e, p, Xh)
+                    if ac is not None:
+                        T = t_cur + tsg * _wrap(ac - a_cur)
+                        cost += 0.03 * max(0.0, abs(T) - TWIST_SOFT) ** 2
+                e_gl = np.array([e.x, e.z, -e.y])
+                dt = min(float(gp._seg_dist(e_gl[None, :], torso[0], torso[1])[0]), 9.0)
+                if dt < 0.17:
+                    cost += 4000 * (0.17 - dt) ** 2
+                cost += 0.5 * abs(ph) / math.pi
+                if best is None or cost < best[0]:
+                    best = (cost, e, bend, math.cos(ph) * u1 + math.sin(ph) * u2)
+            off_gl = np.array([off.x, off.z, -off.y])
+            dep = cap_depth(g, P_gl + off_gl[None, :], OWN_ARM[side])
+            cost = (best[0] + w_off * (f_ * f_ + u_ * u_ + l_ * l_) * 100
+                    + 200000 * max(0.0, dep + 0.002) ** 2 + rw * rl * rl)
+            out.append((cost, off, best[1], best[2], dep, rl, best[3]))
+    out.sort(key=lambda x: x[0])
+    return out
+
+
+def prop_depth_at(item, side, Wn, off, g):
+    P = np.array([Wn @ Vector(p) for p in ITEM_PTS[item]])
+    P_gl = np.column_stack([P[:, 0], P[:, 2], -P[:, 1]]) + np.array([off.x, off.z, -off.y])[None, :]
+    return cap_depth(g, P_gl, OWN_ARM[side])
+
+
+def push_out(item, side, Wns, offs, gs, rounds=2):
+    """After smoothing: frames where the prop still goes into the body get a push (the shortest of
+    a few directions), spread over the frames around them."""
+    sgn = 1.0 if side == "L" else -1.0
+    offs = [Vector(o) for o in offs]
+    for _r in range(rounds):
+        bumps = []
+        for Wn, off, g in zip(Wns, offs, gs):
+            dep = prop_depth_at(item, side, Wn, off, g)
+            if dep <= 0.003:
+                bumps.append(Vector())
+                continue
+            R = Wn.to_3x3().normalized()
+            fwd = (R @ (C4.inverted().to_3x3() @ Vector((0, 0, 1)))).normalized() if item == "scutum" else Vector((0, -1, 0))
+            best = None
+            for d in (fwd, Vector((sgn, 0, 0)), Vector((0, 0, 1)), Vector((0, 0, -1)), Vector((0, 1, 0))):
+                for k in range(1, 9):
+                    v = d * (0.01 * k)
+                    if prop_depth_at(item, side, Wn, off + v, g) <= 0.001:
+                        if best is None or v.length < best.length:
+                            best = v
+                        break
+            bumps.append(best if best is not None else Vector())
+        if all(b.length == 0 for b in bumps):
+            break
+        n = len(bumps)
+        dil = []
+        for i in range(n):          # each push held over +-2 frames, then smoothed
+            win = [bumps[k] for k in range(max(0, i - 2), min(n, i + 3))]
+            dil.append(list(max(win, key=lambda v: v.length)))
+        dil = _smooth_series(dil, 1.2)
+        offs = [o + Vector(b) for o, b in zip(offs, dil)]
+    return [list(o) for o in offs]
+
+
+POLE_LOCAL = {}
+
+
+def swing_pole(side, p, pole):
+    """Turn the upper arm about the shoulder -> wrist line so the elbow points along `pole` (a
+    direction across that line). The elbow's current direction comes from the upper arm's own
+    axes (learnt on a bent arm), so a near straight arm does not flip its roll."""
+    W = arm.matrix_world
+    up, lo, _end, _hand = cgrip._arm_chain(arm, side)
+    s = W @ up.head
+    e0 = W @ lo.head
+    n = (p - s).normalized()
+    Wu = W @ up.matrix
+    U = Wu.to_3x3().normalized()
+    v0 = (e0 - s) - n * (e0 - s).dot(n)
+    if v0.length > 0.04:
+        POLE_LOCAL[side] = U.inverted() @ v0.normalized()
+    elif side in POLE_LOCAL:
+        v = U @ POLE_LOCAL[side]
+        v0 = v - n * v.dot(n)
+    v1 = pole - n * pole.dot(n)
+    if v0.length < 1e-5 or v1.length < 1e-5:
+        return
+    ang = v0.normalized().angle(v1.normalized())
+    if v0.cross(v1).dot(n) < 0:
+        ang = -ang
+    up.matrix = W.inverted() @ (Matrix.Translation(s) @ Matrix.Rotation(ang, 4, n) @ Matrix.Translation(-s) @ Wu)
+    bpy.context.view_layer.update()
+
+
+def swing_elbow(side, p, e_want):
+    """Turn the upper arm about the shoulder -> wrist line so the elbow's plane holds e_want."""
+    W = arm.matrix_world
+    up, lo, _end, _hand = cgrip._arm_chain(arm, side)
+    s = W @ up.head
+    e0 = W @ lo.head
+    n = (p - s).normalized()
+    v0 = (e0 - s) - n * (e0 - s).dot(n)
+    v1 = (e_want - s) - n * (e_want - s).dot(n)
+    if v0.length < 1e-5 or v1.length < 1e-5:
+        return
+    ang = v0.normalized().angle(v1.normalized())
+    if v0.cross(v1).dot(n) < 0:
+        ang = -ang
+    Wu = W @ up.matrix
+    up.matrix = W.inverted() @ (Matrix.Translation(s) @ Matrix.Rotation(ang, 4, n) @ Matrix.Translation(-s) @ Wu)
+    bpy.context.view_layer.update()
+
+
+_ALL_IDX = None
+
+
+def body_min_z():
+    """Lowest skinned vertex of the whole body, the game's skinning, Blender Z."""
+    global _ALL_IDX
+    if _ALL_IDX is None:
+        _ALL_IDX = [(i, GBODY.j["nodes"][i].get("name", "")) for i in GBODY.joints]
+    g = list(GBODY.rest_g)
+    for i, nm in _ALL_IDX:
+        if nm in E_ALL:
+            g[i] = np.array(game_global(nm))
+    return float(GBODY.skin(g)[:, 1].min())
+
+
+def depop(S, thresh=20.0, sigma=1.4, rounds=6, skip=()):
+    """Spread any per-frame turn over `thresh` deg (a pop) over the frames around it."""
+    S = [dict(P) for P in S]
+    n = len(S)
+    for bn in S[0]:
+        if bn in skip:
+            continue
+        for _r in range(rounds):
+            qs = [S[i][bn][1] for i in range(n)]
+            for i in range(1, n):
+                if qs[i].dot(qs[i - 1]) < 0:
+                    qs[i] = -qs[i]
+            bad = [i for i in range(1, n) if math.degrees(qs[i - 1].rotation_difference(qs[i]).angle) > thresh]
+            if not bad:
+                break
+            hit = set()
+            for i in bad:
+                hit.update(range(max(0, i - 3), min(n, i + 3)))
+            new = {}
+            for i in hit:
+                acc, ws = [0.0] * 4, 0.0
+                for k in range(max(0, i - 5), min(n, i + 6)):
+                    w = math.exp(-0.5 * ((k - i) / sigma) ** 2)
+                    acc = [a + w * b for a, b in zip(acc, qs[k])]
+                    ws += w
+                new[i] = Quaternion(acc).normalized()
+            for i, q in new.items():
+                t, _q, sc_ = S[i][bn]
+                S[i][bn] = (t, q, sc_)
+    return S
+
+
+LIMITED = [b for b in ("Spine", "Spine1", "Spine2", "Neck", "Head_d", "LeftShoulder", "RightShoulder",
+                       "LeftArm", "RightArm", "LeftForeArm_d", "RightForeArm", "LeftHand_d", "RightHand_d",
+                       "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot")]
+
+
+LEG_B = {"L": ("LeftUpLeg", "LeftLeg", "LeftFoot"), "R": ("RightUpLeg", "RightLeg", "RightFoot")}
+HEEL_UP_MAX = 22.0              # a foot standing on its ball keeps its heel at most this high
+NO_HEEL_CAP = ("run", "death", "bash")  # a run (and the bash lunge) pushes off the ball with the heel far up; that stays
+_FOOT_REST = {}
+
+
+def _turn_bone(pb, piv, v0, v1):
+    W = arm.matrix_world
+    q = v0.rotation_difference(v1)
+    Wb = W @ pb.matrix
+    pb.matrix = W.inverted() @ (Matrix.Translation(piv) @ q.to_matrix().to_4x4() @ Matrix.Translation(-piv) @ Wb)
+    bpy.context.view_layer.update()
+
+
+def leg_reach(side, a2, Rf):
+    """Two-bone leg: the ankle to a2 (world), the knee kept in its own plane, the foot turned Rf."""
+    up, lo, ft = (arm.pose.bones[n] for n in LEG_B[side])
+    W = arm.matrix_world
+    s = W @ up.head
+    k = W @ lo.head
+    a = W @ ft.head
+    Lu, Ll = (k - s).length, (a - k).length
+    d = a2 - s
+    D = max(abs(Lu - Ll) + 1e-3, min(d.length, Lu + Ll - 1e-4))
+    n = d.normalized()
+    x = (Lu * Lu - Ll * Ll + D * D) / (2 * D)
+    r = math.sqrt(max(0.0, Lu * Lu - x * x))
+    pole = (k - s) - n * (k - s).dot(n)
+    pole = pole.normalized() if pole.length > 1e-4 else Vector((0, -1, 0))
+    _turn_bone(up, s, k - s, (s + n * x + pole * r) - s)
+    k = W @ lo.head
+    a = W @ ft.head
+    _turn_bone(lo, k, a - k, (s + n * D) - k)
+    a = W @ ft.head
+    ft.matrix = W.inverted() @ Matrix.LocRotScale(a, Rf.to_quaternion(), (W @ ft.matrix).to_scale())
+    bpy.context.view_layer.update()
+
+
+def heel_up(side):
+    """How far (deg) the foot is turned heel-up from its rest (flat) turn."""
+    ft = arm.pose.bones[LEG_B[side][2]]
+    W3 = arm.matrix_world.to_3x3()
+    if side not in _FOOT_REST:
+        b = arm.data.bones[ft.name]
+        _FOOT_REST[side] = math.asin(max(-1.0, min(1.0, (W3 @ (b.matrix_local.to_3x3() @ Vector((0, 1, 0)))).normalized().z)))
+    d = ((arm.matrix_world @ ft.matrix).to_3x3() @ Vector((0, 1, 0))).normalized()
+    return math.degrees(_FOOT_REST[side] - math.asin(max(-1.0, min(1.0, d.z))))
+
+
+def plant_foot(side, floor, cap=True, only_cap=False):
+    """One foot onto the floor: a planted foot on tiptoe lowers its heel about the ball (to
+    HEEL_UP_MAX), toes under the floor bend up, and what is still under comes up on the leg.
+    Returns (heel deg lowered, toe deg, m raised)."""
+    W = arm.matrix_world
+    ft = arm.pose.bones[LEG_B[side][2]]
+    toe = arm.pose.bones[("Left" if side == "L" else "Right") + "ToeBase"]
+    lowered = 0.0
+    if cap:
+        hu = heel_up(side)
+        if hu > HEEL_UP_MAX and float(foot_points(side)[:, 2].min()) < floor + 0.03:
+            Wf = (W @ ft.matrix).copy()
+            ball = W @ toe.head
+            ax = (Wf.to_3x3() @ Vector((1, 0, 0))).normalized()
+            best = None
+            for sg in (1.0, -1.0):
+                R = Matrix.Translation(ball) @ Matrix.Rotation(math.radians(sg * (hu - HEEL_UP_MAX)), 4, ax) @ Matrix.Translation(-ball)
+                Fd = R @ Wf
+                dz = (Fd.to_3x3() @ Vector((0, 1, 0))).normalized().z
+                if best is None or dz > best[0]:
+                    best = (dz, Fd)
+            leg_reach(side, best[1].translation, best[1].to_3x3().normalized())
+            lowered = hu - heel_up(side)
+    if only_cap:
+        return lowered, 0.0, 0.0
+    tb = abs(toe_off_floor(side, floor))
+    z = float(foot_points(side)[:, 2].min())
+    raised = 0.0
+    if z < floor:
+        Wf = W @ ft.matrix
+        leg_reach(side, Wf.translation + Vector((0, 0, floor - z)), Wf.to_3x3().normalized())
+        raised = floor - z
+    return lowered, tb, raised
+
+
+def plant_pass(S, cap=True, loop=False, lift=True):
+    """The feet on the floor (game sole floor), frame by frame. The hips come up only by what
+    both feet lack (a foot in the air or on the floor keeps the hips where they are); each foot
+    then reaches the floor on its own leg. No frame has both feet hanging over the floor."""
+    floor = FLOOR_Z + 0.001
+    rep = {"heel_lowered_deg": 0.0, "toe_bent_deg": 0.0, "leg_raised_mm": 0.0}
+    hip = []
+    S1 = []
+    for P in S:
+        apply_pose(P)
+        nd = []
+        for s_ in "LR":
+            if cap:         # heel down off tiptoe first (it changes how far the foot is under)
+                lo_, _tb, _r = plant_foot(s_, floor, True, only_cap=True)
+                rep["heel_lowered_deg"] = round(max(rep["heel_lowered_deg"], lo_), 1)
+            nd.append(floor - float(foot_points(s_)[:, 2].min()))
+        hip.append(max(0.0, min(nd)))
+        S1.append(read_pose())
+    hip = np.array(hip)
+    if not lift or hip.max() <= 0:
+        dz = np.zeros(len(S))
+    elif loop:
+        dz = np.full(len(S), float(np.median(hip)))
+    else:
+        k = np.exp(-0.5 * (np.arange(-6, 7) / 2.0) ** 2)
+        k /= k.sum()
+        dz = np.convolve(np.pad(hip, 6, mode="edge"), k, "same")[6:-6]
+        dz = np.minimum(dz, hip + 0.004)        # never higher than a foot needs (no hanging)
+    S1 = lift_hips(S1, dz)
+    out = []
+    for P in S1:
+        apply_pose(P)
+        for s_ in "LR":
+            lo_, tb, r_ = plant_foot(s_, floor, False)
+            rep["toe_bent_deg"] = round(max(rep["toe_bent_deg"], tb), 1)
+            rep["leg_raised_mm"] = round(max(rep["leg_raised_mm"], r_ * 1000), 1)
+        out.append(read_pose())
+    rep["hips_lift_mm"] = [round(float(dz.min()) * 1000, 1), round(float(dz.max()) * 1000, 1)]
+    return out, rep
+
+
+def smooth_lift(need, base=0.0):
+    held = np.array([need[max(0, k - 3):k + 4].max() for k in range(len(need))])
+    ker = np.exp(-0.5 * (np.arange(-6, 7) / 2.5) ** 2)
+    ker /= ker.sum()
+    sm = np.convolve(np.pad(held, 6, mode="edge"), ker, "same")[6:-6]
+    return np.maximum(np.maximum(sm * 1.05, need), base)
+
+
+def post_floor(S, whole_body=False, pin_ends=False):
+    """After blends: lift any frame whose soles (death: whole body) went under the floor, smoothly;
+    pin_ends keeps the first and last frame exactly as they are (the shared guard frame)."""
+    need = []
+    for P in S:
+        apply_pose(P)
+        if whole_body:
+            need.append(max(0.0, FLOOR_Z + 0.002 - body_min_z()))
+        else:
+            need.append(max(0.0, FLOOR_Z + 0.001 - min(float(foot_points(s_)[:, 2].min()) for s_ in "LR")))
+    need = np.array(need)
+    if need.max() <= 0.0:
+        return S, 0.0
+    dz = smooth_lift(need)
+    if pin_ends:
+        n = len(dz)
+        ramp = np.ones(n)
+        for k in range(min(4, n // 2)):
+            w = k / 4.0
+            ramp[k] = min(ramp[k], w)
+            ramp[n - 1 - k] = min(ramp[n - 1 - k], w)
+        dz = np.maximum(dz * ramp, need)
+    return lift_hips(S, dz), float(dz.max())
+
+
+def _smooth_series(X, sigma=2.0):
+    X = np.asarray(X, float)
+    if len(X) < 3:
+        return X
+    k = np.exp(-0.5 * (np.arange(-6, 7) / sigma) ** 2)
+    k /= k.sum()
+    Xp = np.pad(X, ((6, 6), (0, 0)), mode="edge")
+    return np.stack([np.convolve(Xp[:, c], k, "same")[6:-6] for c in range(X.shape[1])], 1)
+
+
+def game_pass(name, doc, S, guard0=None, lift0=None):
+    """Per frame: trunk into the limits; both hands turned so the game's props, seated by the game's
+    formula, keep the turn the clip gave the old prop copies; the hands' places and elbows chosen
+    so the wrists stay near straight and the props stay out of the body (moved as little as can be
+    from the clip's places, smoothly over time); the sword hand's twist into the forearm; toes off
+    the floor. Then the whole clip lifted onto the sole floor. Death: every limited joint into the
+    game's limits, the whole body (not only the soles) on the floor. Returns (S, report)."""
+    use_props("old")
+    seat_props()
+    CUR_CLIP["name"] = name
+    death = name == "death"
+    loop = bool(doc.get("loop"))
+    rep = {"trunk_clamped_deg": 0.0, "hand_miss_mm": 0.0, "twist_left_deg": [0.0, 0.0], "toe_bent_deg": 0.0,
+           "prop_moved_mm": [0.0, 0.0], "wrist_bend_deg": [0.0, 0.0], "prop_depth_mm": [0.0, 0.0]}
+    ITEMS_ = ("scutum", "gladius")
+    # phase 1: where each hand can go on each frame (offset of the prop, elbow)
+    plan = []
+    for i, P in enumerate(S):
+        apply_pose(P)
+        if not death:
+            clamp_trunk()
+        g = cap_globals()
+        row = {}
+        for it in ITEMS_:
+            Wn = carry_target(it, game_prop_target(it))
+            opts = arm_options(SIDE[it], it, Wn, g)
+            row[it] = (Wn, opts)
+        row["g"] = g
+        plan.append(row)
+    choice = {}
+    for it in ITEMS_:
+        side = SIDE[it]
+        prev, offs, elbs, rolls = None, [], [], []
+        for i, row in enumerate(plan):
+            Wn, opts = row[it]
+            if not opts:
+                offs.append([0.0, 0.0, 0.0]); elbs.append(None); rolls.append(0.0)
+                continue
+            best = None
+            for cost, off, e, bend, dep, rl, pole in opts[:200]:
+                c = cost + (0.0 if prev is None else 3000.0 * (off - prev[0]).length_squared
+                            + 0.02 * math.degrees(pole.angle(prev[1])) ** 2 + 0.05 * (rl - prev[2]) ** 2)
+                if best is None or c < best[0]:
+                    best = (c, off, pole, bend, dep, rl)
+            prev = (best[1], best[2], best[5])
+            offs.append(list(best[1])); elbs.append(best[2]); rolls.append(best[5])
+            j = 0 if side == "L" else 1
+            rep["wrist_bend_deg"][j] = round(max(rep["wrist_bend_deg"][j], best[3]), 1)
+            rep["prop_depth_mm"][j] = round(max(rep["prop_depth_mm"][j], best[4] * 1000), 1)
+        offs = _smooth_series(offs, 2.0)
+        rolls = [float(x[0]) for x in _smooth_series([[r] for r in rolls], 2.0)]
+        Wrs = [roll_prop(it, row[it][0], rl) for row, rl in zip(plan, rolls)]
+        offs = np.array(push_out(it, side, Wrs, offs, [row["g"] for row in plan]))
+        if all(e is not None for e in elbs):          # the elbow's pole directions, smoothed
+            elbs = [Vector(v).normalized() for v in _smooth_series([list(e) for e in elbs], 1.5)]
+        if loop:                    # the cycle's ends meet
+            k = min(8, len(offs) // 4)
+            for m in range(k):
+                w = 0.5 * (1 + math.cos(math.pi * m / k))
+                mid = 0.5 * (offs[m] + offs[-1 - m])
+                offs[m] = offs[m] * (1 - w) + mid * w
+                offs[-1 - m] = offs[-1 - m] * (1 - w) + mid * w
+                rmid = 0.5 * (rolls[m] + rolls[-1 - m])
+                rolls[m] = rolls[m] * (1 - w) + rmid * w
+                rolls[-1 - m] = rolls[-1 - m] * (1 - w) + rmid * w
+        choice[it] = (offs, elbs, rolls)
+        rep.setdefault("roll_deg", {})[it] = [round(min(rolls), 1), round(max(rolls), 1)]
+        rep["prop_moved_mm"][0 if side == "L" else 1] = round(float(np.linalg.norm(offs, axis=1).max()) * 1000, 1)
+    # phase 2: pose them
+    _TWIST_PREV.clear()
+    need = []
+    out = []
+    order = (list(range(max(0, len(S) - 15), len(S))) if loop else []) + list(range(len(S)))
+    for n_i, i in enumerate(order):
+        warm = loop and n_i < min(15, len(S))
+        apply_pose(S[i])
+        if not death:
+            rep["trunk_clamped_deg"] = max(rep["trunk_clamped_deg"], clamp_trunk())
+        for it in ITEMS_:
+            side = SIDE[it]
+            Wn = roll_prop(it, plan[i][it][0], choice[it][2][i])
+            off = Vector(choice[it][0][i])
+            Hw = hand_for_prop(it, Wn)
+            Hw = Matrix.Translation(off) @ Hw
+            e = choice[it][1][i]
+            if e is not None:
+                swing_pole(side, Hw.translation, e)
+            miss = cgrip.place_hand(arm, side, Hw, f=None, iters=3)
+            rep["hand_miss_mm"] = max(rep["hand_miss_mm"], round(miss * 1000, 1))
+            tw = spread_twist(side, arm.matrix_world @ arm.pose.bones[cgrip.hand_bone(arm, side)].matrix)
+            j = 0 if side == "L" else 1
+            if not warm:
+                rep["twist_left_deg"][j] = round(max(rep["twist_left_deg"][j], abs(tw)), 1)
+        if warm:
+            continue
+        if death:
+            rep["trunk_clamped_deg"] = max(rep["trunk_clamped_deg"], clamp_trunk(LIMITED))
+            need.append(max(0.0, FLOOR_Z + 0.002 - body_min_z()))
+        out.append(read_pose())
+    if death:
+        need = np.array(need)
+        dz = smooth_lift(need, lift0 if lift0 is not None else 0.0)
+        out = lift_hips(out, dz)
+        rep["lift_mm"] = [round(float(dz.min()) * 1000, 1), round(float(dz.max()) * 1000, 1)]
+        return out, rep
+    # 0.44: the feet are put on the floor one by one (heel down off tiptoe, toes bent, the leg
+    # reaching down or up); the hips only come up by what both feet lack
+    out, frep = plant_pass(out, cap=name not in NO_HEEL_CAP, loop=loop)
+    rep.update(frep)
+    if loop:
+        out = blend_ends(out, out[0], start=False, end=True, n_out=6)
+        out, _ = plant_pass(out, cap=False, loop=False, lift=False)
+    return out, rep
 
 
 BUILD = {"guard": clip_guard, "idle": clip_idle, "run": clip_run, "impact": clip_impact, "death": clip_death,
          "slash": lambda: clip_strike("slash"), "thrust": lambda: clip_strike("thrust"),
          "bash": lambda: clip_strike("bash")}
-MODE = {"idle": "loop", "guard": "loop", "run": "loop", "slash": "loop", "thrust": "loop", "bash": "loop",
-        "impact": "once", "death": "once"}
 
 # the gladius direction in the guard (the hand turns for other carries are measured from it)
 _gd = base_guard(4.0)
@@ -1151,47 +2162,386 @@ sc.frame_set(1)
 BLADE_GUARD = blade_dir_now()
 print("BLADE IN GUARD:", np.round(BLADE_GUARD, 3))
 
-STILLS = [int(x) for x in ARGS[ARGS.index("--stills") + 1].split(",")] if "--stills" in ARGS else None
-NO_EXPORT = "--no-export" in ARGS
-REPORT = {}
-for name in CLIPS:
-    if name not in BUILD:
-        print("SKIP (not built yet):", name)
-        continue
+# what each clip is to the game (item 5/6 of the 18 Dec review)
+GAME = {"guard": {"kind": "loop", "label": "Guard, scutum forward"},
+        "idle": {"kind": "loop", "label": "Idle in line"},
+        "run": {"kind": "loop", "label": "Run, gladius in hand"},
+        "slash": {"kind": "strike", "label": "Gladius cut"},
+        "thrust": {"kind": "strike", "label": "Gladius thrust under the shield"},
+        "bash": {"kind": "strike", "label": "Scutum umbo punch"},
+        "impact": {"kind": "once", "label": "Hit, front"},
+        "death": {"kind": "death", "label": "Death, falls back"}}
+COMBAT = ("slash", "thrust", "impact")      # start and end on the guard's frame 1
+# 18 Dec, Vladimir: the shield bash keeps its 0.42 motion (timing, arms, shield); only its legs
+# are fixed (soles on the floor, no foot under it, no tiptoe)
+KEEP_MOTION = ("bash",)
+STARTS_ON_GUARD = COMBAT + ("death",)
+DEATH_FRAMES = 59
+
+
+def build_raw(name):
     doc, extra = BUILD[name]()
     doc["name"] = name
+    use_props("old")
     put_on_rig(name, doc)
     shield_push = clear_shield(doc) if name != "death" else None
     if extra.get("after"):
         extra["after"](doc)
+    return doc, extra, shield_push
+
+
+def unflip_arm(S, side="R", thresh=35.0):
+    """A nearly straight arm can turn its upper arm half round about its own line between two
+    frames (the elbow's side is undefined there) while the hand turns back to keep the prop: two pops
+    that cancel. Where the upper arm jumps more than `thresh` deg in a frame, swivel the arm about
+    the shoulder-wrist line back toward the frame before (the wrist and the hand stay where they
+    are, so the prop does not move). Returns (S, frames fixed)."""
+    ua, fa, hd = (arm.pose.bones[M[k + "_" + side]] for k in ("upper_arm", "forearm", "hand"))
+    W = arm.matrix_world
+    out, fixed = [dict(S[0])], 0
+    for i in range(1, len(S)):
+        apply_pose(S[i])
+        q_prev = out[-1][ua.name][1]
+        q_now = ua.matrix_basis.to_quaternion()
+        if q_now.dot(q_prev) < 0:
+            q_now = -q_now
+        if math.degrees(q_prev.rotation_difference(q_now).angle) <= thresh:
+            out.append(S[i])
+            continue
+        Wa0 = W @ ua.matrix
+        Wh = W @ hd.matrix
+        sh = Wa0.translation.copy()
+        wr = Wh.translation.copy()
+        ax = (wr - sh).normalized()
+
+        def cost(th):
+            ua.matrix = W.inverted() @ (Matrix.Translation(sh) @ Matrix.Rotation(math.radians(th), 4, ax)
+                                        @ Matrix.Translation(-sh) @ Wa0)
+            bpy.context.view_layer.update()
+            q = ua.matrix_basis.to_quaternion()
+            return math.degrees(q_prev.rotation_difference(q if q.dot(q_prev) >= 0 else -q).angle)
+        best = min(range(-180, 180, 5), key=cost)
+        best = min((best + d * 0.5 for d in range(-10, 11)), key=cost)
+        cost(best)
+        hd.matrix = W.inverted() @ Wh
+        bpy.context.view_layer.update()
+        out.append(read_pose())
+        fixed += 1
+    return out, fixed
+
+
+ARM_B = {"L": ("LeftArm", "LeftForeArm_d", "LeftHand_d"), "R": ("RightArm", "RightForeArm", "RightHand_d")}
+
+
+def arm_reach(side, p2, Rh):
+    """Two-bone arm: the wrist to p2 (world), the elbow kept in its plane, the hand turned Rh."""
+    up, lo, hd = (arm.pose.bones[n] for n in ARM_B[side])
+    W = arm.matrix_world
+    s, k, a = W @ up.head, W @ lo.head, W @ hd.head
+    Lu, Ll = (k - s).length, (a - k).length
+    d = p2 - s
+    D = max(abs(Lu - Ll) + 1e-3, min(d.length, Lu + Ll - 1e-4))
+    n = d.normalized()
+    x = (Lu * Lu - Ll * Ll + D * D) / (2 * D)
+    r = math.sqrt(max(0.0, Lu * Lu - x * x))
+    pole = (k - s) - n * (k - s).dot(n)
+    pole = pole.normalized() if pole.length > 1e-4 else Vector((0, 0, -1))
+    _turn_bone(up, s, k - s, (s + n * x + pole * r) - s)
+    k, a = W @ lo.head, W @ hd.head
+    _turn_bone(lo, k, a - k, (s + n * D) - k)
+    a = W @ hd.head
+    hd.matrix = W.inverted() @ Matrix.LocRotScale(a, Rh.to_quaternion(), (W @ hd.matrix).to_scale())
+    bpy.context.view_layer.update()
+
+
+def clear_props_pose(S, pairs=(("scutum", "L"), ("gladius", "R")), over=0.008):
+    """Last look at the finished frames: where a prop still goes more than `over` into the body,
+    its hand is moved (the shortest of a few directions, spread smoothly over the frames around)
+    and the arm reaches there; the prop keeps its turn. Returns (S, {item: worst mm before})."""
+    rep = {}
+    for item, side in pairs:
+        hd = arm.pose.bones[ARM_B[side][2]]
+        W = arm.matrix_world
+        sgn = 1.0 if side == "L" else -1.0
+        bumps, worst = [], 0.0
+        for P in S:
+            apply_pose(P)
+            seat_game_props()
+            t, q, _s = GAME_PROPS[item].matrix_world.decompose()
+            Wn = Matrix.LocRotScale(t, q, None)
+            g = cap_globals()
+            dep = prop_depth_at(item, side, Wn, Vector(), g)
+            worst = max(worst, dep)
+            best = Vector()
+            if dep > over:
+                R = Wn.to_3x3()
+                fwd = (R @ (C4.inverted().to_3x3() @ Vector((0, 0, 1)))).normalized() if item == "scutum" else Vector((0, -1, 0))
+                best = None
+                for d in (fwd, Vector((sgn, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((0, 0, -1))):
+                    for k in range(1, 9):
+                        v = d * (0.01 * k)
+                        if prop_depth_at(item, side, Wn, v, g) <= 0.003:
+                            if best is None or v.length < best.length:
+                                best = v
+                            break
+                best = best if best is not None else Vector()
+            bumps.append(best)
+        rep[item] = round(worst * 1000, 1)
+        if all(b.length == 0 for b in bumps):
+            continue
+        B = np.array([list(b) for b in bumps])
+        n = len(B)
+        sm = np.zeros_like(B)
+        for i in range(n):
+            w = np.exp(-0.5 * ((np.arange(n) - i) / 1.5) ** 2)
+            sm[i] = (w[:, None] * B).sum(0) / w.sum()
+        for i in range(n):                  # never less than the frame itself needs
+            if np.linalg.norm(B[i]) > 0 and np.linalg.norm(sm[i]) < np.linalg.norm(B[i]):
+                sm[i] = B[i]
+        sm[0], sm[-1] = B[0], B[-1]         # the end frames (the shared guard, a loop's seam) stay as they are
+        out = []
+        for P, v in zip(S, sm):
+            if np.linalg.norm(v) < 1e-4:
+                out.append(P)
+                continue
+            apply_pose(P)
+            Wh = W @ hd.matrix
+            arm_reach(side, Wh.translation + Vector(v.tolist()), Wh.to_3x3().normalized())
+            out.append(read_pose())
+        S = out
+    return S, rep
+
+
+def death_fix(S):
+    """Death: only the fall (no tail), no pops of the sword hand, the shield not on its edge."""
+    S = S[:DEATH_FRAMES]
+    hb = M["hand_R"]
+    qs = [P[hb][1].copy() for P in S]
+    for i in range(1, len(qs)):
+        if qs[i].dot(qs[i - 1]) < 0:
+            qs[i] = -qs[i]
+    out = []
+    for i, P in enumerate(S):         # a gaussian over the hand's turn: the ragdoll's jitter goes
+        acc, wsum = Quaternion((0, 0, 0, 0)), 0.0
+        for k in range(max(0, i - 4), min(len(S), i + 5)):
+            w = math.exp(-0.5 * ((k - i) / 1.8) ** 2)
+            acc = Quaternion([a + w * b for a, b in zip(acc, qs[k])])
+            wsum += w
+        P = dict(P)
+        t, _q, sc_ = P[hb]
+        P[hb] = (t, acc.normalized(), sc_)
+        out.append(P)
+    return out
+
+
+def shield_flat(S, f0=20):
+    """Lying on the back the scutum should lie on the ground too, not stand on its edge by the
+    head: turn the left forearm (the scutum with it) so the board's face looks up."""
+    fa = M["forearm_L"]
+    out = []
+    for i, P in enumerate(S):
+        apply_pose(P)
+        if i + 1 >= f0:
+            seat_game_props()
+            Ws = GAME_PROPS["scutum"].matrix_world
+            face = (Ws.to_3x3() @ (C4.inverted().to_3x3() @ Vector((0, 0, 1)))).normalized()
+            w = min(1.0, (i + 1 - f0) / 12.0)
+            pbf = arm.pose.bones[fa]
+            Wf = arm.matrix_world @ pbf.matrix
+            ax = (Wf.to_3x3() @ Vector((0, 1, 0))).normalized()
+            fp = (face - ax * face.dot(ax))
+            up = Vector((0, 0, 1)) - ax * ax.z
+            if fp.length > 1e-4 and up.length > 1e-4:
+                ang = fp.normalized().angle(up.normalized())
+                if fp.normalized().cross(up.normalized()).dot(ax) < 0:
+                    ang = -ang
+                ang = max(-math.radians(80), min(math.radians(80), ang)) * w
+                piv = Wf.translation.copy()
+                pbf.matrix = arm.matrix_world.inverted() @ (Matrix.Translation(piv) @ Matrix.Rotation(ang, 4, ax) @ Matrix.Translation(-piv) @ Wf)
+                bpy.context.view_layer.update()
+        out.append(read_pose())
+    return out
+
+
+def finish(name, doc, S):
+    """S becomes the clip: a fresh action of len(S) frames, the game's props on the hands."""
+    write_action(S, name)
+    doc["frame_range"] = [1, len(S)]
+    sc.frame_set(1)
+    seat_game_props()
+    use_props("game")
+
+
+G0 = None
+# 18 Dec, Vladimir: the guard is his reenactment guard reen_guard_k (reco_guard_ref/, the studio
+# pack's own export on body.glb's skeleton, props by props.gd, soles on the floor, loop closed).
+# It is taken over frame by frame (same rest pose, 0 diff), and every combat clip starts and ends
+# on its frame 0.
+REF_GUARD_GLB = os.path.join(PACK, "reference", "reco_guard_ref", "reen_guard_k.glb")
+_REF = {}
+
+
+def ref_frames(path):
+    """The clip of a reference GLB on our rig: per frame {bone: (t, q, s)} of matrix_basis."""
+    if path in _REF:
+        return _REF[path]
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path, bone_heuristic="FORTUNE")
+    new = [o for o in bpy.data.objects if o not in before]
+    ra = [o for o in new if o.type == "ARMATURE"][0]
+    for b_ in arm.data.bones:
+        d = b_.matrix_local - ra.data.bones[b_.name].matrix_local
+        assert max(abs(x) for r in d for x in r) < 1e-4, ("reference rest differs", b_.name)
+    act = ra.animation_data.action
+    f0, f1 = (int(round(x)) for x in act.frame_range)
+    rest = {pb.name: (Vector((0, 0, 0)), Quaternion(), Vector((1, 1, 1))) for pb in arm.pose.bones}
+    S = []
+    for f in range(f0, f1 + 1):
+        sc.frame_set(f)
+        P = dict(rest)
+        for pb in ra.pose.bones:
+            if pb.name in P:
+                P[pb.name] = tuple(x.copy() for x in pb.matrix_basis.decompose())
+        S.append(P)
+    ra.animation_data.action = None
+    for o in new:
+        bpy.data.objects.remove(o, do_unlink=True)
+    bpy.data.actions.remove(act)
+    need = []                               # our sole floor is 1 mm stricter than theirs: one lift, same for all frames
+    for P in S:
+        apply_pose(P)
+        need.append(max(0.0, FLOOR_Z + 0.001 - min(float(foot_points(s_)[:, 2].min()) for s_ in "LR")))
+    if max(need) > 0:
+        S = lift_hips(S, np.full(len(S), max(need)))
+    print(f"REFERENCE lifted {max(need) * 1000:.1f} mm onto the sole floor")
+    _REF[path] = S
+    print(f"REFERENCE {os.path.basename(path)}: {len(S)} frames ({f0}..{f1})")
+    return S
+
+
+def guard_first_frame():
+    global G0
+    if G0 is None:
+        G0 = ref_frames(REF_GUARD_GLB)[0]
+    return G0
+
+
+STILLS = [int(x) for x in ARGS[ARGS.index("--stills") + 1].split(",")] if "--stills" in ARGS else None
+NO_EXPORT = "--no-export" in ARGS
+REPORT = {}
+os.makedirs(os.path.join(PACK, "previews"), exist_ok=True)
+GUARD_GLB = os.path.join(PACK, "clips_glb", "guard.glb")
+for name in CLIPS:
+    if name not in BUILD:
+        print("SKIP (not built yet):", name)
+        continue
+    g = dict(GAME[name])
+    P0 = guard_first_frame() if name in STARTS_ON_GUARD else None
+    doc, extra, shield_push = build_raw(name)
+    a, b = doc["frame_range"]
+    S = snapshot(a, b)
+    contact = None
+    if name == "guard":
+        S = [dict(P) for P in ref_frames(REF_GUARD_GLB)]
+        doc["loop"] = True
+        doc["source"] = "reen_guard_k (reco_guard_ref, Vladimir 18 Dec)"
+        prep = {"reference": "reen_guard_k", "frames": len(S)}
+    if name in KEEP_MOTION:
+        g["kind"] = "once"
+        ph = doc.get("phases", {})
+        hit = ph.get("contact")
+        contact = None if hit is None else float((hit[0] if isinstance(hit, list) else hit) - a + 1)
+        CUR_CLIP["name"] = name
+    elif g["kind"] == "strike":
+        c_src = doc["phases"]["contact"]
+        S, remap = warp_strike(S, c_src, doc["phases"]["back_to_guard"][1])
+        contact = remap(c_src)
+        doc["events"] = [dict(e, frame=round(remap(e["frame"]), 2)) for e in doc.get("events", [])]
+        doc["loop"] = False
+        doc["phases"] = {k: ([round(remap(x), 1) for x in v] if isinstance(v, list) else round(remap(v), 1))
+                         for k, v in doc["phases"].items() if (v[0] if isinstance(v, list) else v) <= doc["phases"]["back_to_guard"][1]}
+    if name == "death":
+        S = death_fix(S)
+        S = blend_ends(S, P0, n_in=6, start=True, end=False)
+    if name in KEEP_MOTION:
+        doc["loop"] = False                 # the 0.42 timing (strike and return); props seated by the game's rule
+        S, prep = game_pass(name, doc, S)
+    elif name != "guard":
+        S, prep = game_pass(name, doc, S)
+    if name not in ("guard", "death"):
+        S, nR = unflip_arm(S, "R")
+        S, nL = unflip_arm(S, "L")
+        prep["arm_unflipped_frames"] = [nL, nR]
+        # what is left of a pop on the arms (a fast cut squeezed into ~10 frames) spread over the
+        # frames around it: wrist/forearm under 27 deg a frame, the upper arm under 42
+        _fw = ("RightForeArm", "RightHand_d", "LeftForeArm_d", "LeftForeArm", "LeftHand_d")
+        S = depop(S, thresh=27.0, sigma=1.1, skip=tuple(b_ for b_ in S[0] if b_ not in _fw))
+        S = depop(S, thresh=38.0, sigma=2.0, rounds=12, skip=tuple(b_ for b_ in S[0] if b_ not in ("RightArm", "LeftArm")))
+    if name in COMBAT:
+        S = blend_ends(S, P0, start=True, end=True)
+        S, prep["post_plant"] = plant_pass(S, cap=False, loop=False, lift=False)
+    if name == "run":                       # the faster heel-to-toe roll: no knee/ankle pop over 28 deg a frame
+        _legs = set(LEG_B["L"] + LEG_B["R"]) | {"LeftToeBase", "RightToeBase"}
+        _n = len(S) - 1                     # a closed loop (last frame == first): smooth it round
+        _T = depop(S[:-1] * 3, thresh=28.0, skip=tuple(b_ for b_ in S[0] if b_ not in _legs))
+        S = _T[_n:2 * _n] + [_T[_n]]
+        S, prep["post_plant"] = plant_pass(S, cap=False, loop=False, lift=False)
+    if name not in ("guard", "death"):
+        S, prep["props_cleared_mm"] = clear_props_pose(S)
+    if name == "death":
+        S = depop(shield_flat(S), skip=(M["hips"],))
+    finish(name, doc, S)
+    if name == "death":
+        doc["sword_lifted_frames"] = keep_blade_above_floor(1, len(S))
+        use_props("old")
+        S = depop(snapshot(1, len(S)), thresh=18.0, skip=(M["hips"],))      # the hand's lifts, eased
+        S, prep["post_lift_mm"] = post_floor(S, whole_body=True)
+        finish(name, doc, S)
+    n = len(S)
+    seconds = (n - 1) / float(FPS)
+    hit = next((e["frame"] for e in doc.get("events", []) if e.get("type") in ("impact", "hit")), None)
+    release = None
+    if contact is not None:
+        release = round((contact - 1) / (n - 1), 4)
+    elif hit is not None:
+        release = round((hit - 1) / (n - 1), 4)
+    move = float((doc.get("walk") or {}).get("speed_mps") or extra.get("speed_mps") or 0.0)
     summ, rows = audit(name, doc)
     summ["shield_hand_pushed_mm"] = shield_push
+    summ["game_pass"] = prep
     print("AUDIT:", json.dumps(summ))
     rep = {"audit": summ}
     if not NO_EXPORT:
         doc_out = copy.deepcopy(doc)
-        doc_out["vat_mode"] = MODE[name]
-        doc_out["grip_game"] = GRIP_GAME
+        doc_out["vat_mode"] = "loop" if g["kind"] == "loop" else "once"
+        doc_out["game"] = {"seconds": round(seconds, 4), "once": g["kind"] != "loop", "move": move,
+                           "release": release, "label": g["label"], "name": "male/" + name,
+                           "props": "scripts/props.gd ITEMS (gladius prop_01, scutum prop_02)"}
         doc_out["extra_bones"] = {sbones.SCAB_BONE: "at rest", sbones.HILT_BONE: "scale 1e-4 (the gladius is in the hand)"}
         with open(os.path.join(PACK, "clips_json", f"{name}.json"), "w", encoding="utf-8") as fh:
             json.dump(doc_out, fh, indent=1)
         glb, turned = export_clip(name)
-        a, b = doc["frame_range"]
-        gc = game_check(name, glb, sorted(set([a, (a + b) // 4, (a + b) // 2, 3 * (a + b) // 4, b])))
+        gp.set_meta(glb, glb, name, seconds, g["kind"] != "loop", move=move, release=release, label=g["label"])
+        gc = game_check(name, glb, sorted(set([1, n // 4, n // 2, 3 * n // 4, n])))
         gc["axes_fixed_deg"] = round(turned, 1)
         print("GAME CHECK:", json.dumps(gc))
         rep["game"] = gc
+        acc = gp.check_clip(glb, BODY_GLB, g["kind"], props={"gladius": GLADIUS_GLB, "scutum": SCUTUM_GLB},
+                            guard_glb=(GUARD_GLB if os.path.exists(GUARD_GLB) else GUARD_GLB[:-4] + ".FAILED.glb") if name in COMBAT else None, step=1,
+                            contact=None if contact is None else (contact - 1) / (n - 1))
+        print("ACCEPT:", name, "OK" if acc["ok"] else "FAIL", acc["fails"])
+        rep["accept"] = acc
+        if not acc["ok"]:          # 9.6: nothing broken reaches the pack unmarked
+            os.replace(glb, glb[:-4] + ".FAILED.glb")
     if STILLS or RENDER:
         outs = render_clip(name, doc, frames=STILLS, follow=(name == "death"))
         rep["frames_dir"] = outs
         if RENDER and not STILLS:
-            rep["video"] = make_video(name, outs, loops=4 if name == "run" else 1)
             rep["sheet"] = make_sheet(name, outs)
     REPORT[name] = rep
-    os.makedirs(os.path.join(PACK, "previews"), exist_ok=True)
     with open(os.path.join(PACK, "previews", f"{name}_check.json"), "w", encoding="utf-8") as fh:
-        json.dump({"summary": rep, "frames": rows}, fh, indent=1)
-if RENDER and not STILLS and len(REPORT) > 1:
+        json.dump({"summary": rep, "frames": rows}, fh, indent=1, default=str)
+if False:
     vids = [REPORT[n_]["video"] for n_ in ALL if n_ in REPORT and REPORT[n_].get("video")]
     lst = os.path.join("/tmp", "hastatus_frames", "all.txt")
     with open(lst, "w") as fh:

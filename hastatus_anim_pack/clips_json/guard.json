@@ -7,7 +7,7 @@
  "fps": 30,
  "frame_range": [
   1,
-  121
+  76
  ],
  "keys": [
   {
@@ -14131,56 +14131,16 @@
   "kit": "custom"
  },
  "note": "guard stance, breathing every 4.0 s, loops over 4 s (frame 121 = frame 1)",
+ "source": "reen_guard_k (reco_guard_ref, Vladimir 18 Dec)",
  "vat_mode": "loop",
- "grip_game": {
-  "gladius": {
-   "bone": "RightHand",
-   "p": [
-    0.06822,
-    0.13367,
-    0.02544
-   ],
-   "q_xyzw": [
-    0.25689,
-    -0.117585,
-    0.837062,
-    0.468518
-   ],
-   "scale": [
-    1.0,
-    1.0,
-    1.0
-   ],
-   "frames": [
-    88,
-    157
-   ],
-   "drift_mm": 0.009
-  },
-  "scutum": {
-   "bone": "LeftHand",
-   "p": [
-    0.01451,
-    0.08207,
-    0.0298
-   ],
-   "q_xyzw": [
-    0.991581,
-    -0.094839,
-    0.036507,
-    -0.080247
-   ],
-   "scale": [
-    0.9999,
-    1.0,
-    1.0001
-   ],
-   "frames": [
-    1,
-    157
-   ],
-   "drift_mm": 0.002
-  }
+ "game": {
+  "seconds": 2.5,
+  "once": false,
+  "move": 0.0,
+  "release": null,
+  "label": "Guard, scutum forward",
+  "name": "male/guard",
+  "props": "scripts/props.gd ITEMS (gladius prop_01, scutum prop_02)"
  },
  "extra_bones": {
   "Scabbard": "at rest",

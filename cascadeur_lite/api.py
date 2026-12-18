@@ -2622,3 +2622,35 @@ def preview_audit(out_dir, armature=None, frames=None, cameras=("right_34", "fro
     return preview.preview_audit(out_dir, armature, frames, cameras=cameras, speeds=speeds,
                                  shield=shield, weapon=weapon, lane_width_m=lane_width_m,
                                  root_speed=root_speed, tiles=tiles, cols=cols, render=render)
+
+
+# ---------------------------------------------------------------- game pack (v0.43)
+def check_game_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, accept=None,
+                    contact=None, mark_failed=False):
+    """The pack's acceptance check on one exported clip (gamepack.check_clip): floor by the sole,
+    props seated by the game's formula not in the body, joint-limit lint proxy, seam, length,
+    contact/release, extras and name. mark_failed: a failing clip is renamed <name>.FAILED.glb
+    so nothing broken reaches the pack. Returns the report ({"ok", "fails", ...})."""
+    from . import gamepack
+    rep = gamepack.check_clip(clip_glb, body_glb, kind, props=props, guard_glb=guard_glb, step=step,
+                              accept=accept, contact=contact)
+    if mark_failed and not rep["ok"] and clip_glb.endswith(".glb"):
+        dst = clip_glb[:-4] + ".FAILED.glb"
+        os.replace(clip_glb, dst)
+        rep["moved_to"] = dst
+    return rep
+
+
+def game_meta(clip_glb, clip_id, seconds, once, move=0.0, release=None, label="", out_glb=None, prefix="male"):
+    """The glTF extras the game reads on the animation (seconds, once, move, release, label) and
+    its name <prefix>/<clip_id>."""
+    from . import gamepack
+    gamepack.set_meta(clip_glb, out_glb or clip_glb, clip_id, seconds, once, move=move, release=release,
+                      label=label, prefix=prefix)
+    return out_glb or clip_glb
+
+
+def game_prop_xf(item, aabb_min, aabb_max):
+    """props.gd's seat of a prop model in its socket bone (glTF axes), 4x4 numpy."""
+    from . import gamepack
+    return gamepack.prop_xf(item, aabb_min, aabb_max)

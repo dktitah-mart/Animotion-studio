@@ -10,304 +10,415 @@
    "scutum_touch_frames": [],
    "scutum_touch_pts_max": 0,
    "wrist_max_deg": [
-    60.0,
-    8.5
+    43.6,
+    34.5
    ],
    "foot_slip_mm": {
-    "foot_L": 72.4,
-    "foot_R": 48.2
+    "foot_L": 103.9,
+    "foot_R": 54.7
    },
    "foot_bone_min_z_mm": 84.3,
    "loop_bone_gap_mm": 0.0,
-   "tip_min_z": 0.62,
-   "shield_hand_pushed_mm": 166.5
+   "tip_min_z": 0.525,
+   "shield_hand_pushed_mm": 166.1,
+   "game_pass": {
+    "trunk_clamped_deg": 14.108778261459229,
+    "hand_miss_mm": 0.0,
+    "twist_left_deg": [
+     10.0,
+     13.2
+    ],
+    "toe_bent_deg": 0.0,
+    "prop_moved_mm": [
+     204.6,
+     105.5
+    ],
+    "wrist_bend_deg": [
+     41.4,
+     33.1
+    ],
+    "prop_depth_mm": [
+     22.3,
+     0.5
+    ],
+    "roll_deg": {
+     "scutum": [
+      0.0,
+      0.0
+     ],
+     "gladius": [
+      -30.0,
+      -30.0
+     ]
+    },
+    "heel_lowered_deg": 0.0,
+    "leg_raised_mm": 0.0,
+    "hips_lift_mm": [
+     0.0,
+     0.0
+    ],
+    "arm_unflipped_frames": [
+     0,
+     0
+    ],
+    "post_plant": {
+     "heel_lowered_deg": 0.0,
+     "toe_bent_deg": 0.0,
+     "leg_raised_mm": 0.0,
+     "hips_lift_mm": [
+      0.0,
+      0.0
+     ]
+    },
+    "props_cleared_mm": {
+     "scutum": 0.1,
+     "gladius": 0.0
+    }
+   }
   },
   "game": {
    "body_mm": {
     "1": 0.0,
-    "5": 0.04,
-    "10": 0.06,
-    "15": 0.03,
+    "5": 0.07,
+    "10": 0.03,
+    "15": 0.04,
     "20": 0.0
    },
    "grip_mm": {
     "gladius": 0.06,
-    "scutum": 0.03
+    "scutum": 0.1
    },
    "grip_deg": {
     "gladius": 0.0,
-    "scutum": 0.06
+    "scutum": 0.0
    },
-   "body_mm_max": 0.06,
+   "body_mm_max": 0.07,
    "axes_fixed_deg": 137.0
+  },
+  "accept": {
+   "seconds": 0.6333,
+   "frames": 20,
+   "name": "male/run",
+   "extras": {
+    "seconds": 0.6333,
+    "once": false,
+    "move": 3.6,
+    "release": null,
+    "label": "Run, gladius in hand",
+    "fps": 30
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftLeg": 27.4,
+    "RightLeg": 26.9,
+    "LeftFoot": 26.7,
+    "RightUpLeg": 25.6
+   },
+   "feet_min_m": -0.0069,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0069,
+   "joints_over": {
+    "RightUpLeg": {
+     "frames": 4,
+     "worst_deg": 8.4
+    },
+    "RightFoot": {
+     "frames": 13,
+     "worst_deg": 45.9
+    },
+    "LeftForeArm_d": {
+     "frames": 17,
+     "worst_deg": 6.6
+    },
+    "LeftFoot": {
+     "frames": 9,
+     "worst_deg": 43.5
+    },
+    "LeftUpLeg": {
+     "frames": 2,
+     "worst_deg": 17.6
+    }
+   },
+   "lint_proxy": {
+    "bones": 5,
+    "warnings": 10,
+    "bone_frames": 45
+   },
+   "gladius_in_body_mm": 0.0,
+   "gladius_in_body_frames": 0,
+   "gladius_in_body_where": [],
+   "scutum_in_body_mm": 0.1,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "seam_mm": 0.0,
+   "fails": [],
+   "ok": true
   },
   "frames_dir": {
    "side": "/tmp/hastatus_frames/run/side",
    "q34": "/tmp/hastatus_frames/run/q34"
-  },
-  "video": "/mnt/project-files/hastatus_previews/hastatus_run.mp4",
-  "sheet": "/mnt/project-files/hastatus_previews/hastatus_run_sheet.png"
+  }
  },
  "frames": [
   {
    "frame": 1,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 57.8,
-   "wrist_R": 6.8,
+   "wrist_L": 36.1,
+   "wrist_R": 31.9,
    "blade_dir": [
-    -0.264,
-    -0.915,
-    -0.305
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.646
+   "tip_z": 0.579
   },
   {
    "frame": 2,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 58.4,
-   "wrist_R": 6.6,
+   "wrist_L": 36.1,
+   "wrist_R": 31.6,
    "blade_dir": [
-    -0.264,
-    -0.914,
-    -0.307
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.65
+   "tip_z": 0.568
   },
   {
    "frame": 3,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 58.7,
-   "wrist_R": 5.8,
+   "wrist_L": 37.0,
+   "wrist_R": 31.9,
    "blade_dir": [
-    -0.264,
-    -0.914,
-    -0.309
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.648
+   "tip_z": 0.554
   },
   {
    "frame": 4,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 58.7,
-   "wrist_R": 4.4,
+   "wrist_L": 38.8,
+   "wrist_R": 33.2,
    "blade_dir": [
-    -0.263,
-    -0.913,
-    -0.311
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.642
+   "tip_z": 0.543
   },
   {
    "frame": 5,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 58.3,
-   "wrist_R": 3.0,
+   "wrist_L": 40.6,
+   "wrist_R": 34.4,
    "blade_dir": [
-    -0.263,
-    -0.913,
-    -0.312
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.636
+   "tip_z": 0.544
   },
   {
    "frame": 6,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 57.9,
-   "wrist_R": 2.6,
+   "wrist_L": 41.7,
+   "wrist_R": 34.3,
    "blade_dir": [
-    -0.263,
-    -0.913,
-    -0.313
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.632
+   "tip_z": 0.556
   },
   {
    "frame": 7,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 57.6,
-   "wrist_R": 3.8,
+   "wrist_L": 42.0,
+   "wrist_R": 32.9,
    "blade_dir": [
-    -0.263,
-    -0.912,
-    -0.314
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.628
+   "tip_z": 0.567
   },
   {
    "frame": 8,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 57.7,
-   "wrist_R": 5.4,
+   "wrist_L": 43.6,
+   "wrist_R": 34.5,
    "blade_dir": [
-    -0.263,
-    -0.913,
-    -0.313
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.622
+   "tip_z": 0.559
   },
   {
    "frame": 9,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 58.2,
-   "wrist_R": 6.8,
+   "wrist_L": 43.3,
+   "wrist_R": 34.2,
    "blade_dir": [
-    -0.263,
-    -0.913,
-    -0.312
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.62
+   "tip_z": 0.553
   },
   {
    "frame": 10,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 59.0,
-   "wrist_R": 7.9,
+   "wrist_L": 42.0,
+   "wrist_R": 33.0,
    "blade_dir": [
-    -0.263,
-    -0.913,
-    -0.311
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.627
+   "tip_z": 0.547
   },
   {
    "frame": 11,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 59.7,
-   "wrist_R": 8.5,
+   "wrist_L": 40.8,
+   "wrist_R": 31.8,
    "blade_dir": [
-    -0.264,
-    -0.914,
-    -0.308
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.639
+   "tip_z": 0.54
   },
   {
    "frame": 12,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 60.0,
-   "wrist_R": 8.4,
+   "wrist_L": 39.5,
+   "wrist_R": 30.6,
    "blade_dir": [
-    -0.264,
-    -0.915,
-    -0.306
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.645
+   "tip_z": 0.533
   },
   {
    "frame": 13,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 59.7,
-   "wrist_R": 7.6,
+   "wrist_L": 38.7,
+   "wrist_R": 29.6,
    "blade_dir": [
-    -0.264,
-    -0.915,
-    -0.304
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.643
+   "tip_z": 0.527
   },
   {
    "frame": 14,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 58.9,
-   "wrist_R": 6.1,
+   "wrist_L": 38.8,
+   "wrist_R": 28.7,
    "blade_dir": [
-    -0.265,
-    -0.916,
-    -0.303
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.639
+   "tip_z": 0.525
   },
   {
    "frame": 15,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 57.7,
-   "wrist_R": 4.4,
+   "wrist_L": 40.4,
+   "wrist_R": 29.2,
    "blade_dir": [
-    -0.265,
-    -0.916,
-    -0.302
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.639
+   "tip_z": 0.525
   },
   {
    "frame": 16,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 56.6,
-   "wrist_R": 3.7,
+   "wrist_L": 41.1,
+   "wrist_R": 30.3,
    "blade_dir": [
-    -0.265,
-    -0.916,
-    -0.301
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.643
+   "tip_z": 0.542
   },
   {
    "frame": 17,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 55.9,
-   "wrist_R": 4.4,
+   "wrist_L": 39.0,
+   "wrist_R": 30.6,
    "blade_dir": [
-    -0.265,
-    -0.916,
-    -0.301
+    -0.234,
+    -0.815,
+    -0.531
    ],
-   "tip_z": 0.645
+   "tip_z": 0.568
   },
   {
    "frame": 18,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 55.9,
-   "wrist_R": 5.6,
+   "wrist_L": 37.3,
+   "wrist_R": 31.3,
    "blade_dir": [
-    -0.265,
-    -0.916,
-    -0.302
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.644
+   "tip_z": 0.578
   },
   {
    "frame": 19,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 56.6,
-   "wrist_R": 6.5,
+   "wrist_L": 36.3,
+   "wrist_R": 31.8,
    "blade_dir": [
-    -0.265,
-    -0.915,
-    -0.303
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.643
+   "tip_z": 0.579
   },
   {
    "frame": 20,
    "blade_touch_pts": 0,
    "scutum_touch_pts": 0,
-   "wrist_L": 57.8,
-   "wrist_R": 6.8,
+   "wrist_L": 36.1,
+   "wrist_R": 31.9,
    "blade_dir": [
-    -0.264,
-    -0.915,
-    -0.305
+    -0.234,
+    -0.815,
+    -0.53
    ],
-   "tip_z": 0.646
+   "tip_z": 0.579
   }
  ]
 }

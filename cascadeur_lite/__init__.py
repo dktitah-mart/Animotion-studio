@@ -138,6 +138,12 @@ v0.42: api.solve_clearance (clearance.py): the arms pushed out of their own shie
        api.tuck_under_cloth: VAT-safe pull of hidden skin under the tunic (positions only).
        api.preview_audit (preview.py): checkered floor, PNG storyboards from two cameras and
        speed lanes, audit.json (foot slip, floor, loop, knee, lane width, self clips).
+v0.43: game pack check (gamepack.py, after the 0.42 hastatus review): the game's prop seat
+       (scripts/props.gd ITEMS and its formula), body.glb skinning, joint limits
+       (joint_limits.gd), and check_clip(): sole floor, props through the body (bone capsules),
+       lint proxy, seam, length, contact/release, extras and name; set_meta() writes the glTF
+       extras (seconds, once, move, release, label; name male/<clip_id>). Panel "Game check"
+       runs it on an exported clip and refuses (marks) a failing one.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """
@@ -149,16 +155,28 @@ from bpy.props import (BoolProperty, EnumProperty, FloatProperty, IntProperty,
                        PointerProperty, StringProperty)
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-from . import core, mapping, solver, rig, animio, kexport, grip, api
+from . import core, mapping, solver, rig, animio, kexport, grip, gamepack, api
 
 for _m in (core.mass, core.contacts, core.flight, core.balance, core.kimodo,
-           core.animjson, core, mapping, solver, rig, animio, kexport, grip, api):
+           core.animjson, core, mapping, solver, rig, animio, kexport, grip, gamepack, api):
     importlib.reload(_m)
 
 REPORT = "CascadeurLite_report"
 
 
 class CL_Props(bpy.types.PropertyGroup):
+    game_body: StringProperty(name="body.glb", subtype="FILE_PATH",
+                              description="The game's body.glb (skin, rest pose and bone axes of the unit)")
+    game_props_dir: StringProperty(name="Props", subtype="DIR_PATH",
+                                   description="Folder with the game's prop models (prop_01_LOD0.glb ...)")
+    game_guard: StringProperty(name="Guard clip", subtype="FILE_PATH",
+                               description="The exported guard clip: combat clips must start and end on its frame 1")
+    game_kind: EnumProperty(name="Kind", items=[("loop", "Loop", "idle, guard, run"),
+                                                ("strike", "Strike", "once, ~1 s, contact at 30-33 %"),
+                                                ("once", "Once", "impact and other one-shots"),
+                                                ("death", "Death", "falls; the whole body above the floor")])
+    game_mark_failed: BoolProperty(name="Mark failing clips", default=True,
+                                   description="Rename a clip that fails to <name>.FAILED.glb so it does not reach the pack")
     body_mass: FloatProperty(name="Body mass, kg", default=80.0, min=20.0, max=200.0)
     weapon_mass: FloatProperty(name="Weapon, kg", default=0.0, min=0.0, max=20.0,
                                description="Sword, spear or pilum held in the weapon hand")
@@ -824,7 +842,12 @@ class CL_OT_walk(bpy.types.Operator):
                       "(api.walk): walk, brisk, jog, with a load, on a slope or stairs")
     bl_options = {"REGISTER", "UNDO"}
     gait: bpy.props.EnumProperty(name="Gait", items=(
-        ("walk", "Walk", "Relaxed walk"), ("brisk", "Brisk", "Brisk walk"), ("jog", "Jog", "Easy jog")))
+        ("walk", "Walk", "Relaxed walk"), ("brisk", "Brisk", "Brisk walk"), ("jog", "Jog", "Easy jog"),
+        ("combat_run", "Combat run", "Running in kit, 3.6 m/s"), ("charge", "Charge", "The charge, 4.7 m/s")))
+    foot_strike: bpy.props.EnumProperty(name="Foot strike", items=(
+        ("heel", "Heel", "0.44: the heel touches first, the foot lowers, rolls to the ball and pushes off the toes"),
+        ("mid", "Mid-foot", "Lands nearly flat (the 0.43 run)"),
+        ("fore", "Forefoot", "Lands on the ball, the heel lowers after")))
     load: bpy.props.EnumProperty(name="Load", items=(
         ("none", "None", "No kit"), ("battle", "Battle", "Armour, shield and pilum"),
         ("march", "March", "Armour and the pack on the pilum")))
@@ -841,7 +864,7 @@ class CL_OT_walk(bpy.types.Operator):
 
     def execute(self, context):
         from . import api
-        kw = {"gait": self.gait, "live": _live(context)}
+        kw = {"gait": self.gait, "live": _live(context), "foot_strike": self.foot_strike}
         if self.load != "none":
             kw["load"] = self.load
         kw.update({"up12": {"slope": 12.0}, "down12": {"slope": -12.0}, "stairs_up": {"stairs": "up"},
@@ -1030,6 +1053,39 @@ class CL_OT_lock_feet(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class CL_OT_game_check(bpy.types.Operator, ImportHelper):
+    bl_idname = "cascadeur_lite.game_check"
+    bl_label = "Check clip for the game"
+    bl_description = ("The pack's acceptance check on an exported clip .glb: sole floor, props by the "
+                      "game's formula not in the body, joint limits, seam, length, contact, extras")
+    filename_ext = ".glb"
+    filter_glob: StringProperty(default="*.glb", options={"HIDDEN"})
+
+    def execute(self, context):
+        p = context.scene.cascadeur_lite
+        body = bpy.path.abspath(p.game_body)
+        if not os.path.isfile(body):
+            self.report({"ERROR"}, "Set body.glb in the Game check panel")
+            return {"CANCELLED"}
+        props = {}
+        pdir = bpy.path.abspath(p.game_props_dir)
+        for item, d in gamepack.ITEMS.items():
+            f = os.path.join(pdir, d["file"]) if pdir else ""
+            if f and os.path.isfile(f):
+                props[item] = f
+        guard = bpy.path.abspath(p.game_guard)
+        rep = api.check_game_clip(self.filepath, body, p.game_kind, props=props,
+                                  guard_glb=guard if os.path.isfile(guard) and p.game_kind in ("strike", "once") else None,
+                                  mark_failed=p.game_mark_failed)
+        import json
+        _write_report(json.dumps(rep, indent=1, default=str))
+        if rep["ok"]:
+            self.report({"INFO"}, f"OK: {os.path.basename(self.filepath)} (see text block {REPORT})")
+        else:
+            self.report({"WARNING"}, f"FAILED: " + "; ".join(rep["fails"]))
+        return {"FINISHED"}
+
+
 class CL_PT_panel(bpy.types.Panel):
     bl_label = "Cascadeur Lite"
     bl_space_type = "VIEW_3D"
@@ -1144,9 +1200,18 @@ class CL_PT_panel(bpy.types.Panel):
         col.operator("cascadeur_lite.combat_idle", icon="ARMATURE_DATA")
         col.operator("cascadeur_lite.look_at", icon="HIDE_OFF")
         col.operator("cascadeur_lite.ragdoll_fall", icon="PHYSICS")
+        col.separator()
+        col.label(text="Game check")
+        col.prop(p, "game_body")
+        col.prop(p, "game_props_dir")
+        col.prop(p, "game_guard")
+        row = col.row(align=True)
+        row.prop(p, "game_kind", text="")
+        row.prop(p, "game_mark_failed", text="", icon="ERROR")
+        col.operator("cascadeur_lite.game_check", icon="CHECKMARK")
 
 
-CLASSES = (CL_Props, CL_OT_import_kimodo, CL_OT_import_kimodo_glb, CL_OT_load_kimodo_npz, CL_OT_analyze, CL_OT_fix, CL_OT_build_rig, CL_OT_snap, CL_OT_spread_edit, CL_OT_bake, CL_OT_export_json, CL_OT_import_json, CL_OT_hit_reaction, CL_OT_hit_preset, CL_OT_turn_fall, CL_OT_add_point, CL_OT_blade_block, CL_OT_grab, CL_OT_release, CL_OT_walk, CL_OT_breathing_stance, CL_OT_strike, CL_OT_look_at, CL_OT_combat_idle, CL_OT_ragdoll_fall, CL_OT_lock_feet, CL_OT_export_kimodo_npz, CL_PT_panel)
+CLASSES = (CL_Props, CL_OT_import_kimodo, CL_OT_import_kimodo_glb, CL_OT_load_kimodo_npz, CL_OT_analyze, CL_OT_fix, CL_OT_build_rig, CL_OT_snap, CL_OT_spread_edit, CL_OT_bake, CL_OT_export_json, CL_OT_import_json, CL_OT_hit_reaction, CL_OT_hit_preset, CL_OT_turn_fall, CL_OT_add_point, CL_OT_blade_block, CL_OT_grab, CL_OT_release, CL_OT_walk, CL_OT_breathing_stance, CL_OT_strike, CL_OT_look_at, CL_OT_combat_idle, CL_OT_ragdoll_fall, CL_OT_lock_feet, CL_OT_export_kimodo_npz, CL_OT_game_check, CL_PT_panel)
 
 
 def register():
