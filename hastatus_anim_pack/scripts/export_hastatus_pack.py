@@ -147,4 +147,14 @@ bpy.ops.export_scene.gltf(
     export_animations=True,
     export_force_sampling=True,
 )
+# the game (VatBake) bakes animation 0 with body.glb's bone axes: keep only this clip's animation and turn
+# its channels back from the axes Blender's FORTUNE import gave Hips, Spine2, Neck, Head and the hands
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shutil
+import scabbard_bones
+_walk = os.path.join(PACK_DIR, "clips_glb", "walk_march_inplace.glb")
+shutil.copyfile(_walk, _walk + ".blender_axes.glb")
+scabbard_bones.to_body_frames(_walk + ".blender_axes.glb", BODY_GLB, _walk, keep=bpy.data.actions[-1].name
+                              if not arm.animation_data or not arm.animation_data.action else arm.animation_data.action.name)
+os.remove(_walk + ".blender_axes.glb")
 print("EXPORTED walk_march_inplace.glb & walk_march_inplace.json")
