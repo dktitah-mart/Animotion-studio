@@ -1993,6 +1993,84 @@ def plant_pass(S, cap=True, loop=False, lift=True):
     return out, rep
 
 
+def leg_reach_hinge(side, a2, Rf):
+    """Two-bone leg that keeps the knee a hinge: the thigh turns as a whole frame (its line and the
+    knee's axis together), so no sideways bend or twist lands on the knee; the shin then turns about
+    that axis only. The knee bends the way it bent before. The foot is turned Rf."""
+    up, lo, ft = (arm.pose.bones[n] for n in LEG_B[side])
+    W = arm.matrix_world
+    s, k, a = W @ up.head, W @ lo.head, W @ ft.head
+    Lu, Ll = (k - s).length, (a - k).length
+    t0, sh0 = (k - s).normalized(), (a - k).normalized()
+    ax = t0.cross(sh0)
+    if ax.length < 1e-3:
+        ax = ((W @ up.matrix).to_3x3() @ Vector((1, 0, 0)))
+    ax.normalize()
+    d = a2 - s
+    D = max(abs(Lu - Ll) + 1e-3, min(d.length, Lu + Ll - 1e-4))
+    n = d.normalized()
+    x = (Lu * Lu - Ll * Ll + D * D) / (2 * D)
+    r = math.sqrt(max(0.0, Lu * Lu - x * x))
+    m = ax - n * ax.dot(n)
+    m = m.normalized() if m.length > 1e-4 else ax
+    best = None
+    for sg in (1.0, -1.0):
+        kn = s + n * x + m.cross(n) * (sg * r)
+        t1, sh1 = (kn - s).normalized(), (s + n * D - kn).normalized()
+        sc_ = t1.cross(sh1).dot(m)
+        if best is None or sc_ > best[0]:
+            best = (sc_, kn, t1)
+    kn, t1 = best[1], best[2]
+    F0 = Matrix((t0, ax, t0.cross(ax))).transposed()
+    F1 = Matrix((t1, m, t1.cross(m))).transposed()
+    R1 = (F1 @ F0.transposed()).to_4x4()
+    up.matrix = W.inverted() @ (Matrix.Translation(s) @ R1 @ Matrix.Translation(-s) @ (W @ up.matrix))
+    bpy.context.view_layer.update()
+    k1, a1 = W @ lo.head, W @ ft.head
+    _turn_bone(lo, k1, a1 - k1, (s + n * D) - k1)
+    a = W @ ft.head
+    ft.matrix = W.inverted() @ Matrix.LocRotScale(a, Rf.to_quaternion(), (W @ ft.matrix).to_scale())
+    bpy.context.view_layer.update()
+
+
+def step_ends(S, n_in=7, n_out=9, h=0.07, first=("R", "L")):
+    """The feet over a blend into or out of the shared guard: each foot steps (lifted in an arc,
+    one after the other, one foot always on the floor) from where it stands to where it has to
+    be, in place of sliding along the floor. The frames between the two windows are untouched."""
+    n = len(S)
+    out = [dict(P) for P in S]
+    W = arm.matrix_world
+
+    def feet_at(i):
+        apply_pose(S[i])
+        return {s_: (W @ arm.pose.bones[LEG_B[s_][2]].matrix).copy() for s_ in "LR"}
+
+    def windows(f0, f1, order):          # foot A over the first half, foot B over the second: never both up
+        m = (f0 + f1) // 2
+        return {order[0]: (f0, m), order[1]: (m, f1)}
+
+    jobs = []
+    if n_in:
+        jobs.append((0, n_in, windows(0, n_in, first)))
+    if n_out:
+        jobs.append((n - 1 - n_out, n - 1, windows(n - 1 - n_out, n - 1, first[::-1])))
+    for f0, f1, win in jobs:
+        A, B = feet_at(f0), feet_at(f1)
+        for i in range(f0 + 1, f1):
+            apply_pose(out[i])
+            for s_ in "LR":
+                a, b = win[s_]
+                u = 0.0 if i <= a else 1.0 if i >= b else (i - a) / float(b - a)
+                e = u * u * (3 - 2 * u)
+                qa, qb = A[s_].to_quaternion(), B[s_].to_quaternion()
+                if qa.dot(qb) < 0:
+                    qb = -qb
+                t = A[s_].translation.lerp(B[s_].translation, e) + Vector((0, 0, h * math.sin(math.pi * u)))
+                leg_reach_hinge(s_, t, qa.slerp(qb, e).to_matrix())
+            out[i] = read_pose()
+    return out
+
+
 def smooth_lift(need, base=0.0):
     held = np.array([need[max(0, k - 3):k + 4].max() for k in range(len(need))])
     ker = np.exp(-0.5 * (np.arange(-6, 7) / 2.5) ** 2)
@@ -2175,7 +2253,8 @@ COMBAT = ("slash", "thrust", "impact")      # start and end on the guard's frame
 # 18 Dec, Vladimir: the shield bash keeps its 0.42 motion (timing, arms, shield); only its legs
 # are fixed (soles on the floor, no foot under it, no tiptoe)
 KEEP_MOTION = ("bash",)
-STARTS_ON_GUARD = COMBAT + ("death",)
+STARTS_ON_GUARD = COMBAT + ("death", "bash")
+GUARD_ENDS = COMBAT + KEEP_MOTION         # first and last frame = the shared guard (bash: its timing kept, only the ends eased in)
 DEATH_FRAMES = 59
 
 
@@ -2480,6 +2559,12 @@ for name in CLIPS:
     if name in COMBAT:
         S = blend_ends(S, P0, start=True, end=True)
         S, prep["post_plant"] = plant_pass(S, cap=False, loop=False, lift=False)
+    elif name in KEEP_MOTION:               # Vladimir 18 Dec: ends onto reen_guard_k, the strike and legs untouched
+        S = blend_ends(S, P0, n_in=7, n_out=9, start=True, end=True)
+        # the feet step (one, then the other) into and out of the guard, not slide; the bash keeps
+        # both feet still over frames 1-12 and 45-62, so the steps use that time
+        S = step_ends(S, n_in=10, n_out=17)
+        S, prep["post_plant"] = plant_pass(S, cap=False, loop=False, lift=False)
     if name == "run":                       # the faster heel-to-toe roll: no knee/ankle pop over 28 deg a frame
         _legs = set(LEG_B["L"] + LEG_B["R"]) | {"LeftToeBase", "RightToeBase"}
         _n = len(S) - 1                     # a closed loop (last frame == first): smooth it round
@@ -2527,7 +2612,7 @@ for name in CLIPS:
         print("GAME CHECK:", json.dumps(gc))
         rep["game"] = gc
         acc = gp.check_clip(glb, BODY_GLB, g["kind"], props={"gladius": GLADIUS_GLB, "scutum": SCUTUM_GLB},
-                            guard_glb=(GUARD_GLB if os.path.exists(GUARD_GLB) else GUARD_GLB[:-4] + ".FAILED.glb") if name in COMBAT else None, step=1,
+                            guard_glb=(GUARD_GLB if os.path.exists(GUARD_GLB) else GUARD_GLB[:-4] + ".FAILED.glb") if name in GUARD_ENDS else None, step=1,
                             contact=None if contact is None else (contact - 1) / (n - 1))
         print("ACCEPT:", name, "OK" if acc["ok"] else "FAIL", acc["fails"])
         rep["accept"] = acc
