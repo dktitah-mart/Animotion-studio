@@ -52,6 +52,8 @@ REPO = os.environ.get("CASCADEUR_LITE_REPO") or os.path.abspath(os.path.join(PAC
 sys.path.insert(0, REPO)
 from cascadeur_lite import api, mapping, grip, animio
 from cascadeur_lite.core import stitch as stc, footlock
+sys.path.insert(0, HERE)
+import scabbard_bones as sbones
 
 GAME = r"C:\Users\Admin\Documents\RomeVSKarfagen"
 _PROPS = os.path.join(PACK, "props")
@@ -358,26 +360,48 @@ tilt0 = math.degrees(math.atan2(-SCAB["axis"][1], SCAB["axis"][2]))
 print(f"SCABBARD: mouth z {SCAB['mouth'][2]:.3f}, grip middle z {grip_z:.3f}, belt z {BELT_Z}, hip joint z {crotch_z:.3f}, "
       f"hilt leaning forward {tilt0:.1f} deg, scabbard {SCAB['length']:.3f} m, guard {SCAB['guard_w']:.3f} m wide")
 
-# hide the sheathed hilt / swing the scabbard: shape keys (vertex count unchanged)
-if me.shape_keys is None:
-    body.shape_key_add(name="Basis", from_mix=False)
-sk_hide = body.shape_key_add(name="HideSheathedHilt", from_mix=False)
-sk_tilt = body.shape_key_add(name="ScabbardTilt", from_mix=False)
+# hide the sheathed hilt / swing the scabbard: two bones under Hips that the game's VAT bake sees too
+# (a shape key never reaches the game: VatBake skins body.glb with the clip's skeleton only).
+# "Scabbard" turns about the upper suspension; "SheathedHilt" (under it, at the mouth) shrinks to a
+# point inside the mouth on the grip frame. Vertex count and order unchanged.
 ax_s = Vector(SCAB["axis"])
 mouth = Vector(SCAB["mouth"])
 pivot = mouth - ax_s * 0.04            # the upper suspension, just under the mouth
 # about +X the top goes forward (-Y); about -Y it goes out to the right (-X)
 R_TILT = Matrix.Rotation(math.radians(-TILT_OUT_DEG), 3, "Y") @ Matrix.Rotation(math.radians(TILT_DEG), 3, "X")
-hide_to = mouth - ax_s * (0.35 * SCAB["length"])
+TILT_AXIS, TILT_ANGLE = R_TILT.to_quaternion().to_axis_angle()
 HILT_VERTS, SCAB_VERTS = [], []
 for v in SCAB["verts"]:
-    if SCAB["t"][v] > SCAB["t_mouth"] + 0.002:
-        HILT_VERTS.append(v)
-        sk_hide.data[v].co = hide_to
-    else:
-        SCAB_VERTS.append(v)
-        sk_tilt.data[v].co = pivot + R_TILT @ (me.vertices[v].co - pivot)
+    (HILT_VERTS if SCAB["t"][v] > SCAB["t_mouth"] + 0.002 else SCAB_VERTS).append(v)
 print(f"SCABBARD split: hilt {len(HILT_VERTS)} verts, scabbard {len(SCAB_VERTS)} verts")
+M_AB = arm.matrix_world.inverted() @ body.matrix_world          # body mesh -> armature space
+bpy.context.view_layer.objects.active = arm
+bpy.ops.object.mode_set(mode="EDIT")
+_eb = arm.data.edit_bones
+if sbones.SCAB_BONE not in _eb:
+    _b = _eb.new(sbones.SCAB_BONE)
+    _b.head, _b.tail = M_AB @ pivot, M_AB @ (pivot + ax_s * 0.10)
+    _b.parent = _eb[HIPS]
+    _h = _eb.new(sbones.HILT_BONE)
+    _h.head, _h.tail = M_AB @ mouth, M_AB @ (mouth + ax_s * 0.08)
+    _h.parent = _b
+bpy.ops.object.mode_set(mode="OBJECT")
+for _vg in body.vertex_groups:
+    if _vg.name not in (sbones.SCAB_BONE, sbones.HILT_BONE):
+        _vg.remove(SCAB_VERTS + HILT_VERTS)
+for _name, _vs in ((sbones.SCAB_BONE, SCAB_VERTS), (sbones.HILT_BONE, HILT_VERTS)):
+    _vg = body.vertex_groups.get(_name) or body.vertex_groups.new(name=_name)
+    _vg.add(_vs, 1.0, "REPLACE")
+body.vertex_groups[sbones.HILT_BONE].remove(SCAB_VERTS)
+body.vertex_groups[sbones.SCAB_BONE].remove(HILT_VERTS)
+_B3 = arm.data.bones[sbones.SCAB_BONE].matrix_local.to_3x3()
+_M3 = M_AB.to_3x3()
+
+
+def q_scabbard_local(k):
+    """Scabbard bone's pose rotation that turns the scabbard by k of R_TILT about the suspension."""
+    Rb = Quaternion(TILT_AXIS, TILT_ANGLE * k).to_matrix()
+    return (_B3.inverted() @ _M3 @ Rb @ _M3.inverted() @ _B3).to_quaternion()
 
 blade_len = SCAB["length"] - 0.012
 gladius = import_gladius(GLADIUS_GLB, blade_len)
@@ -508,14 +532,9 @@ def pull_at(f):
 def sheath_world(f, d=None):
     """World matrix of the sword riding the scabbard on frame f, pulled d along it."""
     d = pull_at(f) if d is None else d
-    # the ScabbardTilt shape key blends every vertex on a straight line toward its swung place, so
-    # the sword follows the scabbard as the key leaves it: the mouth blended the same way, the axis
-    # the blend of the two axes (a rigid turn would drift off it by up to ~1 cm half way)
-    k = tilt_at(f)
-    m_k = mouth + k * ((pivot + R_TILT @ (mouth - pivot)) - mouth)
-    d_k = ((1.0 - k) * ax_s + k * (R_TILT @ ax_s)).normalized()
-    Rk = ax_s.rotation_difference(d_k).to_matrix().to_4x4()
-    M = Matrix.Translation(m_k + d_k * d) @ Rk @ Matrix.Translation(-mouth) @ SHEATH_REST
+    # the Scabbard bone turns the scabbard rigidly about the suspension; the sword rides it
+    Rk = Quaternion(TILT_AXIS, TILT_ANGLE * tilt_at(f)).to_matrix().to_4x4()
+    M = Matrix.Translation(pivot) @ Rk @ Matrix.Translation(-pivot) @ Matrix.Translation(ax_s * d) @ SHEATH_REST
     return SKIN[f] @ M
 
 
@@ -782,14 +801,17 @@ print("GLADIUS_GRAB:", held_g)
 held_s, _ = grab_scutum()
 print("SCUTUM_GRAB:", held_s)
 
-# scabbard shape keys
+# the scabbard swings on its bone; the sheathed hilt folds into the mouth on the grip frame
+HILT_HIDE_SCALE = 1e-4
+pb_scab, pb_hilt = arm.pose.bones[sbones.SCAB_BONE], arm.pose.bones[sbones.HILT_BONE]
+pb_scab.rotation_mode = "QUATERNION"
 for f in range(F0, F1 + 1):
-    sk_tilt.value = max(0.0, min(1.0, tilt_at(f)))
-    sk_tilt.keyframe_insert("value", frame=f)
-    sk_hide.value = 1.0 if f >= F_GRIP else 0.0
-    sk_hide.keyframe_insert("value", frame=f)
-for fc in api._bag(body.data.shape_keys).fcurves:
-    if "HideSheathedHilt" in fc.data_path:
+    pb_scab.rotation_quaternion = q_scabbard_local(tilt_at(f))
+    pb_scab.keyframe_insert("rotation_quaternion", frame=f)
+    pb_hilt.scale = (HILT_HIDE_SCALE,) * 3 if f >= F_GRIP else (1.0, 1.0, 1.0)
+    pb_hilt.keyframe_insert("scale", frame=f)
+for fc in api._bag(arm).fcurves:
+    if fc.data_path == f'pose.bones["{sbones.HILT_BONE}"].scale':
         for kp in fc.keyframe_points:
             kp.interpolation = "CONSTANT"
 
@@ -828,6 +850,7 @@ for f in (F_GRIP, (F_GRIP + F_CLEAR) // 2, F_CLEAR, F1):
     sc.frame_set(f)
     print(f"ARMS f{f}: R shoulder/elbow/wrist {joints('R')}  L {joints('L')}  hips {tuple(round(c, 3) for c in AW @ pbh.head)}")
 
+MOUTH_RING = [v for v in SCAB_VERTS if abs(SCAB["t"][v] - SCAB["t_mouth"]) < 0.015]
 rows = []
 for f in range(F0, F1 + 1):
     sc.frame_set(f)
@@ -849,6 +872,13 @@ for f in range(F0, F1 + 1):
         ev = body.evaluated_get(dg)
         mm = ev.to_mesh()
         bodyt = BVHTree.FromPolygons([body.matrix_world @ v.co for v in mm.vertices], body_polys)
+        # the sword's line against the scabbard as it is drawn (the mouth's middle, evaluated mesh)
+        mc = sum((body.matrix_world @ mm.vertices[v].co for v in MOUTH_RING), Vector()) / len(MOUTH_RING)
+        dl = mc - Mg.translation
+        bdn = bd.normalized()
+        row["sword_line_to_mouth_mm"] = round((dl - bdn * dl.dot(bdn)).length * 1000, 3)
+        hp = [body.matrix_world @ mm.vertices[v].co for v in HILT_VERTS]
+        row["sheathed_hilt_mm"] = round(max((p - hp[0]).length for p in hp) * 1000, 3)
         ev.to_mesh_clear()
         Ms = scutum.matrix_world
         st = BVHTree.FromPolygons([Ms @ v.co for v in scutum.data.vertices], sc_polys)
@@ -858,11 +888,16 @@ for f in range(F0, F1 + 1):
             row["off_scabbard_mm"] = round((SHEATH[f].translation - gladius.matrix_world.translation).length * 1000, 3)
     rows.append(row)
 held = [r for r in rows if "gladius_gap_mm" in r]
+_line = [r["sword_line_to_mouth_mm"] for r in held if r["frame"] <= F_CLEAR]
 summary = {
     "frames": [F0, F1], "halt": HALT, "grip": F_GRIP, "clear": F_CLEAR, "guard": F_GROUP,
     "scutum_gap_mm_max": max(r["scutum_gap_mm"] for r in rows),
     "gladius_gap_mm_max": max(r["gladius_gap_mm"] for r in held),
     "off_scabbard_mm_max": max(r.get("off_scabbard_mm", 0) for r in held),
+    # how far the sword's line wanders across the scabbard mouth while the blade is in it (the mesh as drawn;
+    # the constant part is where the mouth ring's middle sits, not drift)
+    "sword_line_drift_mm": round(max(_line) - min(_line), 3),
+    "sheathed_hilt_mm_after_grip": max(r["sheathed_hilt_mm"] for r in held),
     "sword_off_keyed_deg_max": max(r["sword_off_keyed_deg"] for r in held),
     "scutum_off_keyed_deg_max": max(r["scutum_off_keyed_deg"] for r in rows),
     "wrist_bend_max": [max(r["wrist_bend_L"] for r in rows), max(r["wrist_bend_R"] for r in rows)],
@@ -881,6 +916,13 @@ with open(os.path.join(PACK, "previews", f"{NAME}_check.json"), "w", encoding="u
     json.dump({"summary": summary, "frames": rows}, fh, indent=1)
 
 # ---------------------------------------------------------------- clip out
+# frames the game needs (time_s as in the GLB, which keys frame f at f / 30 s): the hilt on the hip folds into the scabbard mouth
+# on "grip" (bone SheathedHilt scale ~0 from that frame, in the GLB); the sword prop shows from "grip"
+doc["events"] = {k_: {"frame": v_, "time_s": round(v_ / 30.0, 4)} for k_, v_ in
+                 (("sheathed_hilt_hide", F_GRIP), ("gladius_show", F_GRIP), ("halt", HALT), ("blade_clear", F_CLEAR),
+                  ("guard", F_GROUP))}
+doc["extra_bones"] = {sbones.SCAB_BONE: {"parent": HIPS, "what": "scabbard, turns about its upper suspension"},
+                      sbones.HILT_BONE: {"parent": sbones.SCAB_BONE, "what": "sheathed hilt, scale ~0 from sheathed_hilt_hide"}}
 with open(os.path.join(PACK, "clips_json", f"{NAME}.json"), "w", encoding="utf-8") as fh:
     json.dump(doc, fh, indent=1)
 bpy.ops.object.select_all(action="DESELECT")
@@ -889,6 +931,102 @@ bpy.context.view_layer.objects.active = arm
 bpy.ops.export_scene.gltf(filepath=os.path.join(PACK, "clips_glb", f"{NAME}.glb"), use_selection=True,
                           export_animations=True, export_force_sampling=True)
 print(f"EXPORTED {NAME}.glb / .json")
+
+# ---------------------------------------------------------------- the game body with the two bones
+# body.glb patched in place of a Blender export (a re-export changes the vertex count, which VAT can't take)
+CLIP_GLB = os.path.join(PACK, "clips_glb", f"{NAME}.glb")
+GAME_BODY = os.path.join(PACK, "game_body", "body.glb")
+os.makedirs(os.path.dirname(GAME_BODY), exist_ok=True)
+
+
+def _gl(co):          # Blender mesh axes -> glTF mesh axes
+    return (co.x, co.z, -co.y)
+
+
+# the clip's bones in body.glb's axes (Blender's import turned Hips, Spine2, Neck, Head and the hands)
+_raw = CLIP_GLB + ".blender_axes.glb"
+shutil.copyfile(CLIP_GLB, _raw)
+axes_fixed_deg = sbones.to_body_frames(_raw, BODY_GLB, CLIP_GLB, keep=NAME)
+print(f"CLIP AXES: bones turned back to body.glb's axes, largest {axes_fixed_deg:.1f} deg")
+body_rep = sbones.patch_body(BODY_GLB, CLIP_GLB, GAME_BODY, [_gl(me.vertices[v].co) for v in SCAB_VERTS],
+                             [_gl(me.vertices[v].co) for v in HILT_VERTS], hips=HIPS)
+print("GAME BODY:", body_rep)
+# check: the game's skinning (VatBake) of that body with this clip against Blender's evaluated mesh
+from mathutils import kdtree as _kdt
+_jb, _bb = sbones.read_glb(GAME_BODY)
+_A = _jb["meshes"][_jb["nodes"][sbones._skinned_node(_jb)]["mesh"]]["primitives"][0]["attributes"]
+_gpos = sbones.accessor(_jb, _bb, _A["POSITION"]).astype(float)
+_j0, _b0 = sbones.read_glb(BODY_GLB)
+_A0 = _j0["meshes"][_j0["nodes"][sbones._skinned_node(_j0)]["mesh"]]["primitives"][0]["attributes"]
+_same = {k_: bool(np.array_equal(sbones.accessor(_jb, _bb, _A[k_]), sbones.accessor(_j0, _b0, _A0[k_])))
+         for k_ in ("POSITION", "NORMAL", "TEXCOORD_0")}
+_kd = _kdt.KDTree(len(me.vertices))
+for v in me.vertices:
+    _kd.insert(_gl(v.co), v.index)
+_kd.balance()
+_found = [_kd.find(p) for p in _gpos]
+_map = np.array([f_[1] for f_ in _found])
+# fix_thigh_under_tunic moved the hidden upper thigh in the preview mesh only; those vertices are not compared
+_moved = np.array([f_[2] > 1e-5 for f_ in _found])
+_hv = sbones.match_vertices(_gpos, [_gl(me.vertices[v].co) for v in HILT_VERTS])
+_sv = np.setdiff1d(sbones.match_vertices(_gpos, [_gl(me.vertices[v].co) for v in SCAB_VERTS]), _hv)
+_fr = [F0, 40, HALT, F_GRIP - 1, F_GRIP, (F_GRIP + F_CLEAR) // 2, F_CLEAR, F_GROUP, F1]
+_ts = [f / 30.0 for f in _fr]          # the GLB keys frame f at f / 30 s
+_sk = sbones.skin_check(GAME_BODY, CLIP_GLB, _ts)
+_sk_raw = sbones.skin_check(BODY_GLB, _raw, _ts, anim=NAME)
+os.remove(_raw)
+game_check = {"unchanged_bytes": _same, "vertices": int(len(_gpos)), "frames": {}}
+_rest_mask = np.ones(len(_gpos), bool)
+_rest_mask[_sv] = _rest_mask[_hv] = False
+_rest_mask[_moved] = False
+for f, t in zip(_fr, _ts):
+    sc.frame_set(f)
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = body.evaluated_get(dg)
+    mm = ev.to_mesh()
+    ref = np.array([_gl(body.matrix_world @ mm.vertices[int(b_)].co) for b_ in _map])
+    ev.to_mesh_clear()
+    e = np.linalg.norm(_sk[t] - ref, axis=1) * 1000
+    e_raw = np.linalg.norm(_sk_raw[t] - ref, axis=1) * 1000
+    game_check["frames"][f] = {
+        "body_mm": round(float(e[_rest_mask].max()), 3), "scabbard_mm": round(float(e[_sv].max()), 3),
+        "hilt_mm": round(float(e[_hv].max()) if f < F_GRIP else 0.0, 3),
+        "sheathed_hilt_size_mm": round(float(np.ptp(_sk[t][_hv], 0).max()) * 1000, 3),
+        "old_export_body_mm": round(float(e_raw[_rest_mask].max()), 1)}
+# where the props sit in the hand sockets of the game (body.glb's hand axes, gltf, metres): grip_local above is
+# in Blender's bone axes, which differ from the game's for the hands (the import turned them)
+_C = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))     # Blender world -> gltf
+
+
+def _grip_game(held, frames):
+    ob = bpy.data.objects[held["object"]]
+    out = []
+    for f in frames:
+        sc.frame_set(f)
+        Pm = np.array(_C @ ob.matrix_world @ _C.inverted())
+        Gh = sbones.node_globals(GAME_BODY, CLIP_GLB, f / 30.0)[held["bone"]]
+        Gh[:3, :3] /= np.linalg.norm(Gh[:3, :3], axis=0)[None, :]            # sockets are orthonormalized
+        out.append(np.linalg.inv(Gh) @ Pm)
+    tr, q, scl = sbones._decompose(out[0])
+    drift = max(float(np.abs(m - out[0])[:3].max()) for m in out)
+    return {"bone": held["bone"], "p": [round(float(x), 5) for x in tr], "q_xyzw": [round(float(x), 6) for x in q],
+            "scale": [round(float(x), 4) for x in scl], "frames": held["frames"], "drift_mm": round(drift * 1000, 3)}
+
+
+grip_game = {"gladius": _grip_game(held_g, [F_GRIP, F_CLEAR, F_GROUP, F1]),
+             "scutum": _grip_game(held_s, [F0, HALT, F_GROUP, F1])}
+print("GRIP IN GAME AXES:", json.dumps(grip_game))
+doc["grip_game"] = grip_game
+with open(os.path.join(PACK, "clips_json", f"{NAME}.json"), "w", encoding="utf-8") as fh:
+    json.dump(doc, fh, indent=1)
+game_check["axes_fixed_deg"] = round(axes_fixed_deg, 1)
+game_check["not_compared_thigh_verts"] = int(_moved.sum())
+print("GAME CHECK:", json.dumps(game_check))
+summary["game_body"] = body_rep
+summary["game_check"] = game_check
+summary["grip_game"] = grip_game
+with open(os.path.join(PACK, "previews", f"{NAME}_check.json"), "w", encoding="utf-8") as fh:
+    json.dump({"summary": summary, "frames": rows}, fh, indent=1)
 
 # ---------------------------------------------------------------- preview
 if RENDER or "--stills" in ARGS:
