@@ -455,7 +455,8 @@ for f in range(1, N_FRAMES + 1):
             CLEAR_BLADE_DIR = gladius_transforms[-1][3].copy()
         dip_z = -0.025 * math.sin(math.pi * sg)  # slight compact drop as wrist turns point forward
         hand_R = (1.0 - sg) * CLEAR_HAND_POS + sg * hand_R_guard + np.array([-0.015 * math.sin(math.pi * sg), 0.0, dip_z])
-        pole_R = (sh_R + hand_R) * 0.5 + np.array([-0.15, 0.24, -0.02 * sg])
+        # 0.36: elbow pole eases over from the draw's offset (it jumped 9 cm at F_CLEAR and kicked the wrist)
+        pole_R = (sh_R + hand_R) * 0.5 + (1.0 - sg) * np.array([-0.14, 0.20, 0.08]) + sg * np.array([-0.15, 0.24, -0.02])
 
         # Turn blade direction via downward-forward arc (point sweeps DOWN-FORWARD, never sideways into neighbor!)
         target_bdir = np.array([-0.06, -0.972, 0.225])  # clean clearance right of scutum rim, +13 deg up!
@@ -529,6 +530,67 @@ with open(os.path.join(PACK_DIR, "clips_json", "gladius_draw.json"), "w", encodi
 
 imp = api.import_json(doc, armature=arm.name, frames="keys")
 print("DRAW_IMPORT:", imp)
+
+# 0.36: the hand_R targets above put the WRIST on the grip, so the fist missed the hilt by ~6 cm
+# while the blade slides out (F_GRIP..F_CLEAR). Measure the gap from the right fist to the real
+# gladius grip, move the hand targets by it and import again (a few passes, the arm IK settles).
+# Reach: the gap at F_GRIP is eased in; after F_CLEAR it is eased out as the hand groups.
+from cascadeur_lite import grip as _grip
+_hb = _grip.hand_bone(arm, "R")
+
+def _glad_pose(i):
+    f, vis, g_pos, b_dir, flat_n = gladius_transforms[i]
+    z = Vector(-b_dir).normalized()
+    x = Vector(flat_n)
+    x = (x - z * x.dot(z)).normalized()
+    y = z.cross(x).normalized()
+    gladius.rotation_mode = "QUATERNION"
+    gladius.location = Vector(g_pos)
+    gladius.rotation_quaternion = Matrix((x, y, z)).transposed().to_quaternion()
+    gladius.scale = Vector((1.0, 1.0, 0.64 + 0.36 * smooth((f - F_GRIP) / 9.0)))
+
+def _fist_gaps():
+    gaps = {}
+    for i, row in enumerate(gladius_transforms):
+        f = row[0]
+        if F_GRIP <= f <= F_CLEAR:
+            sc.frame_set(f)
+            _glad_pose(i)
+            bpy.context.view_layer.update()
+            P, _ = _grip.fist(arm, _hb, "R")
+            G, _ = _grip.handle(gladius, P)
+            gaps[f] = G - P
+    return gaps
+
+for _pass in range(4):
+    gaps = _fist_gaps()
+    worst = max(g.length for g in gaps.values())
+    print(f"FIST_TO_GRIP pass {_pass}: max {worst * 1000:.1f} mm over frames {F_GRIP}..{F_CLEAR}")
+    if worst < 0.003:
+        break
+    for k in keys:
+        f = k["frame"]
+        if f < F_REACH_START:
+            continue
+        if f < F_GRIP:
+            d = gaps[F_GRIP] * mj((f - F_REACH_START) / float(F_GRIP - F_REACH_START))
+        elif f <= F_CLEAR:
+            d = gaps[f]
+        else:
+            d = gaps[F_CLEAR] * (1.0 - mj((f - F_CLEAR) / float(F_GROUP - F_CLEAR)))
+        for name in ("hand_R",):
+            k["p"][name] = [round(a + b, 5) for a, b in zip(k["p"][name], d)]
+        k["pole"]["arm_R"] = [round(a + b, 5) for a, b in zip(k["pole"]["arm_R"], d)]
+    doc["keys"] = keys
+    _old_act = arm.animation_data.action if arm.animation_data else None
+    imp = api.import_json(doc, armature=arm.name, frames="keys")
+    if _old_act is not None and arm.animation_data and arm.animation_data.action != _old_act:
+        _nm = _old_act.name
+        bpy.data.actions.remove(_old_act)   # one clip in the GLB, not one per pass
+        arm.animation_data.action.name = _nm
+gladius.scale = Vector((1.0, 1.0, 1.0))
+with open(os.path.join(PACK_DIR, "clips_json", "gladius_draw.json"), "w", encoding="utf-8") as jf:
+    json.dump(doc, jf, indent=2)
 
 # Finger curl: left hand grips scutum (0.92); right hand closes from 0.35 -> 0.95 at F_GRIP!
 api.hand_curl(arm.name, 0.92, frames=(1, N_FRAMES), sides="L")
@@ -608,10 +670,10 @@ held = api.grab(scutum.name, armature=arm.name, side="L", follow="object", curl=
 print("SCUTUM_GRAB:", held)
 
 # 0.36: the gladius keys above follow the right palm, but its grip sat ~5 cm off the fist once
-# drawn. From the moment the tip clears the scabbard the grip is held in the right fist (baked
-# keys, eased in over 6 frames so nothing jumps); the blade keeps the angle the keys gave it.
-held_g = api.grab(gladius.name, armature=arm.name, side="R", frames=(F_CLEAR, N_FRAMES), frame=N_FRAMES,
-                  follow="hand", curl=None, align=False, blend_in=6)
+# drawn. The fist is on the grip by F_CLEAR (hand targets corrected above), so from there on the
+# gladius is held in the right fist (baked keys) with the angle it has at F_CLEAR.
+held_g = api.grab(gladius.name, armature=arm.name, side="R", frames=(F_CLEAR, N_FRAMES), frame=F_CLEAR,
+                  follow="hand", curl=None, align=False)
 print("GLADIUS_GRAB:", held_g)
 
 # Verify formation compactness: max right-side X excursion of RightForeArm/RightArm across entire draw!
