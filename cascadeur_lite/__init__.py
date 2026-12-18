@@ -133,6 +133,11 @@ v0.41: api.paired_finisher: one call builds a paired finisher from a template (c
        shield bash + throat thrust, hamstring slash + back thrust): fit_pair, the point through
        the target bone, hit-stop, kneel, hold_weapon, a straight pull along the wound (a rail
        in the victim's bone), ragdoll; writes attacker.glb, victim.glb and sync_meta.json.
+v0.42: api.solve_clearance (clearance.py): the arms pushed out of their own shield, the blade
+       out of the shield and the body, elbows and blade inside the rank's lane, feet untouched.
+       api.tuck_under_cloth: VAT-safe pull of hidden skin under the tunic (positions only).
+       api.preview_audit (preview.py): checkered floor, PNG storyboards from two cameras and
+       speed lanes, audit.json (foot slip, floor, loop, knee, lane width, self clips).
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

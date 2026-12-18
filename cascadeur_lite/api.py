@@ -2566,3 +2566,59 @@ def hit_reaction(attacker, victim=None, gain=1.0, mode="auto", kind=None, event=
         else:
             out[key] = doc
     return out
+
+
+# ---------------------------------------------------------------- 0.42: clearance, tuck, audit
+
+def solve_clearance(armature=None, frames=None, shield=None, weapon=None, own_shield_margin=0.015,
+                    self_body_margin=0.02, lane_width_m=0.78, iters=5, feather=3):
+    """0.42: finds and softly fixes the fighter's clips with his own kit, frame by frame
+    (clearance.solve): hand_L / forearm_L / elbow / thigh against his shield (own_shield_margin),
+    hand_R and the weapon against the shield and the body capsules (self_body_margin), elbows and
+    the weapon inside the rank's lane (|x| <= lane_width_m / 2 from the hips). Fixes go through the
+    arms only (hand moves of at most 12 cm by two-bone IK, elbow turns about the shoulder-hand
+    line), so the feet never move. shield / weapon: objects or names; None takes the ones in his
+    hands (Take in hand). Returns {"frames", "clips_before", "fixed_frames", "max_hand_shift_mm",
+    "elbow_turn_deg_max", "radii", "self_clips": [the clips left]}."""
+    from . import clearance
+    r = clearance.solve(armature, frames, shield, weapon, own_shield_margin=own_shield_margin,
+                        self_body_margin=self_body_margin, lane_width_m=lane_width_m,
+                        iters=iters, feather=feather)
+    r.pop("clips_before_list", None)
+    return r
+
+
+def check_clearance(armature=None, frames=None, shield=None, weapon=None, **kw):
+    """0.42: the clips only, nothing changed: [{frame, part, against, depth_mm, mover}]."""
+    from . import clearance
+    return clearance.check(armature, frames, shield, weapon, **kw)
+
+
+def tuck_under_cloth(body_mesh, cloth_meshes, shrink=0.55, margin_m=0.012, falloff_m=0.04,
+                     armature=None, only=None):
+    """0.42: VAT-safe tuck of the skin hidden under the tunic / armour (clearance.tuck_under_cloth).
+    Vertices of body_mesh covered by cloth_meshes in the rest pose are pulled toward their bone's
+    axis (by shrink of the way, kept margin_m inside the cloth), open skin (knees, shins, neck,
+    arms) stays put with a falloff_m blend. Only positions change: the vertex count and order,
+    UVs, colours and weights stay byte for byte. cloth_meshes: objects, or {"object", "indices"}
+    / {"object", "vertex_group"} for cloth that lives in the body's own mesh; only: the vertex
+    indices that may move (None: all). Returns {"vertices", "covered", "moved", "max_shift_mm",
+    "same_count"}."""
+    from . import clearance
+    return clearance.tuck_under_cloth(body_mesh, cloth_meshes, shrink=shrink, margin_m=margin_m,
+                                      falloff_m=falloff_m, armature=armature, only=only)
+
+
+def preview_audit(out_dir, armature=None, frames=None, cameras=("right_34", "front_lane"),
+                  speeds=None, shield=None, weapon=None, lane_width_m=0.78, root_speed=None,
+                  tiles=8, cols=4, render=True):
+    """0.42: one headless call: a checkered floor (0.5 m), light, storyboards PNG (no video) from
+    each camera ("right_34", "front_lane" with the lane lines; with speeds a third sheet with the
+    in-place cycle carried at each speed side by side) and the numbers in out_dir/audit.json:
+    foot_slip_max_mm, floor_penetration_max_mm, loop_pos_delta_mm, loop_rot_delta_deg,
+    max_knee_lock_deg, lane_width_max_m, self_clips, lanes [{speed_mps, foot_slip_max_mm}].
+    root_speed: the speed an in-place cycle is meant for (api.walk's speed_mps)."""
+    from . import preview
+    return preview.preview_audit(out_dir, armature, frames, cameras=cameras, speeds=speeds,
+                                 shield=shield, weapon=weapon, lane_width_m=lane_width_m,
+                                 root_speed=root_speed, tiles=tiles, cols=cols, render=render)
