@@ -2033,41 +2033,120 @@ def leg_reach_hinge(side, a2, Rf):
     bpy.context.view_layer.update()
 
 
-def step_ends(S, n_in=7, n_out=9, h=0.07, first=("R", "L")):
-    """The feet over a blend into or out of the shared guard: each foot steps (lifted in an arc,
-    one after the other, one foot always on the floor) from where it stands to where it has to
-    be, in place of sliding along the floor. The frames between the two windows are untouched."""
+FLAT_PITCH = 16.2      # body.glb rest: ankle-to-ball pitch (deg) of a foot standing flat
+LAND_HEEL_MAX = 15.0   # a stepping foot is put down at most this heel-up (flat); a stance that stands
+ROLL_FRAMES = 4        # higher on the ball is reached after landing, by rolling up about the ball
+
+
+def step_ends(S, n_in=7, n_out=9, h=0.07, first=("R", "L"), wins=None):
+    """The feet step, never slide. Each window is a step (or two, one foot after the other, so one
+    foot is always on the floor): the foot comes up in an arc and is put down flat at the clip's
+    own spot for it; where the clip stands that foot higher on its ball, the heel then comes up
+    about the ball (the ball does not move). Between steps the feet are held exactly where they
+    landed (the clip's own small drifts of a planted foot are taken out). The first and last frame
+    stay the clip's (the shared guard), so the clip ends on the spot it started on."""
     n = len(S)
     out = [dict(P) for P in S]
     W = arm.matrix_world
+    TOE = {"L": "LeftToeBase", "R": "RightToeBase"}
 
-    def feet_at(i):
-        apply_pose(S[i])
+    def feet(seq, i):
+        apply_pose(seq[i])
         return {s_: (W @ arm.pose.bones[LEG_B[s_][2]].matrix).copy() for s_ in "LR"}
 
-    def windows(f0, f1, order):          # foot A over the first half, foot B over the second: never both up
+    def balls(seq, i):
+        apply_pose(seq[i])
+        return {s_: (W @ arm.pose.bones[TOE[s_]].head).copy() for s_ in "LR"}
+
+    def pitch(M, ball):
+        d = ball - M.translation
+        return math.degrees(math.atan2(-d.z, d.xy.length))
+
+    def flat_of(M, ball):
+        """(flat matrix, axis, angle): M turned about the ball until at most LAND_HEEL_MAX heel-up."""
+        up = pitch(M, ball) - FLAT_PITCH
+        if up <= LAND_HEEL_MAX:
+            return M, None, 0.0
+        ax = (M.to_3x3() @ Vector((1, 0, 0))).normalized()
+        best = None
+        for sg in (1.0, -1.0):
+            ang = math.radians(sg * (up - LAND_HEEL_MAX))
+            R = Matrix.Translation(ball) @ Matrix.Rotation(ang, 4, ax) @ Matrix.Translation(-ball)
+            F = R @ M
+            p_ = abs(pitch(F, ball) - FLAT_PITCH - LAND_HEEL_MAX)
+            if best is None or p_ < best[0]:
+                best = (p_, F, ang)
+        return best[1], ax, best[2]
+
+    def rolled(L_, i):                   # after landing at b flat: up onto the ball over ROLL_FRAMES
+        b, Bf, B, ball, ax, ang = L_
+        if ax is None or i >= b + ROLL_FRAMES:
+            return B
+        t = max(0.0, (i - b) / float(ROLL_FRAMES))
+        t = t * t * (3 - 2 * t)
+        return Matrix.Translation(ball) @ Matrix.Rotation(ang * (1 - t), 4, ax) @ Matrix.Translation(-ball) @ B
+
+    def windows(f0, f1, order):          # two feet: the first half, then the second; one foot: all of it
+        if len(order) == 1:
+            other = "R" if order[0] == "L" else "L"
+            return {order[0]: (f0, f1), other: (f1 + 1, f1 + 1)}
         m = (f0 + f1) // 2
         return {order[0]: (f0, m), order[1]: (m, f1)}
 
-    jobs = []
-    if n_in:
-        jobs.append((0, n_in, windows(0, n_in, first)))
-    if n_out:
-        jobs.append((n - 1 - n_out, n - 1, windows(n - 1 - n_out, n - 1, first[::-1])))
-    for f0, f1, win in jobs:
-        A, B = feet_at(f0), feet_at(f1)
-        for i in range(f0 + 1, f1):
-            apply_pose(out[i])
+    if wins is None:
+        wins = []
+        if n_in:
+            wins.append((0, n_in, first))
+        if n_out:
+            wins.append((n - 1 - n_out, n - 1, first[::-1]))
+    jobs = [(f0, f1, windows(f0, f1, order)) for f0, f1, order in wins]
+
+    def put(i, T):
+        apply_pose(out[i])
+        for s_ in "LR":
+            leg_reach_hinge(s_, T[s_].translation, T[s_].to_3x3().normalized())
+        out[i] = read_pose()
+
+    land = {}
+    hold = None
+    for j, (f0, f1, win) in enumerate(jobs):
+        A0 = feet(out, f0)
+        Bs, Bb = feet(S, f1), balls(S, f1)
+        moves = {}
+        for s_ in "LR":
+            a, b = win[s_]
+            prev = land.get(s_)
+            A = rolled(prev, a) if prev else A0[s_]
+            if b <= f1:                  # this foot steps in this window
+                Bf, ax, ang = flat_of(Bs[s_], Bb[s_])
+                moves[s_] = (a, b, A, Bf, prev)
+                land[s_] = (b, Bf, Bs[s_], Bb[s_], ax, ang)
+            else:
+                moves[s_] = (a, b, A, A, prev)
+        last = min(f1 + 1, n - 1) if j + 1 < len(jobs) else n - 1
+        for i in range(f0 + 1, last):
+            T = {}
             for s_ in "LR":
-                a, b = win[s_]
-                u = 0.0 if i <= a else 1.0 if i >= b else (i - a) / float(b - a)
+                a, b, A, Bf, prev = moves[s_]
+                if i >= b and b <= f1:
+                    T[s_] = rolled(land[s_], i)
+                    continue
+                if i <= a:
+                    T[s_] = rolled(prev, i) if prev else A
+                    continue
+                u = (i - a) / float(b - a)
                 e = u * u * (3 - 2 * u)
-                qa, qb = A[s_].to_quaternion(), B[s_].to_quaternion()
+                qa, qb = A.to_quaternion(), Bf.to_quaternion()
                 if qa.dot(qb) < 0:
                     qb = -qb
-                t = A[s_].translation.lerp(B[s_].translation, e) + Vector((0, 0, h * math.sin(math.pi * u)))
-                leg_reach_hinge(s_, t, qa.slerp(qb, e).to_matrix())
-            out[i] = read_pose()
+                M = qa.slerp(qb, e).to_matrix().to_4x4()
+                M.translation = A.translation.lerp(Bf.translation, e) + Vector((0, 0, h * math.sin(math.pi * u)))
+                T[s_] = M
+            put(i, T)
+        if j + 1 < len(jobs):            # planted until the next step (a heel still coming up goes on)
+            H = feet(out, f1)
+            for i in range(f1 + 1, jobs[j + 1][0] + 1):
+                put(i, {s_: (rolled(land[s_], i) if s_ in land else H[s_]) for s_ in "LR"})
     return out
 
 
@@ -2254,6 +2333,14 @@ COMBAT = ("slash", "thrust", "impact")      # start and end on the guard's frame
 # are fixed (soles on the floor, no foot under it, no tiptoe)
 KEEP_MOTION = ("bash",)
 STARTS_ON_GUARD = COMBAT + ("death", "bash")
+# where the feet step between the guard and the clip's own stance (0-based frames, the first foot
+# first): the window runs from the guard to the first frame the clip's own feet stand still (the
+# strike's lunge step is taken in the same step), and back from the last such frame. Vladimir 18 Dec.
+STEP_WINS = {"slash": [(0, 10, ("R", "L")), (17, 30, ("L", "R"))],
+             "thrust": [(0, 10, ("R", "L")), (16, 30, ("L", "R"))],
+             "impact": [(0, 13, ("L", "R")), (23, 47, ("R", "L"))],
+             # bash: in from the guard, its own lunge step with the left foot and back, out to the guard
+             "bash": [(0, 10, ("R", "L")), (11, 18, ("L",)), (30, 44, ("L",)), (44, 61, ("L", "R"))]}
 GUARD_ENDS = COMBAT + KEEP_MOTION         # first and last frame = the shared guard (bash: its timing kept, only the ends eased in)
 DEATH_FRAMES = 59
 
@@ -2558,12 +2645,13 @@ for name in CLIPS:
         S = depop(S, thresh=38.0, sigma=2.0, rounds=12, skip=tuple(b_ for b_ in S[0] if b_ not in ("RightArm", "LeftArm")))
     if name in COMBAT:
         S = blend_ends(S, P0, start=True, end=True)
+        S = step_ends(S, wins=STEP_WINS[name])     # into and out of the guard: steps, not a slide
         S, prep["post_plant"] = plant_pass(S, cap=False, loop=False, lift=False)
     elif name in KEEP_MOTION:               # Vladimir 18 Dec: ends onto reen_guard_k, the strike and legs untouched
         S = blend_ends(S, P0, n_in=7, n_out=9, start=True, end=True)
         # the feet step (one, then the other) into and out of the guard, not slide; the bash keeps
         # both feet still over frames 1-12 and 45-62, so the steps use that time
-        S = step_ends(S, n_in=10, n_out=17)
+        S = step_ends(S, wins=STEP_WINS["bash"])
         S, prep["post_plant"] = plant_pass(S, cap=False, loop=False, lift=False)
     if name == "run":                       # the faster heel-to-toe roll: no knee/ankle pop over 28 deg a frame
         _legs = set(LEG_B["L"] + LEG_B["R"]) | {"LeftToeBase", "RightToeBase"}

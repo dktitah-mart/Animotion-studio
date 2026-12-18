@@ -15,9 +15,9 @@
    ],
    "foot_slip_mm": {
     "foot_L": 348.7,
-    "foot_R": 371.3
+    "foot_R": 202.3
    },
-   "foot_bone_min_z_mm": 75.8,
+   "foot_bone_min_z_mm": 76.2,
    "loop_bone_gap_mm": null,
    "tip_min_z": 0.769,
    "shield_hand_pushed_mm": 20.7,
@@ -63,8 +63,8 @@
     ],
     "post_plant": {
      "heel_lowered_deg": 0.0,
-     "toe_bent_deg": 60.0,
-     "leg_raised_mm": 37.0,
+     "toe_bent_deg": 52.0,
+     "leg_raised_mm": 2.6,
      "hips_lift_mm": [
       0.0,
       0.0
@@ -117,7 +117,7 @@
    "feet_min_m": -0.015,
    "floor_m": -0.0175,
    "body_min_m": -0.015,
-   "feet_hang_max_m": 0.0048,
+   "feet_hang_max_m": 0.0111,
    "joints_over": {
     "LeftForeArm_d": {
      "frames": 38,
@@ -131,18 +131,22 @@
      "frames": 14,
      "worst_deg": 18.2
     },
+    "LeftFoot": {
+     "frames": 7,
+     "worst_deg": 3.3
+    },
     "RightFoot": {
-     "frames": 42,
-     "worst_deg": 25.5
+     "frames": 38,
+     "worst_deg": 41.7
     },
     "RightLeg": {
-     "frames": 11,
-     "worst_deg": 3.3
+     "frames": 8,
+     "worst_deg": 3.8
     }
    },
    "lint_proxy": {
-    "bones": 5,
-    "warnings": 10,
+    "bones": 6,
+    "warnings": 11,
     "bone_frames": 121
    },
    "gladius_in_body_mm": 3.2,

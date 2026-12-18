@@ -15,9 +15,9 @@
    ],
    "foot_slip_mm": {
     "foot_L": 555.9,
-    "foot_R": 388.7
+    "foot_R": 359.5
    },
-   "foot_bone_min_z_mm": 87.5,
+   "foot_bone_min_z_mm": 91.0,
    "loop_bone_gap_mm": null,
    "tip_min_z": 0.258,
    "shield_hand_pushed_mm": 131.1,
@@ -64,7 +64,7 @@
     "post_plant": {
      "heel_lowered_deg": 0.0,
      "toe_bent_deg": 60.0,
-     "leg_raised_mm": 36.8,
+     "leg_raised_mm": 8.5,
      "hips_lift_mm": [
       0.0,
       0.0
@@ -79,7 +79,7 @@
   "game": {
    "body_mm": {
     "1": 0.0,
-    "7": 0.02,
+    "7": 0.01,
     "15": 0.02,
     "23": 0.02,
     "31": 0.0
@@ -111,13 +111,13 @@
    "max_jump_deg": {
     "RightArm": 34.4,
     "LeftArm": 31.9,
-    "LeftForeArm_d": 25.8,
-    "RightHand_d": 25.6
+    "RightLeg": 27.0,
+    "LeftForeArm_d": 25.8
    },
    "feet_min_m": -0.015,
    "floor_m": -0.0175,
    "body_min_m": -0.015,
-   "feet_hang_max_m": 0.0036,
+   "feet_hang_max_m": 0.007,
    "joints_over": {
     "LeftForeArm_d": {
      "frames": 24,
@@ -132,26 +132,30 @@
      "worst_deg": 18.2
     },
     "RightFoot": {
-     "frames": 25,
-     "worst_deg": 26.3
+     "frames": 28,
+     "worst_deg": 44.2
     },
     "RightLeg": {
-     "frames": 4,
-     "worst_deg": 4.8
+     "frames": 5,
+     "worst_deg": 5.5
     },
     "RightUpLeg": {
-     "frames": 13,
-     "worst_deg": 17.4
+     "frames": 10,
+     "worst_deg": 17.9
     },
     "LeftHand_d": {
      "frames": 5,
      "worst_deg": 16.3
+    },
+    "LeftFoot": {
+     "frames": 3,
+     "worst_deg": 8.7
     }
    },
    "lint_proxy": {
-    "bones": 7,
-    "warnings": 12,
-    "bone_frames": 114
+    "bones": 8,
+    "warnings": 14,
+    "bone_frames": 118
    },
    "gladius_in_body_mm": 3.5,
    "gladius_in_body_frames": 0,

@@ -63,8 +63,8 @@
     ],
     "post_plant": {
      "heel_lowered_deg": 0.0,
-     "toe_bent_deg": 12.0,
-     "leg_raised_mm": 0.0,
+     "toe_bent_deg": 56.0,
+     "leg_raised_mm": 3.3,
      "hips_lift_mm": [
       0.0,
       0.0
@@ -110,8 +110,8 @@
    "rest_sole_m": -0.0175,
    "max_jump_deg": {
     "LeftArm": 27.4,
-    "RightLeg": 21.8,
     "LeftShoulder": 20.4,
+    "RightLeg": 18.1,
     "LeftHand_d": 17.5
    },
    "feet_min_m": -0.015,
@@ -132,18 +132,18 @@
      "worst_deg": 18.2
     },
     "RightFoot": {
-     "frames": 6,
-     "worst_deg": 5.7
+     "frames": 25,
+     "worst_deg": 20.2
     },
     "RightUpLeg": {
      "frames": 12,
-     "worst_deg": 2.8
+     "worst_deg": 2.9
     }
    },
    "lint_proxy": {
     "bones": 5,
-    "warnings": 11,
-    "bone_frames": 98
+    "warnings": 13,
+    "bone_frames": 117
    },
    "gladius_in_body_mm": 4.0,
    "gladius_in_body_frames": 0,
