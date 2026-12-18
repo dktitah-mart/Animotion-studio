@@ -800,3 +800,5 @@ cascadeur_lite/
 Godot: при экспорте в glTF вместе с арматурой щит выходит дочерним узлом сустава кисти (`scutum <- CL_grip_scutum <- LeftHand`), Godot импортирует такое как `BoneAttachment3D`. Для толпы на VAT щит по-прежнему рисует `vat_prop` по сокету `LeftHand`; если клип экспортирован после захвата с `follow="object"`, в него попадает доворот запястья, и щит в игре качается так же, как в Blender.
 
 Ещё в 0.36: в `core/gait.py` и `core/secondary.py` влит патч из `hastatus_anim_pack` (походный шаг `walk(shield_carry="side")`, боковой разворот щита и весовая пружина хвата); прежние режимы не меняются. Проверка: `tests/blender_036.py` (марш гастата на `hastatus_anim_pack/clips_glb/body_vat_safe.glb`, заглушка скутума); на настоящих `prop_02_LOD0.glb` и `prop_01_LOD0.glb` из `hastatus_anim_pack/props/` хват проверен скриптами пака.
+
+Исправлено: в Blender 4.4 / 4.5 `api.grab` (с `attach="parent"`) падал на `anim_utils.action_ensure_channelbag_for_slot`, которой там ещё нет (она появилась в 5.0). Теперь `_bag` берёт `action_get_channelbag_for_slot` и при необходимости создаёт слой, полосу и channelbag сам.

@@ -1068,7 +1068,17 @@ def _bag(ob):
     act = ad.action
     if hasattr(act, "layers"):
         from bpy_extras import anim_utils
-        return anim_utils.action_ensure_channelbag_for_slot(act, ad.action_slot)
+        if hasattr(anim_utils, "action_ensure_channelbag_for_slot"):     # Blender 5.0+
+            return anim_utils.action_ensure_channelbag_for_slot(act, ad.action_slot)
+        bag = anim_utils.action_get_channelbag_for_slot(act, ad.action_slot)   # 4.4 / 4.5
+        if bag is None:
+            if not act.layers:
+                act.layers.new("Layer")
+            lay = act.layers[0]
+            if not lay.strips:
+                lay.strips.new(type="KEYFRAME")
+            bag = lay.strips[0].channelbag(ad.action_slot, ensure=True)
+        return bag
     return act
 
 

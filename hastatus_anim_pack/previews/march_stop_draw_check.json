@@ -1,0 +1,1852 @@
+{
+ "summary": {
+  "frames": [
+   1,
+   157
+  ],
+  "halt": 83,
+  "grip": 88,
+  "clear": 102,
+  "guard": 118,
+  "scutum_gap_mm_max": 0.004,
+  "gladius_gap_mm_max": 0.002,
+  "off_scabbard_mm_max": 0.012,
+  "sword_off_keyed_deg_max": 0.0,
+  "scutum_off_keyed_deg_max": 5.6,
+  "wrist_bend_max": [
+   36.4,
+   44.3
+  ],
+  "blade_body_frames": [],
+  "blade_scutum_frames": [],
+  "guard_blade_dir": [
+   -0.1,
+   -0.974,
+   0.201
+  ],
+  "scabbard": {
+   "mouth_z": 0.977,
+   "grip_mid_z": 1.084,
+   "belt_z": [
+    1.029,
+    1.091
+   ],
+   "hip_joint_z": 0.878,
+   "hilt_forward_deg": 11.4,
+   "length_m": 0.447
+  },
+  "gladius": {
+   "blade_m": 0.435
+  },
+  "gladius_grab": {
+   "object": "Gladius",
+   "bone": "RightHand",
+   "socket": "",
+   "attach": "bake",
+   "follow": "object",
+   "frames": [
+    88,
+    157
+   ],
+   "grip_local": {
+    "p": [
+     -0.01901,
+     0.08175,
+     0.02809
+    ],
+    "q_prop": [
+     0.517455,
+     -0.093539,
+     -0.642105,
+     0.557846
+    ],
+    "prop_origin": [
+     0.05496,
+     0.14136,
+     0.01289
+    ]
+   },
+   "fist_err_mm": 0.002,
+   "wrist_deg_max": 0.0,
+   "wrist_clamped": []
+  },
+  "scutum_grab": {
+   "object": "Scutum",
+   "bone": "LeftHand",
+   "socket": "CL_grip_Scutum",
+   "attach": "parent",
+   "follow": "object",
+   "frames": [
+    1,
+    157
+   ],
+   "grip_local": {
+    "p": [
+     0.02082,
+     0.08181,
+     0.02662
+    ],
+    "q_prop": [
+     0.658249,
+     0.731317,
+     -0.175763,
+     -0.031489
+    ],
+    "prop_origin": [
+     0.02082,
+     0.08181,
+     0.02662
+    ]
+   },
+   "fist_err_mm": 0.004,
+   "wrist_deg_max": 22.56,
+   "wrist_clamped": []
+  }
+ },
+ "frames": [
+  {
+   "frame": 1,
+   "wrist_bend_L": 5.8,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 2,
+   "wrist_bend_L": 6.3,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 3,
+   "wrist_bend_L": 6.4,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 4,
+   "wrist_bend_L": 6.2,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 5,
+   "wrist_bend_L": 5.8,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 6,
+   "wrist_bend_L": 5.5,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 7,
+   "wrist_bend_L": 5.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 8,
+   "wrist_bend_L": 6.5,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 9,
+   "wrist_bend_L": 8.0,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 10,
+   "wrist_bend_L": 9.9,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 11,
+   "wrist_bend_L": 11.9,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 12,
+   "wrist_bend_L": 13.7,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 13,
+   "wrist_bend_L": 15.2,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 14,
+   "wrist_bend_L": 16.4,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 15,
+   "wrist_bend_L": 17.2,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 16,
+   "wrist_bend_L": 17.7,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 17,
+   "wrist_bend_L": 17.9,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 18,
+   "wrist_bend_L": 17.7,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 19,
+   "wrist_bend_L": 17.2,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 20,
+   "wrist_bend_L": 16.3,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 21,
+   "wrist_bend_L": 15.1,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 22,
+   "wrist_bend_L": 13.7,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 23,
+   "wrist_bend_L": 12.2,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 24,
+   "wrist_bend_L": 10.7,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 25,
+   "wrist_bend_L": 9.1,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 26,
+   "wrist_bend_L": 7.4,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 27,
+   "wrist_bend_L": 5.8,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 28,
+   "wrist_bend_L": 5.0,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 29,
+   "wrist_bend_L": 5.1,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 30,
+   "wrist_bend_L": 5.8,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 31,
+   "wrist_bend_L": 6.3,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 32,
+   "wrist_bend_L": 6.4,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 33,
+   "wrist_bend_L": 6.2,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 34,
+   "wrist_bend_L": 5.8,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 35,
+   "wrist_bend_L": 5.5,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 36,
+   "wrist_bend_L": 5.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 37,
+   "wrist_bend_L": 6.5,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 38,
+   "wrist_bend_L": 8.0,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 39,
+   "wrist_bend_L": 9.9,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 40,
+   "wrist_bend_L": 11.4,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 41,
+   "wrist_bend_L": 12.8,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 42,
+   "wrist_bend_L": 14.0,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 43,
+   "wrist_bend_L": 14.8,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 44,
+   "wrist_bend_L": 15.3,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 45,
+   "wrist_bend_L": 15.4,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 46,
+   "wrist_bend_L": 15.0,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 47,
+   "wrist_bend_L": 14.3,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 48,
+   "wrist_bend_L": 13.5,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 49,
+   "wrist_bend_L": 12.7,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 50,
+   "wrist_bend_L": 11.9,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 51,
+   "wrist_bend_L": 11.2,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 52,
+   "wrist_bend_L": 10.5,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 53,
+   "wrist_bend_L": 10.0,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 54,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 55,
+   "wrist_bend_L": 9.3,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 56,
+   "wrist_bend_L": 9.1,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 57,
+   "wrist_bend_L": 9.0,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 58,
+   "wrist_bend_L": 9.0,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 59,
+   "wrist_bend_L": 9.1,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 60,
+   "wrist_bend_L": 9.2,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 61,
+   "wrist_bend_L": 9.4,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 62,
+   "wrist_bend_L": 9.5,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 63,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 64,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 65,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 66,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 67,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 68,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 69,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 70,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 71,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 72,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 73,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 74,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 75,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 76,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 77,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 5.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 78,
+   "wrist_bend_L": 9.5,
+   "wrist_bend_R": 5.6,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 79,
+   "wrist_bend_L": 9.4,
+   "wrist_bend_R": 5.1,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 80,
+   "wrist_bend_L": 9.4,
+   "wrist_bend_R": 4.2,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 81,
+   "wrist_bend_L": 9.6,
+   "wrist_bend_R": 3.0,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 82,
+   "wrist_bend_L": 10.1,
+   "wrist_bend_R": 6.3,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 83,
+   "wrist_bend_L": 11.2,
+   "wrist_bend_R": 12.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 84,
+   "wrist_bend_L": 15.0,
+   "wrist_bend_R": 18.3,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 85,
+   "wrist_bend_L": 20.9,
+   "wrist_bend_R": 21.6,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 86,
+   "wrist_bend_L": 26.6,
+   "wrist_bend_R": 23.3,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 87,
+   "wrist_bend_L": 31.3,
+   "wrist_bend_R": 24.0,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6
+  },
+  {
+   "frame": 88,
+   "wrist_bend_L": 34.6,
+   "wrist_bend_R": 24.2,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.002,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.177,
+    0.195,
+    -0.965
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.012
+  },
+  {
+   "frame": 89,
+   "wrist_bend_L": 36.2,
+   "wrist_bend_R": 28.1,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.148,
+    0.294,
+    -0.944
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.006
+  },
+  {
+   "frame": 90,
+   "wrist_bend_L": 36.4,
+   "wrist_bend_R": 37.0,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.118,
+    0.389,
+    -0.914
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.005
+  },
+  {
+   "frame": 91,
+   "wrist_bend_L": 35.8,
+   "wrist_bend_R": 43.6,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.089,
+    0.473,
+    -0.877
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.004
+  },
+  {
+   "frame": 92,
+   "wrist_bend_L": 34.8,
+   "wrist_bend_R": 38.7,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.064,
+    0.542,
+    -0.838
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.006
+  },
+  {
+   "frame": 93,
+   "wrist_bend_L": 33.5,
+   "wrist_bend_R": 27.5,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.043,
+    0.594,
+    -0.803
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.012
+  },
+  {
+   "frame": 94,
+   "wrist_bend_L": 32.2,
+   "wrist_bend_R": 20.6,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.029,
+    0.629,
+    -0.777
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.008
+  },
+  {
+   "frame": 95,
+   "wrist_bend_L": 31.3,
+   "wrist_bend_R": 21.0,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.021,
+    0.647,
+    -0.762
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.011
+  },
+  {
+   "frame": 96,
+   "wrist_bend_L": 30.6,
+   "wrist_bend_R": 25.0,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.019,
+    0.651,
+    -0.759
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.007
+  },
+  {
+   "frame": 97,
+   "wrist_bend_L": 30.1,
+   "wrist_bend_R": 29.7,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.019,
+    0.651,
+    -0.759
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.006
+  },
+  {
+   "frame": 98,
+   "wrist_bend_L": 30.0,
+   "wrist_bend_R": 34.2,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.019,
+    0.651,
+    -0.759
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.005
+  },
+  {
+   "frame": 99,
+   "wrist_bend_L": 29.9,
+   "wrist_bend_R": 38.2,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.019,
+    0.651,
+    -0.759
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.002
+  },
+  {
+   "frame": 100,
+   "wrist_bend_L": 30.0,
+   "wrist_bend_R": 41.4,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.019,
+    0.651,
+    -0.759
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.005
+  },
+  {
+   "frame": 101,
+   "wrist_bend_L": 30.2,
+   "wrist_bend_R": 43.5,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.019,
+    0.651,
+    -0.759
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.01
+  },
+  {
+   "frame": 102,
+   "wrist_bend_L": 30.3,
+   "wrist_bend_R": 44.2,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.019,
+    0.651,
+    -0.759
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0,
+   "off_scabbard_mm": 0.006
+  },
+  {
+   "frame": 103,
+   "wrist_bend_L": 30.4,
+   "wrist_bend_R": 44.3,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.019,
+    0.651,
+    -0.759
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 104,
+   "wrist_bend_L": 30.5,
+   "wrist_bend_R": 42.9,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.022,
+    0.648,
+    -0.761
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 105,
+   "wrist_bend_L": 30.6,
+   "wrist_bend_R": 38.7,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.045,
+    0.625,
+    -0.78
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 106,
+   "wrist_bend_L": 30.8,
+   "wrist_bend_R": 30.6,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.122,
+    0.532,
+    -0.838
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 107,
+   "wrist_bend_L": 30.9,
+   "wrist_bend_R": 19.3,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.25,
+    0.283,
+    -0.926
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 108,
+   "wrist_bend_L": 31.0,
+   "wrist_bend_R": 11.0,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.315,
+    -0.153,
+    -0.937
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 109,
+   "wrist_bend_L": 31.1,
+   "wrist_bend_R": 12.0,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.207,
+    -0.571,
+    -0.795
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 110,
+   "wrist_bend_L": 31.1,
+   "wrist_bend_R": 13.5,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.723,
+    -0.683
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 111,
+   "wrist_bend_L": 31.2,
+   "wrist_bend_R": 10.6,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.159,
+    -0.795,
+    -0.585
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 112,
+   "wrist_bend_L": 31.2,
+   "wrist_bend_R": 16.8,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.223,
+    -0.915,
+    -0.337
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 113,
+   "wrist_bend_L": 31.2,
+   "wrist_bend_R": 26.5,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.204,
+    -0.976,
+    -0.07
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 114,
+   "wrist_bend_L": 31.2,
+   "wrist_bend_R": 29.9,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.149,
+    -0.983,
+    0.103
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 115,
+   "wrist_bend_L": 31.2,
+   "wrist_bend_R": 29.2,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.113,
+    -0.978,
+    0.178
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 116,
+   "wrist_bend_L": 31.2,
+   "wrist_bend_R": 28.0,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.102,
+    -0.975,
+    0.198
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 117,
+   "wrist_bend_L": 31.1,
+   "wrist_bend_R": 27.5,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 118,
+   "wrist_bend_L": 31.0,
+   "wrist_bend_R": 27.6,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 119,
+   "wrist_bend_L": 31.0,
+   "wrist_bend_R": 27.7,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 120,
+   "wrist_bend_L": 30.9,
+   "wrist_bend_R": 27.9,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 121,
+   "wrist_bend_L": 30.8,
+   "wrist_bend_R": 28.1,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 122,
+   "wrist_bend_L": 30.6,
+   "wrist_bend_R": 28.4,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 123,
+   "wrist_bend_L": 30.5,
+   "wrist_bend_R": 28.6,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 124,
+   "wrist_bend_L": 30.4,
+   "wrist_bend_R": 28.9,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 125,
+   "wrist_bend_L": 30.3,
+   "wrist_bend_R": 29.1,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 126,
+   "wrist_bend_L": 30.1,
+   "wrist_bend_R": 29.4,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 127,
+   "wrist_bend_L": 30.0,
+   "wrist_bend_R": 29.6,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 128,
+   "wrist_bend_L": 29.9,
+   "wrist_bend_R": 29.9,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 129,
+   "wrist_bend_L": 29.8,
+   "wrist_bend_R": 30.1,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 130,
+   "wrist_bend_L": 29.7,
+   "wrist_bend_R": 30.3,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 131,
+   "wrist_bend_L": 29.6,
+   "wrist_bend_R": 30.5,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 132,
+   "wrist_bend_L": 29.5,
+   "wrist_bend_R": 30.7,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 133,
+   "wrist_bend_L": 29.4,
+   "wrist_bend_R": 30.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 134,
+   "wrist_bend_L": 29.3,
+   "wrist_bend_R": 30.9,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 135,
+   "wrist_bend_L": 29.2,
+   "wrist_bend_R": 31.0,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 136,
+   "wrist_bend_L": 29.2,
+   "wrist_bend_R": 31.1,
+   "scutum_gap_mm": 0.004,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 137,
+   "wrist_bend_L": 29.1,
+   "wrist_bend_R": 31.1,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 138,
+   "wrist_bend_L": 29.1,
+   "wrist_bend_R": 31.1,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 139,
+   "wrist_bend_L": 29.1,
+   "wrist_bend_R": 31.1,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 140,
+   "wrist_bend_L": 29.1,
+   "wrist_bend_R": 31.1,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 141,
+   "wrist_bend_L": 29.1,
+   "wrist_bend_R": 31.0,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 142,
+   "wrist_bend_L": 29.1,
+   "wrist_bend_R": 31.0,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 143,
+   "wrist_bend_L": 29.1,
+   "wrist_bend_R": 30.9,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 144,
+   "wrist_bend_L": 29.1,
+   "wrist_bend_R": 30.8,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 145,
+   "wrist_bend_L": 29.1,
+   "wrist_bend_R": 30.7,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 146,
+   "wrist_bend_L": 29.1,
+   "wrist_bend_R": 30.6,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 147,
+   "wrist_bend_L": 29.2,
+   "wrist_bend_R": 30.5,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 148,
+   "wrist_bend_L": 29.2,
+   "wrist_bend_R": 30.5,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 149,
+   "wrist_bend_L": 29.2,
+   "wrist_bend_R": 30.4,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 150,
+   "wrist_bend_L": 29.3,
+   "wrist_bend_R": 30.3,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 151,
+   "wrist_bend_L": 29.3,
+   "wrist_bend_R": 30.3,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 152,
+   "wrist_bend_L": 29.3,
+   "wrist_bend_R": 30.2,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 153,
+   "wrist_bend_L": 29.3,
+   "wrist_bend_R": 30.2,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 154,
+   "wrist_bend_L": 29.3,
+   "wrist_bend_R": 30.2,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 155,
+   "wrist_bend_L": 29.4,
+   "wrist_bend_R": 30.2,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 156,
+   "wrist_bend_L": 29.4,
+   "wrist_bend_R": 30.2,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.001,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  },
+  {
+   "frame": 157,
+   "wrist_bend_L": 29.4,
+   "wrist_bend_R": 30.3,
+   "scutum_gap_mm": 0.003,
+   "scutum_off_keyed_deg": 5.6,
+   "gladius_gap_mm": 0.002,
+   "sword_off_keyed_deg": 0.0,
+   "blade_dir": [
+    -0.1,
+    -0.974,
+    0.201
+   ],
+   "blade_x_body": 0,
+   "blade_x_scutum": 0
+  }
+ ]
+}
