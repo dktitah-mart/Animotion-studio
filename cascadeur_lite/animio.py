@@ -1054,6 +1054,25 @@ def import_anim(context, arm, m, doc, frames="keys", write_contacts=True,
                         worst[e] = (d, f)
             lifted = sorted(lift_at.items())
     solver.BEND_MEM = None
+    # 0.38: a loop's last key is its first: the bones take the first frame's values exactly
+    # (the solver carries a little from frame to frame, 0.02-0.05 mm at a knee)
+    if doc.get("loop") and len(todo) > 1:
+        (fa, ka), (fb, kb) = todo[0], todo[-1]
+        if ka.get("p") == kb.get("p") and ka.get("q") == kb.get("q") and ka.get("pole") == kb.get("pole"):
+            for fc in _fcurves(arm.animation_data):
+                v = None
+                for kp in fc.keyframe_points:
+                    if abs(kp.co.x - fa) < 1e-3:
+                        v = kp.co.y
+                if v is None:
+                    continue
+                for kp in fc.keyframe_points:
+                    if abs(kp.co.x - fb) < 1e-3:
+                        dv = v - kp.co.y
+                        kp.co.y = v
+                        kp.handle_left.y += dv
+                        kp.handle_right.y += dv
+                fc.update()
     _CLAV_REACH = 0.0
     _TOE_ROLL = False
     _SPINE_REST = None

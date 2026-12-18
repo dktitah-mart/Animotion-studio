@@ -493,6 +493,7 @@ def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, impor
     k0, so, al = _arm_fit(arm, m)
     if "foot" not in kw:            # 0.24: the rig's own foot, so its toe does not slide
         kw["foot"] = _foot_fit(arm, m, k0)
+    _run_speed(kw, k0)
     if kw.get("stairs"):            # the stairs are real-world sizes: plan them in template units
         kw["stair_rise"] = kw.get("stair_rise", 0.17) / k0
         kw["stair_tread"] = kw.get("stair_tread", 0.29) / k0
@@ -554,7 +555,7 @@ def walk(armature=None, in_place=True, cycles=1, cycle_s=1.1, step_m=0.62, impor
 
 
 def walk_transition(armature=None, kind="start", angle=90.0, in_place=True, import_anim=True,
-                    overlap=0.0, props=False, prop_objects=None, **kw):
+                    overlap=0.0, props=False, prop_objects=None, fist=None, **kw):
     """0.22: a gait transition fitted to this rig (core/transitions.py): kind "start" (from
     standing into the walk: weight shift onto the right leg, then three steps), "stop" (two
     steps, feet together, pelvis settles), "turn" (angle degrees, + = left: head first, chest
@@ -562,7 +563,9 @@ def walk_transition(armature=None, kind="start", angle=90.0, in_place=True, impo
     speed, load, ...) are the same as api.walk's, and the transition joins that walk at its
     first frame: start ends on it, stop begins on it, turn begins and ends on it.
     in_place=True: doc["root"] holds [x, y, yaw_deg] per key for the root motion (scaled to
-    this rig); False: the world path. Walking gaits only (no jog yet).
+    this rig); False: the world path. 0.38: kind "change" with to={"gait": ...} goes from this
+    gait to that one (halves=4 half cycles); turns work on combat_run and charge too (they
+    keep turn_radius metres and bank into it); a run's start and stop: api.locomotion.
     Returns {"doc", "note", "import"}."""
     from .core import transitions
     arm = _armature(armature)
@@ -572,23 +575,117 @@ def walk_transition(armature=None, kind="start", angle=90.0, in_place=True, impo
         kw["foot"] = _foot_fit(arm, m, k0)
     kw.setdefault("cycle_s", 1.1)
     kw.setdefault("step_m", 0.62)
+    _run_speed(kw, k0)
+    if kw.get("to"):
+        kw["to"] = _run_speed(dict(kw["to"]), k0)
+    if kind == "turn":
+        kw["turn_radius"] = float(kw.get("turn_radius", 4.0)) / k0
     doc = transitions.make_transition(kind, angle=angle, fps=bpy.context.scene.render.fps,
                                       in_place=in_place, arm_length=al, shoulder_offset=so, **kw)
-    root = doc["root"]
-    doc = aj.scale_doc(doc, k0)
-    doc["root"] = [[round(x * k0, 4), round(y * k0, 4), yaw] for x, y, yaw in root]
-    doc["transition"]["speed_mps"] = round(doc["transition"]["speed_mps"] * k0, 4)
-    doc["transition"]["step_lengths_m"] = [round(v * k0, 3) for v in doc["transition"]["step_lengths_m"]]
-    if doc["transition"].get("foot"):
-        doc["transition"]["foot"] = [round(v * k0, 4) for v in doc["transition"]["foot"]]
+    doc = _fit_transition_doc(doc, k0)
+    if "bank_deg" in doc["transition"]:
+        v_, r_ = doc["transition"]["speed_mps"], doc["transition"]["turn_radius_m"]
+        doc["transition"]["bank_deg"] = round(math.degrees(math.atan(v_ * v_ / (9.81 * r_))), 1)
     _secondary(doc, overlap, props, kw.get("load"))
     out = {"doc": doc, "note": doc.get("note")}
     if import_anim:
         bpy.context.scene.frame_end = max(bpy.context.scene.frame_end, doc["frame_range"][1])
         out["import"] = import_json(doc, armature=arm.name, frames="keys")
+        out["fingers"] = _transition_fist(arm, doc, fist)
         if doc.get("props"):
             out["props"] = bake_props(arm.name, doc, prop_objects)
     return out
+
+def _run_speed(kw, k0, gk="gait", vk="speed"):
+    """0.38: an armed run's speed is real m/s on this rig (the template is scaled by k0)."""
+    from .core import gait
+    if kw.get(gk) in gait.RUN_STYLE:
+        lo, hi = gait.RUN_STYLE[kw[gk]]["range"]
+        v_ = float(kw.get(vk) or 0.5 * (lo + hi))
+        if not lo - 1e-6 <= v_ <= hi + 1e-6:
+            raise ValueError(f"{kw[gk]}: speed {lo}-{hi} m/s")
+        kw[vk] = v_ / k0
+    return kw
+
+
+def _transition_fist(arm, doc, fist=None):
+    """0.38: the hands close as the body breaks into a run (0.6, as api.walk's run) and open
+    as it slows to a walk, over the frames of each part of a transition."""
+    parts = doc["transition"].get("parts") or [{"frames": list(doc["frame_range"]),
+                                                 "running": doc["transition"].get("running")}]
+    amt = {}
+    for prt in parts:
+        r0, r1 = prt.get("running") or [False, False]
+        a0 = fist if fist is not None else (0.6 if r0 else 0.0)
+        a1 = fist if fist is not None else (0.6 if r1 else 0.0)
+        f0, f1 = prt["frames"]
+        for f in range(f0, f1 + 1):
+            t = (f - f0) / float(max(1, f1 - f0))
+            amt[f] = a0 + (a1 - a0) * t * t * (3 - 2 * t)
+    if not any(amt.values()):
+        return 0
+    n = 0
+    last = None
+    fs = sorted(amt)
+    for i, f in enumerate(fs):
+        nxt = amt[fs[i + 1]] if i + 1 < len(fs) else None
+        if last is None or abs(amt[f] - last) > 1e-4 or nxt is None or abs(nxt - amt[f]) > 1e-4:
+            n = hand_curl(arm.name, amt[f], frames=(f,))
+            last = amt[f]
+    doc["transition"]["fist"] = [round(amt[fs[0]], 3), round(amt[fs[-1]], 3)]
+    return n
+
+
+def _fit_transition_doc(doc, k0):
+    root = doc["root"]
+    doc = aj.scale_doc(doc, k0)
+    doc["root"] = [[round(x * k0, 4), round(y * k0, 4), yaw] for x, y, yaw in root]
+    tr_ = doc["transition"]
+    for nm in ("speed_mps", "speed_end_mps"):
+        if nm in tr_:
+            tr_[nm] = round(tr_[nm] * k0, 4)
+    tr_["step_lengths_m"] = [round(v * k0, 3) for v in tr_.get("step_lengths_m", [])]
+    if tr_.get("foot"):
+        tr_["foot"] = [round(v * k0, 4) for v in tr_["foot"]]
+    if tr_.get("turn_radius_m"):
+        tr_["turn_radius_m"] = round(tr_["turn_radius_m"] * k0, 3)
+    return doc
+
+
+def locomotion(armature=None, frm="stand", to="combat_run", import_anim=True, overlap=0.0,
+               props=False, prop_objects=None, speed_from=None, speed_to=None, fist=None, **kw):
+    """0.38: one in-place clip from one way of moving to another, fitted to this rig
+    (core/transitions.make_locomotion): frm / to = "stand" | "walk" | "brisk" | "jog" |
+    "combat_run" | "charge". stand -> run starts into a brisk walk and runs on from it;
+    run -> stand brakes over two steps with the pelvis low, then stops; walk <-> combat_run and
+    combat_run -> charge change over two steps (halves=4 half cycles). The first frame equals
+    the first gait's api.walk frame 1, the last the second's. kw: the walk settings shared by
+    every part (load, shield_carry, weapon_carry, arms, ...). doc["root"]: [x, y, yaw_deg]
+    per key; doc["transition"]["parts"]: the frames of each part. Returns {"doc", "note", "import"}."""
+    from .core import transitions
+    arm = _armature(armature)
+    m = _map(arm)
+    k0, so, al = _arm_fit(arm, m)
+    if "foot" not in kw:
+        kw["foot"] = _foot_fit(arm, m, k0)
+    kw.setdefault("cycle_s", 1.1)
+    kw.setdefault("step_m", 0.62)
+    sp = {"a": frm, "va": speed_from, "b": to, "vb": speed_to}
+    _run_speed(sp, k0, "a", "va")
+    _run_speed(sp, k0, "b", "vb")
+    doc = transitions.make_locomotion(frm, to, fps=bpy.context.scene.render.fps, speed_from=sp["va"],
+                                      speed_to=sp["vb"], arm_length=al, shoulder_offset=so, **kw)
+    doc = _fit_transition_doc(doc, k0)
+    _secondary(doc, overlap, props, kw.get("load"))
+    out = {"doc": doc, "note": doc.get("note")}
+    if import_anim:
+        bpy.context.scene.frame_end = max(bpy.context.scene.frame_end, doc["frame_range"][1])
+        out["import"] = import_json(doc, armature=arm.name, frames="keys")
+        out["fingers"] = _transition_fist(arm, doc, fist)
+        if doc.get("props"):
+            out["props"] = bake_props(arm.name, doc, prop_objects)
+    return out
+
 
 def _secondary(doc, overlap, props, kit):
     from .core import secondary

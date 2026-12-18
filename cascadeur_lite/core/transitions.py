@@ -19,6 +19,13 @@ head looks into the turn about 0.3 s before the body (Patla 1999, Grasso 1996), 
 leads the pelvis, the body leans into the turn by atan(v * yaw rate / g), steps of at most
 about 40 degrees each.
 
+0.38: kind "change" goes from one gait to another (walk -> combat_run, combat_run -> charge,
+combat_run -> brisk with the pelvis lowered while braking, ...) over `halves` half cycles: it
+begins on the first gait's first frame and ends on the second gait's first frame. Turns work
+on runs too: a running turn keeps a radius (turn_radius, metres) and banks by atan(v^2/(g R)).
+Steps are planned the way the joined walk planned them (doc["walk"]["plan"]), so the edges
+equal the styled cycles. make_locomotion() chains them: stand -> run, run -> stand, ...
+
 in_place=True removes the root motion: doc["root"] holds, per key, [x, y, yaw_deg] of the
 root in the world (move and turn the character by it); False keeps the world path.
 """
@@ -114,12 +121,17 @@ class _Cycle:
         return hips, off, pole, q, look
 
 
-def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, **walk_kw):
-    """kind "start" | "stop" | "turn" (angle in degrees, + = left). walk_kw: the walk's own
-    settings (gait, speed, load, cycle_s, step_m, arm_length, shoulder_offset, ...); the
-    transition joins that walk. Returns an anim doc with doc["transition"] and doc["root"]."""
-    if kind not in ("start", "stop", "turn"):
-        raise ValueError("kind: start | stop | turn")
+def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, to=None,
+                    halves=None, turn_radius=4.0, **walk_kw):
+    """kind "start" | "stop" | "turn" (angle in degrees, + = left) | "change" (0.38: to = the
+    walk settings to change into, e.g. {"gait": "combat_run"}; halves = half cycles spent
+    changing, even, 4 by default). walk_kw: the walk's own settings (gait, speed, load,
+    cycle_s, step_m, arm_length, shoulder_offset, ...); the transition joins that walk.
+    Returns an anim doc with doc["transition"] and doc["root"]."""
+    if kind not in ("start", "stop", "turn", "change"):
+        raise ValueError("kind: start | stop | turn | change")
+    if kind == "change" and not to:
+        raise ValueError("kind change needs to={...}: the walk settings to change into")
     walk_kw = {k: v for k, v in walk_kw.items() if k not in ("cycles", "variation", "seed", "in_place")}
     if walk_kw.get("stairs"):
         raise ValueError("transitions on stairs: not yet (slopes work)")
@@ -134,8 +146,10 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
 
     steady = _gait.make_walk(fps=fps, in_place=False, cycles=1, **walk_kw)
     rf = _gait._rig_foot(walk_kw.get("foot"), slope)
-    if steady["walk"].get("running"):
-        raise ValueError("transitions are for walking gaits (walk, brisk); a jog start is not supported yet")
+    running = bool(steady["walk"].get("running"))
+    if running and kind in ("start", "stop"):
+        raise ValueError("a run starts and stops through a walk: use make_locomotion"
+                         " (stand -> brisk -> run, run -> brisk -> stand)")
     C = _Cycle(steady, grade)
     T, v0, n = C.T, C.v, C.n
 
@@ -154,13 +168,22 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
         steady1 = _gait.make_walk(fps=fps, in_place=False, cycles=1, **dict(walk_kw, slope=slope1))
         C1 = _Cycle(steady1, g1["grade"] if g1 else 0.0)
         sp1 = _sp(walk_kw, g1)
+    if kind == "change":
+        # the second gait: the same settings, its own gait and speed
+        kw1 = dict({k: v for k, v in walk_kw.items() if k not in ("gait", "speed")}, **to)
+        steady1 = _gait.make_walk(fps=fps, in_place=False, cycles=1, **kw1)
+        C1 = _Cycle(steady1, grade)
+        sp1 = _sp(kw1, gnd)
+        running = running or bool(steady1["walk"].get("running"))
     blend = C1 is not C
+    # 0.38: the steps are planned as the walk planned them (its style, march, kit)
+    plan, plan1 = steady["walk"]["plan"], steady1["walk"]["plan"]
     # the flat-foot point at a strike, ahead of the root (as gait.make_walk places it)
-    ahead = sp["ahead"] * 2.0 * sp["step_m"] * (0.62 + sp["stance_add"])
-    feet_x = 0.085
-    stance_f = steady["walk"]["duty_factor"]
+    ahead = plan["strike_ahead"]
+    feet_x = plan["feet_x"]
+    stance_f = plan["fk"]["stance"]
     sw_dur = (1 - stance_f) * T                     # swing time
-    toe = {"L": 6.0, "R": -6.0}
+    toe = {"L": plan["toe_out"], "R": -plan["toe_out"]}
     load = walk_kw.get("load")
     e = None
     if load:
@@ -176,12 +199,14 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
             f_["strike_pitch"] *= e["strike_pitch_scale"]
             f_["push_pitch"] += e["push_pitch_add"]
         return f_
-    fk = _fk(sp, stance_f)
+    fk = dict(plan["fk"])
     T1, v1 = T, v0
+    feet_x1, toe1 = feet_x, dict(toe)
     if blend:
         T1, v1 = C1.T, C1.v
-        fk1 = _fk(sp1, steady1["walk"]["duty_factor"])
-        ahead1 = sp1["ahead"] * 2.0 * sp1["step_m"] * (0.62 + sp1["stance_add"])
+        fk1 = dict(plan1["fk"])
+        ahead1 = plan1["strike_ahead"]
+        feet_x1, toe1 = plan1["feet_x"], {"L": plan1["toe_out"], "R": -plan1["toe_out"]}
     h = T / 2.0
     # ---- plan: speed v(t), heading psi(t), strikes [(side, t)], phase anchors
     if kind == "start":
@@ -201,9 +226,37 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
         vfun = lambda t: v0 * (1 - _smooth((t - ta) / (tb - ta)))
         psi_f = lambda t: 0.0
         strikes = [("R", -h), ("L", 0.0), ("R", t1), ("L", t2)]
+    elif kind == "change":
+        H = int(halves or 4)
+        if H < 4 or H % 2:
+            raise ValueError("halves: an even number of half cycles, 4 or more")
+        # the half steps go from the first gait's to the second's, the last one is the second's
+        # the first half step is the first gait's, the last the second's: the swing foot at
+        # either end goes where that gait sends it (a run's foot is in the air at the strike);
+        # between them speed, timing and steps change together, by half steps
+        dur = [0.5 * (T + (T1 - T) * _smooth((i - 0.5) / float(H - 2))) for i in range(H)]
+        # the end lands on a frame (the last frame is the second gait's first): the middle
+        # half steps take up the rounding
+        mid_ = sum(dur[1:-1])
+        want = round(sum(dur) * fps) / float(fps) - dur[0] - dur[-1]
+        dur = [dur[0]] + [x * want / mid_ for x in dur[1:-1]] + [dur[-1]]
+        st_t = [0.0]
+        for x in dur:
+            st_t.append(st_t[-1] + x)
+        t_end = st_t[-1]
+        ta, tb = st_t[1], st_t[-2]
+        _hi = list(range(H + 1))
+        _wch = lambda t: _smooth((float(np.interp(t, st_t, _hi)) - 1.0) / float(H - 2))
+        vfun = lambda t: v0 + (v1 - v0) * _wch(t)
+        psi_f = lambda t: 0.0
+        strikes = [("R", -h)] + [("L" if i % 2 == 0 else "R", st_t[i]) for i in range(H + 1)]
     else:
         th = float(angle)
         H = max(2, int(math.ceil(abs(th) / 40.0)))   # half cycles spent turning
+        if running:
+            # 0.38: a run turns on a radius (the bank follows from it: atan(v^2 / (g R)))
+            arc = float(turn_radius) * math.radians(abs(th))
+            H = max(2, int(math.ceil(1.5 * arc / v0 / h)))
         H += 1                                       # then half a cycle straight
         if H % 2:
             H += 1                                   # end on a left heel strike
@@ -222,17 +275,26 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
                               * (1.0 - 0.12 * math.sin(math.pi * min(1.0, max(0.0, (t - ta) / (tb - ta))))))
         psi_f = lambda t: th * _smooth((t - ta) / (tb - ta))
         strikes = [("R", -h)] + [("L" if i % 2 == 0 else "R", st_t[i]) for i in range(H + 1)]
+    if running and kind in ("change", "turn"):
+        # a run is in the air at the left strike: the steps after the end are planned too,
+        # so the right foot is where the run has it on the last frame
+        T_e = T1
+        strikes += [("R", t_end + 0.5 * T_e), ("L", t_end + T_e)]
     wb = (lambda t: _smooth((t - ta) / (tb - ta))) if blend else (lambda t: 0.0)
+    if kind == "change":
+        wb = _wch
 
     def fk_at(t):
         if not blend:
             return fk
         w_ = wb(t)
-        return {k: fk[k] + (fk1[k] - fk[k]) * w_ for k in fk}
+        return {k: (fk1[k] if w_ >= 0.5 else fk[k]) if isinstance(fk[k], bool)
+                else fk[k] + (fk1[k] - fk[k]) * w_ for k in fk}
     # ---- integrate the root
     dt = 1.0 / (4 * fps)
     t_lo = min(min(t for _, t in strikes), 0.0) - T
-    ts = np.arange(t_lo, t_end + 1.0 + dt, dt)
+    t_hi = max(max(t for _, t in strikes), t_end) + 1.0
+    ts = np.arange(t_lo, t_hi + dt, dt)
     vs = np.array([v0 if (kind != "start" and t < 0) else (0.0 if t < 0 else vfun(t)) for t in ts])
     ps = np.array([psi_f(max(t, 0.0)) for t in ts])
     dirs = np.stack([np.sin(np.radians(ps)), -np.cos(np.radians(ps))], 1)
@@ -257,9 +319,13 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
             sc = vel(t) / (v0 + (v1 - v0) * wb(t))
             ah_ = ahead + (ahead1 - ahead) * wb(t)
         R = _rz(a_)
-        loc = np.array([sgn * feet_x, -ah_ * sc, 0.0])
+        fx_, to_ = feet_x, toe[s]
+        if blend:
+            fx_ = feet_x + (feet_x1 - feet_x) * wb(t)
+            to_ = toe[s] + (toe1[s] - toe[s]) * wb(t)
+        loc = np.array([sgn * fx_, -ah_ * sc, 0.0])
         pos = np.array([r[0], r[1], 0.0]) + R @ loc
-        steps[s].append([t, None, pos, a_ + toe[s]])
+        steps[s].append([t, None, pos, a_ + to_])
     if kind == "stop":
         # the closing step lands beside the other foot
         Rl = steps["R"][-1]
@@ -351,6 +417,9 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
             pole = {k: pole[k] + (pole1[k] - pole[k]) * w_ for k in pole}
             q = {k: _nlerp(q[k], q1[k], w_) for k in q}
             look = look + (look1 - look) * w_
+        if kind == "change" and v1 < v0:
+            # braking: the pelvis sinks while the legs take the speed out (0.38)
+            hp = hp + np.array([0.0, 0.0, -0.035 * math.sin(math.pi * wb(t))])
         apa = 0.0
         if kind == "start":
             apa = -0.032 * math.sin(math.pi * min(1.0, t / (t_apa + 0.25)))   # onto the right leg
@@ -381,7 +450,7 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
             ankle = rf(p, R) if rf else p + R @ np.array([0, 0, _gait.ANKLE])
             d = ankle - hj
             horiz = math.hypot(d[0], d[1])
-            L = 0.9 * sp.get("reach", _gait.REACH)
+            L = 0.9 * (plan["reach"] + (plan1["reach"] - plan["reach"]) * wb(t))
             if on or p[2] < zg(p[0], p[1]) + _gait.SOLE + 0.03:
                 z = min(z, ankle[2] + math.sqrt(max(L * L - horiz * horiz, 0.0)))
         hz.append(z)
@@ -397,9 +466,9 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
     # (on a slope: over the ground under the root there)
     z_walk = float(steady["keys"][0]["p"]["hips"][2])
     z_walk1 = float(steady1["keys"][0]["p"]["hips"][2])
-    joins = {"start": [len(hz) - 1], "stop": [0], "turn": [0, len(hz) - 1]}[kind]
+    joins = {"start": [len(hz) - 1], "stop": [0], "turn": [0, len(hz) - 1], "change": [0, len(hz) - 1]}[kind]
     for j in joins:
-        zw = (z_walk1 if j == len(hz) - 1 and kind == "turn" else z_walk) + zg(*raw[j][2])
+        zw = (z_walk1 if j == len(hz) - 1 and kind in ("turn", "change") else z_walk) + zg(*raw[j][2])
         for i in range(len(hz)):
             w = 1.0 - _smooth(abs(i - j) / 8.0)
             hz[i] = hz[i] * (1 - w) + zw * w
@@ -442,11 +511,15 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
             qq["foot_" + s] = _quat(R)
             if on:
                 on_frames[s].append(f)
-            hj = hips + Rp @ np.array([0.1 if s == "L" else -0.1, 0, 0])
+            # 0.38: the knee pole as the walk sets it (from the hip joint, along the foot,
+            # out a little on the march), so the transition's ends equal the walk's frames
+            Mh = _qmat(q["hips"])
+            yaw_h = math.degrees(math.atan2(Mh[1, 0], Mh[0, 0]))
+            hj = hips + Rp @ _rz(yaw_h) @ np.array([0.1 if s == "L" else -0.1, 0, 0])
             fwd = R @ np.array([0.0, -1.0, 0.0])
-            fwd[2] = 0.0
-            fwd /= max(1e-9, np.linalg.norm(fwd))
-            poles["leg_" + s] = (hj + fp) / 2 + 0.35 * fwd
+            yaw_f = math.degrees(math.atan2(fwd[0], -fwd[1]))
+            ko = (0.045 if s == "L" else -0.045) if fk_at(t).get("bold") else 0.0
+            poles["leg_" + s] = (hj + fp) / 2 + _rz(yaw_f) @ np.array([ko, -0.36, 0.0])
         lk = Rp @ _rz(lead_h) @ look
         if in_place:
             Ri = _rz(-ps_)
@@ -463,7 +536,9 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
                      "orient": {"head": {"fwd": [round(float(c), 4) for c in lk / np.linalg.norm(lk)],
                                          "up": [0.0, 0.0, 1.0]}}})
     d = aj.new_doc(fps=fps, frame_range=(1, F), leg_length=0.9,
-                   name=name or f"walk_{kind}" + (f"_{int(round(angle))}" if kind == "turn" else ""))
+                   name=name or (f"{steady['walk'].get('gait') or 'walk'}_to_{steady1['walk'].get('gait') or 'walk'}"
+                                 if kind == "change" else
+                                 f"walk_{kind}" + (f"_{int(round(angle))}" if kind == "turn" else "")))
     d["q_space"] = "rest"
     d["keys"] = keys
     d["loop"] = False
@@ -486,7 +561,15 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
                        "joins": steady["note"].split(":")[0], "speed_mps": round(v0, 4),
                        "in_place": bool(in_place), "step_lengths_m": step_len,
                        "seconds": round((F - 1) / float(fps), 3),
-                       "walk_frame_1_at": {"start": F, "stop": 1, "turn": [1, F]}[kind]}
+                       "walk_frame_1_at": {"start": F, "stop": 1, "turn": [1, F], "change": [1, F]}[kind]}
+    d["transition"]["running"] = [bool(steady["walk"].get("running")), bool(steady1["walk"].get("running"))]
+    if kind == "change":
+        d["transition"]["joins_end"] = steady1["note"].split(":")[0]
+        d["transition"]["speed_end_mps"] = round(v1, 4)
+        d["transition"]["halves"] = H
+    if kind == "turn" and running:
+        d["transition"]["turn_radius_m"] = float(turn_radius)
+        d["transition"]["bank_deg"] = round(math.degrees(math.atan(v0 * v0 / (G * float(turn_radius)))), 1)
     if steady.get("load"):
         d["load"] = steady["load"]
     if rf:
@@ -498,7 +581,8 @@ def make_transition(kind="start", angle=90.0, fps=30, in_place=True, name=None, 
             d["transition"]["joins_end"] = steady1["note"].split(":")[0]
     what = {"start": "start from standing into the walk (the last frame is the walk's first)",
             "stop": "stop from the walk (the first frame is the walk's first), feet together",
-            "turn": f"walking turn of {angle:+.0f} degrees (first and last frames are the walk's first)"}[kind]
+            "turn": f"walking turn of {angle:+.0f} degrees (first and last frames are the walk's first)",
+            "change": "gait change (the first frame is the first gait's first, the last the second's)"}[kind]
     d["note"] = (f"{what}; {len(step_len) + (1 if kind == 'start' else 0)} steps, {(F - 1) / fps:.2f} s, "
                  + ("in place: move the root by doc['root'] [x, y, yaw]" if in_place else "travelling"))
     return d
@@ -514,3 +598,89 @@ def _label(kind, t, steps, f, F):
     if f == F:
         return kind + " end"
     return ""
+
+
+def _runs(walk_kw):
+    return bool(_gait.make_walk(**dict(walk_kw, in_place=False, cycles=1))["walk"]["running"])
+
+
+def make_locomotion(frm="stand", to="combat_run", fps=30, name=None, halves=4, walk_gait="brisk",
+                    speed_from=None, speed_to=None, **walk_kw):
+    """0.38: from one way of moving to another, in place, as one clip: frm / to = "stand" or a
+    gait ("walk", "brisk", "jog", "combat_run", "charge"). A run starts and stops through a
+    walk (walk_gait): stand -> run is a start into it, then the change into the run; run ->
+    stand is braking into it (2 steps, the pelvis low), then its stop. speed_from / speed_to:
+    the speeds of the two gaits (m/s), as make_walk's speed. walk_kw: the rest of the walk
+    settings (load, shield_carry, weapon_carry, arms, ...), the same for every part. The first
+    frame is the first gait's first (or standing), the last the second gait's first (or
+    standing); doc["transition"]["parts"] says which frames each part has."""
+    if frm == to:
+        raise ValueError("frm and to are the same")
+    walk_kw = {k: v for k, v in walk_kw.items() if k not in ("gait", "speed")}
+
+    def g(x, v):
+        return dict(gait=x, **({"speed": v} if v else {}))
+    parts = []
+    if frm == "stand":
+        g1 = g(to, speed_to)
+        if _runs(dict(walk_kw, **g1)):
+            parts += [("start", g(walk_gait, None), None), ("change", g(walk_gait, None), g1)]
+        else:
+            parts += [("start", g1, None)]
+    elif to == "stand":
+        g0 = g(frm, speed_from)
+        if _runs(dict(walk_kw, **g0)):
+            parts += [("change", g0, g(walk_gait, None)), ("stop", g(walk_gait, None), None)]
+        else:
+            parts += [("stop", g0, None)]
+    else:
+        parts += [("change", g(frm, speed_from), g(to, speed_to))]
+    docs = []
+    for kind, a, b in parts:
+        kw = dict(walk_kw, **a)
+        if kind == "change":
+            docs.append(make_transition("change", fps=fps, in_place=True, to=b, halves=halves, **kw))
+        else:
+            docs.append(make_transition(kind, fps=fps, in_place=True, **kw))
+    d = chain(docs, name=name or f"{frm}_to_{to}")
+    d["transition"]["from"], d["transition"]["to"] = frm, to
+    return d
+
+
+def chain(docs, name=None):
+    """0.38: in-place transitions one after another (each begins on the frame the one before
+    ends on): one clip, the root motion composed, the contacts joined."""
+    import copy
+    out = copy.deepcopy(docs[0])
+    keys, root = out["keys"], out["root"]
+    on = {s: set(f for a, b in out["contacts"].get("foot_" + s, []) for f in range(a, b + 1)) for s in "LR"}
+    parts = [{"kind": out["transition"]["kind"], "frames": [1, len(keys)], "joins": out["transition"]["joins"],
+              "running": out["transition"].get("running")}]
+    for d in docs[1:]:
+        off = len(keys) - 1
+        x0, y0, a0 = root[-1]
+        Rb = _rz(a0)
+        for k, r in zip(d["keys"][1:], d["root"][1:]):
+            k = copy.deepcopy(k)
+            k["frame"] = k["frame"] + off
+            keys.append(k)
+            xy = Rb @ np.array([r[0], r[1], 0.0])
+            root.append([round(float(x0 + xy[0]), 4), round(float(y0 + xy[1]), 4), round(float(a0 + r[2]), 3)])
+        for s in "LR":
+            for a, b in d["contacts"].get("foot_" + s, []):
+                on[s].update(f + off for f in range(a, b + 1))
+        parts.append({"kind": d["transition"]["kind"], "frames": [off + 1, len(keys)],
+                      "joins": d["transition"].get("joins_end", d["transition"]["joins"]),
+                      "running": d["transition"].get("running")})
+        if d["transition"].get("step_lengths_m"):
+            out["transition"]["step_lengths_m"] = out["transition"].get("step_lengths_m", []) + d["transition"]["step_lengths_m"]
+    F = len(keys)
+    out["frame_range"] = [1, F]
+    out["contacts"] = {"foot_" + s: _gait._ranges(sorted(on[s])) for s in "LR"}
+    out["transition"].update({"kind": "chain", "parts": parts, "seconds": round((F - 1) / float(out["fps"]), 3),
+                              "walk_frame_1_at": [1, F]})
+    if name:
+        out["name"] = name
+    out["note"] = (" -> ".join(p["kind"] for p in parts) + f"; {(F - 1) / out['fps']:.2f} s, in place: "
+                   "move the root by doc['root'] [x, y, yaw]")
+    return out

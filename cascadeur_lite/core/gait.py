@@ -223,7 +223,8 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
               shoulder_offset=None, arm_swing=17.0, name="walk_free", load=None, body_kg=70.0,
               terrain="road", cycles=1, variation=0.0, seed=0, speed=None, gait=None,
               slope=0.0, stairs=None, stair_rise=0.17, stair_tread=0.29, foot=None, live=None,
-              shield_carry="auto", style=None, midstance_reach=None, shield_side_x=0.225):
+              shield_carry="auto", style=None, midstance_reach=None, shield_side_x=0.225,
+              weapon_carry=None, arms=None):
     """One relaxed gait cycle (left heel strike to the next one), keyed every frame,
     frame N+1 = frame 1. See the module docstring. load: a kit (core.load.KITS name or item
     list); its weight changes posture and timing as core.load.effects() describes.
@@ -246,7 +247,16 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     standing knee gets at mid-stance on a walk, whatever the load. shield_carry = "auto"
     (front, as 0.36) | "side" (along the left thigh, the board parallel to the march,
     shield_side_x metres out from the shoulder) | "front" (35-45 deg in front of the body) |
-    "overhead" (testudo: the left hand holds it over the head, shorter steps)."""
+    "overhead" (testudo: the left hand holds it over the head, shorter steps).
+    0.38: gait="combat_run" (3.4-3.8 m/s, speed= picks one) or "charge" (4.4-5.0 m/s): see
+    RUN_STYLE. On those runs the shield (shield_carry side | front) is pressed to the body and
+    weapon_carry = "gladius_low" | "pilum_ready" | "spear_mid" | "unarmed" keeps the right hand
+    in its lane (RUN_WEAPON); in the charge arms = "shield_ram" (shield forward as a wedge, the
+    sword at the hip) | "weapon_raised" (sword or pilum up over the shoulder)."""
+    if weapon_carry not in (None, "unarmed") and weapon_carry not in RUN_WEAPON:
+        raise ValueError(f"weapon_carry {weapon_carry!r}: gladius_low | pilum_ready | spear_mid | unarmed")
+    if arms not in (None, "shield_ram", "weapon_raised"):
+        raise ValueError(f"arms {arms!r}: shield_ram | weapon_raised")
     if shield_carry not in SHIELD_CARRY:
         raise ValueError(f"shield_carry {shield_carry!r}: one of {SHIELD_CARRY}")
     if style is not None and style not in STYLES and style != "auto":
@@ -265,7 +275,9 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     so = {s: np.asarray((shoulder_offset or SHOULDER_OFFSET)[s], float) for s in "LR"}
     e = _load.effects(load, body_kg)
     carry = "front" if shield_carry == "auto" else shield_carry
-    if style in (None, "auto"):
+    if run:                                  # 0.38: the styles are walking styles
+        style = "neutral"
+    elif style in (None, "auto"):
         style = "soldier_march" if (carry == "side" and e["shield_L"]) else "neutral"
     ST = STYLES[style]
     walking = not run and not gnd
@@ -305,6 +317,14 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         e["trunk_lean_deg"] += ST.get("lean_add", 0.0)
         if "lean_to" in ST:
             e["trunk_lean_deg"] = max(e["trunk_lean_deg"], ST["lean_to"] - sp["lean"])
+    if sp["name"] in RUN_STYLE:
+        # 0.38: an armed run goes at the ordered speed: the kit leans the trunk, it does not
+        # shorten the stride (a unit's run speed is a game number)
+        e = dict(e)
+        e["step_scale"], e["speed_scale"] = 1.0, 1.0
+        # the run's own lean already carries the kit (12-15 deg running, 18-22 charging):
+        # the load adds a quarter of its walking lean, the total stays in the band
+        e["trunk_lean_deg"] *= 0.25
     if carry == "overhead" and e["shield_L"]:
         e = dict(e)
         e["step_scale"] *= 0.8                  # testudo: short, close steps
@@ -314,6 +334,8 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     cycle_s = 2.0 * step_m / (v0 * e["speed_scale"])
     stance_f = e["stance_frac"] + sp["stance_add"]
     lean, side, hfwd = e["trunk_lean_deg"] + sp["lean"], e["side_bend_deg"], e["head_forward_deg"]
+    if sp["name"] in RUN_STYLE:
+        lean = min(max(lean, RUN_STYLE[sp["name"]]["lean_band"][0]), RUN_STYLE[sp["name"]]["lean_band"][1])
     LV = _live.parse(live)                   # 0.28: liveliness sliders (core/live.py)
     # above 1 the swing grows half as fast (the gain on the swing makes a doubled one a windmill)
     ka = LV["arms"] if LV["arms"] <= 1.0 else 1.0 + 0.5 * (LV["arms"] - 1.0)
@@ -331,6 +353,11 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
     n = int(round(cycle_s * fps))
     T = n / float(fps)
     stride = 2.0 * step_m
+    if sp["name"] in RUN_STYLE:
+        # 0.38: the ordered speed exactly (a whole number of frames per cycle would round a
+        # 4.4 m/s charge to 4.3): the stride takes up the rounding
+        stride = 2.0 * step_m / cycle_s * T
+        step_m = stride / 2.0
     v = stride / T
     feet_x = {"L": 0.105, "R": -0.105} if bold_march else {"L": 0.085, "R": -0.085}
     toe_out = {"L": 10.0, "R": -10.0} if bold_march else {"L": 6.0, "R": -6.0}
@@ -499,7 +526,21 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
         for s, ph in (("L", 0.5), ("R", 0.0)):
             c = math.cos(2 * math.pi * (u - ph - 0.04))    # a beat behind the leg
             lat = 0.045 if s == "L" else -0.045
-            if s == "L" and e["shield_L"]:
+            run_kit = run and (arms or weapon_carry or e["shield_L"])
+            if run_kit and ((s == "L" and e["shield_L"]) or (s == "R" and (arms or weapon_carry) not in (None, "unarmed"))):
+                # 0.38: kit on an armed run rides with the chest (a small bounce only)
+                if s == "L":
+                    off = RUN_SHIELD["shield_ram" if arms == "shield_ram" else
+                                     ("front" if carry in ("front", "overhead") or arms else "side")]
+                    pv = np.array([0.30, 0.10, -0.10])
+                else:
+                    key_ = arms if arms else weapon_carry
+                    off, pv = RUN_WEAPON[key_], RUN_POLE[key_]
+                bounce = np.array([0.0, 0.006 * c, 0.008 * math.sin(4 * math.pi * u)])
+                hand = ch + Rc @ (off + bounce)
+                p["hand_" + s] = hand
+                pole["arm_" + s] = (sh[s] + hand) / 2 + Rc @ pv
+            elif s == "L" and e["shield_L"]:
                 if carry == "overhead":
                     # 0.37 testudo: the upper arm up and forward, the elbow bent, the fist above
                     # the head a little to the left; the board rides on it, face up
@@ -597,6 +638,12 @@ def make_walk(cycle_s=1.1, step_m=0.62, fps=30, in_place=True, arm_length=None,
                  "duty_factor": round(stance_f, 3),
                  "hips_lowered_max_m": round(drop_max, 4),
                  "shield_carry": carry, "style": style,
+                 "weapon_carry": weapon_carry, "arms": arms, "trunk_lean_deg": round(float(lean), 2),
+                 # 0.38: how the feet were planned, so a transition plans its steps the same way
+                 # (its edges then equal this cycle's frame 1 exactly, whatever the style)
+                 "plan": {"fk": {k: (bool(x) if isinstance(x, bool) else float(x)) for k, x in fk.items()},
+                          "feet_x": float(feet_x["L"]), "toe_out": float(toe_out["L"]),
+                          "strike_ahead": float(strike_ahead), "reach": float(sp.get("reach", REACH))},
                  "midstance_reach": round(float(sp.get("reach", REACH)), 4)}
     if rf:
         d["walk"]["foot"] = [round(float(x), 4) for x in foot]
@@ -645,8 +692,36 @@ LEG = 0.9
 # same Fr (Alexander 1984); walking turns into running near Fr 0.5.
 GAITS = {"walk": 0.145,      # relaxed, 1.13 m/s for a 0.9 m leg (the 0.17 walk)
          "brisk": 0.30,      # brisk walk, about 1.6 m/s
-         "jog": 0.75}        # easy jog, about 2.6 m/s
+         "jog": 0.75,        # easy jog, about 2.6 m/s
+         "combat_run": 3.6 ** 2 / (9.81 * 0.9),   # 0.38: running in kit, 3.6 m/s (3.4-3.8)
+         "charge": 4.7 ** 2 / (9.81 * 0.9)}       # 0.38: the charge, 4.7 m/s (4.4-5.0)
 FR_RUN = 0.5
+# 0.38: what sets the armed runs apart from the jog (on top of the run branch of
+# _speed_params): trunk lean 12-15 deg running in kit, 18-22 in the charge; a shorter
+# stance and a higher knee drive in the charge; hips a little lower (a soldier runs
+# "into" the ground with 20 kg on him). speed= inside the range keeps the style.
+RUN_STYLE = {
+    "combat_run": {"lean": 13.5, "lift": 0.24, "stance_add": -0.26, "h_mid": 0.975,
+                   "h_low": 0.905, "arm_scale": 1.25, "range": (3.4, 3.8),
+                   "lean_band": (12.0, 15.0)},
+    "charge": {"lean": 20.0, "lift": 0.30, "lift_at": 0.30, "stance_add": -0.29,
+               "h_mid": 0.97, "h_low": 0.895, "arm_scale": 1.35, "push_pitch": 48.0,
+               "range": (4.4, 5.0), "lean_band": (18.0, 22.0)},
+}
+# 0.38: where a hand carries the kit on a run, from the chest point in the chest's frame
+# (x to the left, -y forward, z up), metres for a 0.9 m leg. The shield is pressed to the
+# body (it rides with the chest), the weapon kept in its own lane: off the knee and the shield.
+RUN_SHIELD = {"side": np.array([0.24, -0.08, -0.22]),
+              "front": np.array([0.08, -0.28, -0.12]),
+              "shield_ram": np.array([0.04, -0.38, 0.02])}
+RUN_WEAPON = {"gladius_low": np.array([-0.22, -0.14, -0.28]),
+              "pilum_ready": np.array([-0.27, 0.14, 0.23]),
+              "spear_mid": np.array([-0.18, -0.22, -0.20]),
+              "shield_ram": np.array([-0.22, -0.10, -0.30]),       # the sword at the hip, to thrust
+              "weapon_raised": np.array([-0.17, 0.12, 0.47])}      # over the right shoulder
+RUN_POLE = {"gladius_low": np.array([-0.30, 0.25, 0.0]), "pilum_ready": np.array([-0.30, 0.05, -0.20]),
+            "spear_mid": np.array([-0.30, 0.20, 0.0]), "shield_ram": np.array([-0.30, 0.25, 0.0]),
+            "weapon_raised": np.array([-0.35, 0.05, -0.05])}
 
 
 def _ground(slope, stairs, rise, tread):
@@ -724,6 +799,8 @@ def _speed_params(speed, gait, step_m, cycle_s):
     elif speed is not None:
         fr = float(speed) ** 2 / (G * LEG)
         name = "jog" if fr > FR_RUN else ("brisk walk" if fr >= 0.25 else "walk")
+        if gait in RUN_STYLE:                    # 0.38: the style of that run, at this speed
+            name = gait                          # (api.walk checks the range in rig metres)
     else:
         if gait not in GAITS:
             raise ValueError(f"gait {gait!r}: one of {sorted(GAITS)}")
@@ -752,6 +829,8 @@ def _speed_params(speed, gait, step_m, cycle_s):
                    # stance, a crouched run; now about 32 and 45, Novacheck 1998) and the
                    # elbow at 95 here, which the rig's arm reads as 83 to 88 deg (it was 44)
                    h_mid=0.975, h_low=0.905, turn=1.3, elbow=95.0, reach=REACH)
+        if name in RUN_STYLE:
+            out.update({k: v_ for k, v_ in RUN_STYLE[name].items() if k not in ("range", "lean_band")})
     return out
 
 

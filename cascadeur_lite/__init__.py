@@ -114,6 +114,12 @@ v0.37: walk(style=...): neutral (as before), soldier_march, heavy_veteran, skirm
        straightens at mid-stance (midstance_reach 0.988-0.992), the load leans the chest and
        dips the weight acceptance, a held shield bends the trunk at most 1.2 deg; the toes lift
        with the heel at push-off so the ball of the foot stays still on the floor.
+v0.38: armed runs: walk(gait="combat_run") 3.4-3.8 m/s, lean 12-15 deg; gait="charge" 4.4-5.0 m/s,
+       lean 18-22, arms = shield_ram | weapon_raised; weapon_carry = gladius_low | pilum_ready |
+       spear_mid | unarmed; the shield is pressed to the body. walk_transition(kind="change",
+       to={...}) between gaits, running turns on a radius, api.locomotion(frm, to): stand <->
+       run, run -> stand with braking steps, walk <-> combat_run, combat_run -> charge; the edges
+       equal the cycles' first frames. A loop's last frame is its first exactly.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """
