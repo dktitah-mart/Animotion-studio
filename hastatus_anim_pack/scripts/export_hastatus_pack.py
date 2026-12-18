@@ -6,7 +6,8 @@ from collections import defaultdict, deque
 import bpy
 from mathutils import Vector
 
-REPO = r"C:\Users\Admin\.gemini\antigravity\brain\05621b90-1b0b-4ba5-b7b5-e33ac9a919ed\scratch\animotion_hastatus"
+# 0.36: the add-on from this repository (cascader-lite), which has api.grab ("Take in hand")
+REPO = os.environ.get("CASCADEUR_LITE_REPO") or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, REPO)
 from cascadeur_lite import api
 

@@ -6,8 +6,8 @@ import bpy
 import numpy as np
 from mathutils import Vector, Euler, Quaternion, Matrix
 
-# Use ONLY our separate experimental copy — C:\Users\Admin\Documents\Animotion-studio stays untouched
-REPO = r"C:\Users\Admin\.gemini\antigravity\brain\05621b90-1b0b-4ba5-b7b5-e33ac9a919ed\scratch\animotion_hastatus"
+# 0.36: the add-on from this repository (cascader-lite), which has api.grab ("Take in hand")
+REPO = os.environ.get("CASCADEUR_LITE_REPO") or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, REPO)
 from cascadeur_lite import api, mapping, animio
 from cascadeur_lite.core import animjson as aj
@@ -593,6 +593,14 @@ for idx_f, (f, vis, g_pos, b_dir, flat_n) in enumerate(gladius_transforms):
     scutum.rotation_quaternion = q_sh
     scutum.keyframe_insert("location", frame=f)
     scutum.keyframe_insert("rotation_quaternion", frame=f)
+
+# 0.36: the scutum keys above put it at the palm but turn it on their own, so the bar rolled in
+# the fist. Take in hand keeps that guard turn (follow="object": the wrist turns with it, up to
+# 45 deg) and seats the bar in the left fist on every frame (parented to the hand bone).
+sc.frame_start, sc.frame_end = 1, N_FRAMES
+sc.frame_set(1)
+held = api.grab(scutum.name, armature=arm.name, side="L", follow="object", curl=None)
+print("SCUTUM_GRAB:", held)
 
 # Verify formation compactness: max right-side X excursion of RightForeArm/RightArm across entire draw!
 r_elb = arm.pose.bones[m_roles["forearm_R"]]

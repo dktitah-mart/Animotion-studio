@@ -105,6 +105,10 @@ v0.34: combat_move: shield blocks, sword parries and hit reactions by direction,
 v0.35: the combat moves come alive (live= sliders: weight onto the standing foot, the sink and
        spring after a blow, the breath it costs, hands and head lagging the trunk) and come in
        variants (variant=1, 2: own pace, delay and reach) so a line does not move as one man.
+v0.36: Take in hand (grip.py, api.grab / api.release): the prop's handle goes into the fist and
+       stays there (a shield by the bar behind the boss, a sword or pilum on its long axis), the
+       fingers close; follow the prop: the wrist turns with a prop's own (lagging) motion. Let go
+       keeps its motion as keys. walk(shield_carry="side"): the hastatus march (side carry).
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """
@@ -116,10 +120,10 @@ from bpy.props import (BoolProperty, EnumProperty, FloatProperty, IntProperty,
                        PointerProperty, StringProperty)
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-from . import core, mapping, solver, rig, animio, kexport, api
+from . import core, mapping, solver, rig, animio, kexport, grip, api
 
 for _m in (core.mass, core.contacts, core.flight, core.balance, core.kimodo,
-           core.animjson, core, mapping, solver, rig, animio, kexport, api):
+           core.animjson, core, mapping, solver, rig, animio, kexport, grip, api):
     importlib.reload(_m)
 
 REPORT = "CascadeurLite_report"
@@ -669,6 +673,87 @@ class CL_OT_blade_block(bpy.types.Operator):
         return {"FINISHED"}
 
 
+def _grab_targets(context):
+    """(armature, props): the selected (or only) armature and the other selected objects."""
+    sel = list(context.selected_objects)
+    act = context.active_object
+    arms = [o for o in sel if o.type == "ARMATURE"]
+    arm = act if act is not None and act.type == "ARMATURE" else (arms[0] if arms else None)
+    if arm is None:
+        all_arms = [o for o in context.scene.objects if o.type == "ARMATURE"]
+        arm = all_arms[0] if len(all_arms) == 1 else None
+    props = [o for o in sel if o.type != "ARMATURE"]
+    return arm, props
+
+
+class CL_OT_grab(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.grab"
+    bl_label = "Take in hand"
+    bl_description = ("0.36: select the prop (shield, sword, pilum) and the armature: the handle goes "
+                      "into the fist and stays there over the scene range, the fingers close. A shield "
+                      "is held by the bar behind the boss, a long prop on its axis where the hand is")
+    bl_options = {"REGISTER", "UNDO"}
+    side: EnumProperty(name="Hand", items=[("L", "Left", ""), ("R", "Right", "")], default="L")
+    grip: EnumProperty(name="Handle", items=[
+        ("auto", "Find", "Shield: the bar behind the boss; sword, pilum: the long axis"),
+        ("cursor", "3D cursor", "The handle is at the 3D cursor"),
+        ("origin", "Origin", "The handle is at the object's origin")], default="auto")
+    follow: EnumProperty(name="Turn", items=[
+        ("hand", "With the hand", "The prop rides the hand as it sits on this frame"),
+        ("object", "Keep the prop's motion", "The prop's own keys (a baked lagging shield) turn "
+         "the wrist, then it rides the hand")], default="hand")
+    align: BoolProperty(name="Handle across the palm", default=True)
+    curl: FloatProperty(name="Fist", default=0.92, min=0.0, max=1.0)
+    wrist_limit: FloatProperty(name="Wrist limit", default=45.0, min=0.0, max=90.0)
+
+    @classmethod
+    def poll(cls, context):
+        arm, props = _grab_targets(context)
+        return arm is not None and bool(props)
+
+    def execute(self, context):
+        from . import api
+        arm, props = _grab_targets(context)
+        done = []
+        for ob in props:
+            try:
+                out = api.grab(ob.name, armature=arm.name, side=self.side, grip=self.grip,
+                               follow=self.follow, align=self.align, curl=self.curl,
+                               wrist_limit=self.wrist_limit)
+            except ValueError as exc:
+                self.report({"ERROR"}, str(exc))
+                return {"CANCELLED"}
+            done.append(f"{out['object']} in {out['bone']} (off by {out['fist_err_mm']} mm"
+                        + (f", wrist up to {out['wrist_deg_max']} deg" if self.follow == "object" else "")
+                        + ")")
+        self.report({"INFO"}, "; ".join(done))
+        return {"FINISHED"}
+
+
+class CL_OT_release(bpy.types.Operator):
+    bl_idname = "cascadeur_lite.release"
+    bl_label = "Let go"
+    bl_description = "0.36: the selected held props leave the hand"
+    bl_options = {"REGISTER", "UNDO"}
+    keep: EnumProperty(name="Keep", items=[
+        ("motion", "Its motion", "Keys the prop's world motion on every frame of the scene range"),
+        ("original", "Keys from before", "The keys it had before Take in hand"),
+        ("frame", "This frame", "Stays where it is now, no keys")], default="motion")
+
+    @classmethod
+    def poll(cls, context):
+        return any(o.get("cl_grab") for o in context.selected_objects)
+
+    def execute(self, context):
+        from . import api
+        n = 0
+        for ob in [o for o in context.selected_objects if o.get("cl_grab")]:
+            api.release(ob.name, keep=self.keep)
+            n += 1
+        self.report({"INFO"}, f"{n} let go")
+        return {"FINISHED"}
+
+
 def _other_armature(context):
     return next((o for o in context.selected_objects
                  if o.type == "ARMATURE" and o is not context.active_object), None)
@@ -1015,6 +1100,9 @@ class CL_PT_panel(bpy.types.Panel):
         row.operator("cascadeur_lite.turn_fall", text="", icon="DRIVER_ROTATIONAL_DIFFERENCE")
         col.operator("cascadeur_lite.add_point", icon="EMPTY_AXIS")
         col.operator("cascadeur_lite.blade_block", icon="MOD_PHYSICS")
+        row = col.row(align=True)
+        row.operator("cascadeur_lite.grab", icon="VIEW_PAN")
+        row.operator("cascadeur_lite.release", text="", icon="X")
         col.separator()
         col.label(text="Liveliness (walk, stance, strike, guard)")
         col.prop(p, "live_all", slider=True)
@@ -1029,7 +1117,7 @@ class CL_PT_panel(bpy.types.Panel):
         col.operator("cascadeur_lite.ragdoll_fall", icon="PHYSICS")
 
 
-CLASSES = (CL_Props, CL_OT_import_kimodo, CL_OT_import_kimodo_glb, CL_OT_load_kimodo_npz, CL_OT_analyze, CL_OT_fix, CL_OT_build_rig, CL_OT_snap, CL_OT_spread_edit, CL_OT_bake, CL_OT_export_json, CL_OT_import_json, CL_OT_hit_reaction, CL_OT_hit_preset, CL_OT_turn_fall, CL_OT_add_point, CL_OT_blade_block, CL_OT_walk, CL_OT_breathing_stance, CL_OT_strike, CL_OT_look_at, CL_OT_combat_idle, CL_OT_ragdoll_fall, CL_OT_lock_feet, CL_OT_export_kimodo_npz, CL_PT_panel)
+CLASSES = (CL_Props, CL_OT_import_kimodo, CL_OT_import_kimodo_glb, CL_OT_load_kimodo_npz, CL_OT_analyze, CL_OT_fix, CL_OT_build_rig, CL_OT_snap, CL_OT_spread_edit, CL_OT_bake, CL_OT_export_json, CL_OT_import_json, CL_OT_hit_reaction, CL_OT_hit_preset, CL_OT_turn_fall, CL_OT_add_point, CL_OT_blade_block, CL_OT_grab, CL_OT_release, CL_OT_walk, CL_OT_breathing_stance, CL_OT_strike, CL_OT_look_at, CL_OT_combat_idle, CL_OT_ragdoll_fall, CL_OT_lock_feet, CL_OT_export_kimodo_npz, CL_PT_panel)
 
 
 def register():

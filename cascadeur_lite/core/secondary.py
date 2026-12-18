@@ -87,7 +87,7 @@ def overlap(doc, amount=1.0, parts=None):
         return doc
     fps = float(doc.get("fps", 30))
     loop = bool(doc.get("loop"))
-    parts = parts or [p for p in ("head", "hand_L", "hand_R") if p in doc["keys"][0]["p"]]
+    parts = parts or [p for p in ("chest", "head", "hand_L", "hand_R") if p in doc["keys"][0]["p"]]
     report = {}
     for p in parts:
         freq, zeta, lim = OVERLAP.get(p, (2.5, 0.5, 0.05))
@@ -215,17 +215,24 @@ def props(doc, kit=None, scabbard=True, shield=None):
         sh = (_track(doc, "shoulder_L") - dr) if "shoulder_L" in doc["keys"][0]["p"] else hand + np.array([0, 0.2, 0.3])
         # face direction: forward of the body, tilted by the forearm; a soft rotational
         # spring = a spring on a point 0.5 m in front of the grip
-        face_t = np.array([hand[i] + B[i] @ np.array([0.0, -0.5, 0.0]) for i in range(len(hand))])
-        face = _spring(face_t, fps, 2.0, 0.5, loop)
-        top_t = np.array([hand[i] + B[i] @ np.array([0.0, 0.0, 0.5]) + 0.25 * (hand[i] - sh[i])
+        side_carry = (doc.get("walk") or {}).get("shield_carry") == "side"
+        face_dir = np.array([0.485, -0.12, 0.055]) if side_carry else np.array([0.0, -0.5, 0.0])
+        face_t = np.array([hand[i] + B[i] @ face_dir for i in range(len(hand))])
+        face = _spring(face_t, fps, 2.2 if side_carry else 2.0, 0.6 if side_carry else 0.5, loop)
+        top_k = 0.06 if side_carry else 0.25
+        top_up = np.array([-0.055, 0.0, 0.5]) if side_carry else np.array([0.0, 0.0, 0.5])
+        top_t = np.array([hand[i] + B[i] @ top_up + top_k * (hand[i] - sh[i])
                           for i in range(len(hand))])
         top = _spring(top_t, fps, 1.8, 0.45, loop)
         tr, lag = [], []
+        # Subtle vertical & lateral mass spring on the grip itself (3.6 Hz) so a 6.5 kg scutum feels weighty
+        grip_pos = _spring(hand, fps, 3.6, 0.58, loop) if side_carry else hand
         for i in range(len(hand)):
             fwd = face[i] - hand[i]
             up = top[i] - hand[i]
             R = _frame_from(fwd, up)
-            tr.append({"p": [round(float(c), 5) for c in hand[i] + dr[i]],
+            gp = hand[i] + np.clip(grip_pos[i] - hand[i], -0.012, 0.012)
+            tr.append({"p": [round(float(c), 5) for c in gp + dr[i]],
                        "q": [round(float(c), 6) for c in _quat(R)]})
             f0 = face_t[i] - hand[i]
             lag.append(math.degrees(math.acos(max(-1.0, min(1.0, float(fwd @ f0) / max(1e-9, np.linalg.norm(fwd) * np.linalg.norm(f0)))))))

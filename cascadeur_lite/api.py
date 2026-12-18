@@ -628,6 +628,24 @@ def bake_props(armature, doc, objects=None):
     return out
 
 
+def grab(obj, armature=None, side="L", **kw):
+    """0.36: put a prop's handle in the fist and keep it there (cascadeur_lite/grip.py):
+    grip="auto" | "cursor" | "origin", follow="hand" | "object" (the prop's own keyed or
+    baked motion turns the wrist), frames=(a, b) (default the whole clip: the prop is
+    parented to an empty CL_grip_<prop> on the hand bone; a range bakes keys instead),
+    curl=0.92 closes the fingers, align=True lays the handle across the palm.
+    Returns {"object", "bone", "socket", "grip_local", "fist_err_mm", "wrist_deg_max", ...}."""
+    from . import grip
+    return grip.grab(obj, armature=armature, side=side, **kw)
+
+
+def release(obj, keep="motion", frames=None):
+    """0.36: let a held prop go: keep="motion" (keys its world motion, unparented),
+    "original" (its keys from before grab), "frame" (stays where it is now, no keys)."""
+    from . import grip
+    return grip.release(obj, keep=keep, frames=frames)
+
+
 def breathing_stance(armature=None, style="ease", seconds=8.0, intensity=1.0, pose="guard",
                      library=None, import_anim=True, load=None, body_kg=70.0, exertion=None,
                      overlap=0.0, props=False, prop_objects=None, spring=1.0, live=None):

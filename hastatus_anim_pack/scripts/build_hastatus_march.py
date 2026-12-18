@@ -6,8 +6,8 @@ import bpy
 import numpy as np
 from mathutils import Vector, Euler
 
-# Use ONLY our separate experimental copy — C:\Users\Admin\Documents\Animotion-studio stays untouched
-REPO = r"C:\Users\Admin\.gemini\antigravity\brain\05621b90-1b0b-4ba5-b7b5-e33ac9a919ed\scratch\animotion_hastatus"
+# 0.36: the add-on from this repository (cascader-lite), which has api.grab ("Take in hand")
+REPO = os.environ.get("CASCADEUR_LITE_REPO") or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, REPO)
 from cascadeur_lite import api
 
@@ -239,6 +239,12 @@ scutum.parent = cl_shield
 # Handle bar is now at local (0,0,0); palm center is ~4.5cm below wrist bone head and 1.5cm outward from wrist head
 scutum.location = Vector((0.0, -0.018, -0.045))
 scutum.rotation_euler = Euler((0.0, 0.0, 0.0), "XYZ")
+# 0.36: CL_shield only gives the lagging turn; the bar goes into the left fist and stays there.
+# follow="object": the wrist turns with the shield's lag, then the shield rides the hand
+# (parented to CL_grip_scutum on the hand bone). curl=None keeps the 0.92 fist above.
+sc.frame_set(f_start)
+held = api.grab(scutum.name, armature=arm.name, side="L", follow="object", curl=None)
+print("SCUTUM_GRAB:", held)
 
 cam_data = bpy.data.cameras.new("Cam")
 cam_data.lens = 39.0
