@@ -2,9 +2,9 @@
 
 grab puts the prop's handle into the fist and keeps it there:
   - the handle: "auto" finds it on the mesh. A flat prop (a shield) is held by the bar behind
-    the boss, on the side that faces the hand, along the shield's width; a long prop (a sword,
-    a pilum) is held on its long axis where the hand already is. "cursor" takes the 3D cursor,
-    "origin" the object's origin;
+    the boss, on the side that faces the hand, along the shield's width; a sword by its grip (past
+    the guard), a prop with no guard (a pilum) on its long axis where the hand already is.
+    "cursor" takes the 3D cursor, "origin" the object's origin;
   - the fist: from the finger roots (index and pinky knuckles) - a bar sits under the curled
     fingers, about 0.8 of the way from the wrist to the knuckles and a little toward the palm,
     across the palm. A rig with no finger bones uses the hand bone's axes;
@@ -125,6 +125,35 @@ def fist(arm, hand, side="L"):
     return p, R
 
 
+def _hilt(co, l, lo, hi, n=36):
+    """A sword's grip on its long axis l: the guard is a slice clearly wider than the blade
+    in the outer third, the grip is the part past it (0.45 of the way to the end).
+    None for a prop with no guard (a pilum, a spear: held where the hand is)."""
+    L = hi - lo
+    edges = np.linspace(lo, hi, n + 1)
+    ax = [i for i in range(3) if i != l]
+    w = np.zeros(n)
+    for i in range(n):
+        s = co[(co[:, l] >= edges[i]) & (co[:, l] <= edges[i + 1])]
+        if len(s):
+            w[i] = max(np.ptp(s[:, ax[0]]), np.ptp(s[:, ax[1]]))
+    med = float(np.median(w[w > 0])) if np.any(w > 0) else 0.0
+    if med <= 0:
+        return None
+    best = None
+    for i in range(n):
+        mid = 0.5 * (edges[i] + edges[i + 1])
+        frac = (mid - lo) / L
+        if w[i] > 1.4 * med and (frac < 0.35 or frac > 0.65):
+            if best is None or w[i] > w[best]:
+                best = i
+    if best is None:
+        return None
+    gmid = 0.5 * (edges[best] + edges[best + 1])
+    end = hi if gmid > lo + 0.5 * L else lo
+    return float(gmid + 0.45 * (end - gmid))
+
+
 def handle(ob, near=None, grip="auto"):
     """The handle point and its axis (world, or None) on the current frame."""
     Mw = ob.matrix_world
@@ -155,10 +184,11 @@ def handle(ob, near=None, grip="auto"):
         mid = 0.5 * (sel[:, t].min() + sel[:, t].max())   # the boss-to-bar middle: a curved board's
         back = 1.0 if nl[t] >= mid else -1.0            # bounding box centre sits behind it
         edge = sel[:, t].max() if back > 0 else sel[:, t].min()
-        g[t] = edge - back * min(0.012, 0.25 * size[t])
+        g[t] = edge - back * min(0.008, 0.25 * size[t])   # the middle of a ~16 mm bar
         axis[m] = 1.0                                  # the bar runs across the shield's width
     elif size[l] > 3.0 * size[m]:                     # long: a sword, a pilum
-        g[l] = float(np.clip(nl[l], lo[l], hi[l]))
+        hilt = _hilt(co, l, lo[l], hi[l])
+        g[l] = hilt if hilt is not None else float(np.clip(nl[l], lo[l], hi[l]))
         axis[l] = 1.0
     else:
         return Mw.translation.copy(), None
@@ -230,8 +260,10 @@ def _clear_transform_keys(ob):
 
 
 def grab(obj, armature=None, side="L", bone=None, grip="auto", follow="hand", frames=None,
-         frame=None, curl=0.92, align=True, wrist_limit=45.0, attach=None):
+         frame=None, curl=0.92, align=True, wrist_limit=45.0, attach=None, blend_in=0):
     """Put the prop's handle in the fist and keep it there (see the module text).
+    blend_in=n (baked range only): over the first n frames the prop eases from its own
+    motion into the fist, so a sword drawn from a scabbard doesn't jump into the hand.
     frames=(a, b) the hold (default the scene range); frame = the frame its seat is taken on
     (default the current frame if it is in the range, else a). curl = finger curl 0..1 (None
     leaves the fingers). Returns {"object", "bone", "socket", "attach", "follow",
@@ -325,6 +357,12 @@ def grab(obj, armature=None, side="L", bone=None, grip="auto", follow="hand", fr
             Hw = _norm(_hand_world(arm, hand))
             _, _, s = orig[f].decompose()
             t, q, _ = (Hw @ rel).decompose()
+            n = int(blend_in or 0)
+            if n > 0 and f < a + n:
+                w = (f - a) / float(n)
+                w = w * w * (3.0 - 2.0 * w)
+                to, qo, _ = orig[f].decompose()
+                t, q = to.lerp(t, w), qo.slerp(q, w)
             M = Matrix.LocRotScale(t, q, s)
             if ob.parent:
                 M = (ob.parent.matrix_world @ ob.matrix_parent_inverse).inverted() @ M
@@ -336,7 +374,8 @@ def grab(obj, armature=None, side="L", bone=None, grip="auto", follow="hand", fr
     # how well it holds: the handle against the fist on every frame
     err = 0.0
     Gl = (_norm(Mseat)).inverted() @ P              # handle point in the prop's axes
-    for f in range(a, b + 1):
+    a_chk = a + int(blend_in or 0) if attach != "parent" else a
+    for f in range(min(a_chk, b), b + 1):
         sc.frame_set(f)
         Pf, _ = fist(arm, hand, side)
         Gf = _norm(ob.matrix_world) @ Gl

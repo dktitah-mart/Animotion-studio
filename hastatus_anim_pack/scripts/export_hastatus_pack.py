@@ -13,6 +13,9 @@ from cascadeur_lite import api
 
 GAME = r"C:\Users\Admin\Documents\RomeVSKarfagen"
 BODY_GLB = os.path.join(GAME, "models", "studio_src", "mh_roman_1", "body.glb")
+# 0.36: no game folder on this machine -> the copies in hastatus_anim_pack/props
+_PROPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "props")
+BODY_GLB = BODY_GLB if os.path.exists(BODY_GLB) else os.path.join(_PROPS, "body.glb")
 PACK_DIR = r"C:\Users\Admin\Documents\hastatus_anim_pack"
 os.makedirs(os.path.join(PACK_DIR, "clips_glb"), exist_ok=True)
 os.makedirs(os.path.join(PACK_DIR, "clips_json"), exist_ok=True)

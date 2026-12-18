@@ -14,6 +14,10 @@ from cascadeur_lite import api
 GAME = r"C:\Users\Admin\Documents\RomeVSKarfagen"
 BODY_GLB = os.path.join(GAME, "models", "studio_src", "mh_roman_1", "body.glb")
 SCUTUM_GLB = os.path.join(GAME, "models", "equipments", "prop_02_LOD0.glb")
+# 0.36: no game folder on this machine -> the copies in hastatus_anim_pack/props
+_PROPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "props")
+BODY_GLB = BODY_GLB if os.path.exists(BODY_GLB) else os.path.join(_PROPS, "body.glb")
+SCUTUM_GLB = SCUTUM_GLB if os.path.exists(SCUTUM_GLB) else os.path.join(_PROPS, "prop_02_LOD0.glb")
 OUT_V4 = r"C:\Users\Admin\.gemini\antigravity\brain\05621b90-1b0b-4ba5-b7b5-e33ac9a919ed\scratch\hastatus_march_v4"
 os.makedirs(OUT_V4, exist_ok=True)
 

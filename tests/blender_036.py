@@ -31,8 +31,7 @@ if arm.animation_data:
 
 def scutum_proxy(name="scutum"):
     """A curved oval-cornered board 0.66 x 1.10 m with a boss in front and a bar behind it
-    (the real one is the game's prop_02_LOD0.glb). Front = -Y, top = +Z, origin on the bar
-    8 mm in front of its back (import_scutum_centered_on_handle)."""
+    (the real one is the game's prop_02_LOD0.glb). Front = -Y, top = +Z, origin in the middle of the bar."""
     bm = bmesh.new()
     W, H, R, T = 0.66, 1.10, 0.55, 0.012
     nx, nz = 16, 22
@@ -53,9 +52,9 @@ def scutum_proxy(name="scutum"):
     bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=0.09,
                               matrix=Matrix.Translation((0, -0.0, 0)) @ Matrix.Scale(0.5, 4, (0, 1, 0)))
     # bar behind the boss, across the width (X)
-    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0, T + 0.035, 0)) @
-                          Matrix.Diagonal((0.16, 0.025, 0.025, 1.0)))
-    bmesh.ops.translate(bm, verts=bm.verts, vec=(0, -(T + 0.035 - 0.008), 0))  # origin on the bar,
+    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0, T + 0.04, 0)) @
+                          Matrix.Diagonal((0.16, 0.016, 0.016, 1.0)))
+    bmesh.ops.translate(bm, verts=bm.verts, vec=(0, -(T + 0.04), 0))  # origin on the bar,
     me = bpy.data.meshes.new(name)                                              # as the pack's script
     bm.to_mesh(me)
     bm.free()
@@ -78,7 +77,7 @@ def gladius_proxy(name="gladius"):
 
 def bar_world(ob):
     """The bar's centre (known on the proxy), world."""
-    return ob.matrix_world @ Vector((0, 0.008, 0))
+    return ob.matrix_world @ Vector((0, 0.0, 0))
 
 
 def track(ob, point, frames, side="L"):
@@ -188,6 +187,16 @@ assert o2["attach"] == "bake" and o2["fist_err_mm"] < 1.0, o2
 api.release(gd.name, keep="original")
 sc.frame_set(a)
 assert (gd.matrix_world.translation - Vector((0.4, -0.3, 1.0))).length < 1e-4, "keys from before not back"
+# blend_in: the first frame of the hold is still the prop's own pose, then it eases into the fist
+sc.frame_set(a + 5)
+own = gd.matrix_world.translation.copy()
+o3 = api.grab(gd.name, armature=arm.name, side="R", frames=(a + 5, a + 20), frame=a + 20,
+              follow="hand", curl=None, align=False, blend_in=6)
+sc.frame_set(a + 5)
+assert (gd.matrix_world.translation - own).length < 1e-4, "blend_in moved the first frame"
+assert o3["fist_err_mm"] < 1.0, o3
+api.release(gd.name, keep="original")
+print("blend_in ok", o3["fist_err_mm"])
 # the panel's buttons: select the prop and the armature, Take in hand, Let go
 bpy.ops.object.select_all(action="DESELECT")
 sc_ob.select_set(True)

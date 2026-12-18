@@ -17,6 +17,11 @@ GAME = r"C:\Users\Admin\Documents\RomeVSKarfagen"
 BODY_GLB = os.path.join(GAME, "models", "studio_src", "mh_roman_1", "body.glb")
 GLADIUS_GLB = os.path.join(GAME, "models", "equipments", "prop_01_LOD0.glb")
 SCUTUM_GLB = os.path.join(GAME, "models", "equipments", "prop_02_LOD0.glb")
+# 0.36: no game folder on this machine -> the copies in hastatus_anim_pack/props
+_PROPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "props")
+BODY_GLB = BODY_GLB if os.path.exists(BODY_GLB) else os.path.join(_PROPS, "body.glb")
+SCUTUM_GLB = SCUTUM_GLB if os.path.exists(SCUTUM_GLB) else os.path.join(_PROPS, "prop_02_LOD0.glb")
+GLADIUS_GLB = GLADIUS_GLB if os.path.exists(GLADIUS_GLB) else os.path.join(_PROPS, "prop_01_LOD0.glb")
 PACK_DIR = r"C:\Users\Admin\Documents\hastatus_anim_pack"
 os.makedirs(os.path.join(PACK_DIR, "clips_glb"), exist_ok=True)
 os.makedirs(os.path.join(PACK_DIR, "clips_json"), exist_ok=True)
@@ -601,6 +606,13 @@ sc.frame_start, sc.frame_end = 1, N_FRAMES
 sc.frame_set(1)
 held = api.grab(scutum.name, armature=arm.name, side="L", follow="object", curl=None)
 print("SCUTUM_GRAB:", held)
+
+# 0.36: the gladius keys above follow the right palm, but its grip sat ~5 cm off the fist once
+# drawn. From the moment the tip clears the scabbard the grip is held in the right fist (baked
+# keys, eased in over 6 frames so nothing jumps); the blade keeps the angle the keys gave it.
+held_g = api.grab(gladius.name, armature=arm.name, side="R", frames=(F_CLEAR, N_FRAMES), frame=N_FRAMES,
+                  follow="hand", curl=None, align=False, blend_in=6)
+print("GLADIUS_GRAB:", held_g)
 
 # Verify formation compactness: max right-side X excursion of RightForeArm/RightArm across entire draw!
 r_elb = arm.pose.bones[m_roles["forearm_R"]]
