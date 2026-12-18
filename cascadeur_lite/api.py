@@ -1046,6 +1046,362 @@ def import_move(doc_or_path, armature=None):
     return res
 
 
+# ------------------------------------------------------------------ 0.39 phase clips
+
+def _compose_anchors(arm, m, anchors, k0, shift=None):
+    """Scene anchors -> core/compose.py anchors (root space, 0.9 m leg). A value is a point
+    [x, y, z] or an axis {"a", "b"[, "dir"]} in the armature's space (fixed in the world), an
+    object's name (its origin), or {"object", "axis": "X" | "-Z" | ..., "length", "dir"}: an axis
+    from the object's origin along its own axis. An object parented to the armature (to a bone
+    or to anything that is) rides the pelvis: it is taken relative to the hips bone now."""
+    from mathutils import Vector
+    if not anchors:
+        return {}
+    Wi = arm.matrix_world.inverted()
+    hb = arm.pose.bones[m["hips"]]
+    H = hb.head.copy()                              # armature space
+    Ri = (hb.matrix.to_3x3() @ hb.bone.matrix_local.to_3x3().inverted()).inverted()
+    shift = shift or {}
+
+    def on_rig(ob):
+        p = ob.parent
+        while p is not None:
+            if p == arm:
+                return True
+            p = p.parent
+        return False
+
+    def vec(v):
+        return [float(c) / k0 for c in v]
+    out = {}
+    for name, a in anchors.items():
+        if isinstance(a, (list, tuple)) and len(a) == 3:
+            out[name] = {"p": vec(a), "rel": "world"}
+            continue
+        if isinstance(a, dict) and "a" in a:
+            out[name] = {"a": vec(a["a"]), "b": vec(a["b"]), "rel": "world"}
+            if a.get("dir") is not None:
+                out[name]["dir"] = [float(c) for c in a["dir"]]
+            continue
+        obn = a if isinstance(a, str) else a.get("object")
+        ob = bpy.data.objects.get(obn)
+        if ob is None:
+            raise ValueError(f"anchor {name!r}: no object {obn!r}")
+        rel = "hips" if on_rig(ob) else "world"
+        org = Wi @ ob.matrix_world.translation
+        if rel == "hips":
+            # in the pelvis' frame, from the doc's hips point (see compose_clip: the rig's hips
+            # bone sits off the doc's hips point by the import's proportion fit and floor lift)
+            sh = Vector(shift.get(name, (0.0, 0.0, 0.0)))
+            loc = lambda v: Ri @ (v - H) + sh
+        else:
+            loc = lambda v: v
+        d = None
+        if not isinstance(a, str) and a.get("axis"):
+            ax = a["axis"]
+            sg = -1.0 if ax.startswith("-") else 1.0
+            col = "XYZ".index(ax.lstrip("-+").upper())
+            d = (Wi.to_3x3() @ ob.matrix_world.to_3x3().col[col]).normalized() * sg
+        if d is None:
+            out[name] = {"p": vec(loc(org)), "rel": rel, "_object": ob.name}
+            continue
+        L = float(a.get("length", 0.5))
+        out[name] = {"a": vec(loc(org)), "b": vec(loc(org + d * L)), "rel": rel, "_object": ob.name}
+        if a.get("dir") is not None:
+            dd = a["dir"]
+            if isinstance(dd, str):
+                s2 = -1.0 if dd.startswith("-") else 1.0
+                c2 = "XYZ".index(dd.lstrip("-+").upper())
+                dd = (Wi.to_3x3() @ ob.matrix_world.to_3x3().col[c2]).normalized() * s2
+            out[name]["dir"] = [float(c) for c in dd]
+    return out
+
+
+def _overlap_masked(doc, amount, pinned_frames, ramp=6):
+    """secondary.overlap whose offsets fade out on the frames that must stay exact (a hand on a
+    socket, the first and the last frame)."""
+    from .core import secondary
+    import numpy as np
+    if amount <= 0:
+        return doc
+    src = copy.deepcopy(doc)
+    secondary.overlap(src, amount)
+    f0, f1 = doc["frame_range"]
+    pins = sorted(set(list(pinned_frames) + [f0, f1]))
+    for k, k2 in zip(doc["keys"], src["keys"]):
+        f = int(k["frame"])
+        w = 1.0
+        for pf in pins:
+            x = min(1.0, abs(f - pf) / float(ramp))
+            w *= x * x * (3 - 2 * x)
+        for n, v in k2["p"].items():
+            if n in k["p"] and n != "hips" and not n.startswith("foot"):
+                a = np.asarray(k["p"][n], float)
+                b = np.asarray(v, float)
+                k["p"][n] = [round(float(c), 5) for c in a + (b - a) * w]
+    doc.setdefault("secondary", {})["overlap"] = src.get("secondary", {}).get("overlap")
+    return doc
+
+
+def _throw_prop(ob, a, b, fps, floor=0.0, spin=True):
+    """After its release on frame a the prop flies on the speed the hand gave it (gravity,
+    nose along the flight) until b or until its origin reaches the floor."""
+    from mathutils import Matrix, Vector
+    sc = bpy.context.scene
+    sc.frame_set(a - 1)
+    p0 = ob.matrix_world.translation.copy()
+    sc.frame_set(a)
+    M = ob.matrix_world.copy()
+    p1 = M.translation.copy()
+    v = (p1 - p0) * fps
+    t_, q0, s0 = M.decompose()
+    # the prop's long axis (largest bound box extent) as its nose
+    bb = [Vector(c) for c in ob.bound_box]
+    ext = [max(c[i] for c in bb) - min(c[i] for c in bb) for i in range(3)]
+    li = ext.index(max(ext))
+    nose = q0.to_matrix().col[li].normalized()
+    if nose.dot(v) < 0:
+        nose = -nose
+    if ob.rotation_mode != "QUATERNION":
+        ob.rotation_mode = "QUATERNION"
+    landed = None
+    p = p1.copy()
+    for f in range(a + 1, b + 1):
+        t = (f - a) / float(fps)
+        g = Vector((0.0, 0.0, -9.81))
+        if landed is None:
+            p = p1 + v * t + 0.5 * g * t * t
+            vel = v + g * t
+            if p.z <= floor:
+                p.z = floor
+                landed = f
+            q = nose.rotation_difference(vel.normalized()) @ q0 if spin else q0
+            qk = q
+        Mw = Matrix.LocRotScale(p, qk, s0)
+        if ob.parent:
+            Mw = (ob.parent.matrix_world @ ob.matrix_parent_inverse).inverted() @ Mw
+        ob.matrix_basis = Mw
+        ob.keyframe_insert("location", frame=f)
+        ob.keyframe_insert("rotation_quaternion", frame=f)
+    return {"speed_mps": round(v.length, 3), "landed_frame": landed}
+
+
+def compose_clip(phases, armature=None, fps=None, in_place=True, grips=None, overlap=0.0,
+                 anchors=None, library=None, name="composed", import_anim=True, fist_off=0.07):
+    """0.39: a clip from a few phases (core/compose.py has every key of a phase): poses from the
+    library ("guard", "march_halt", ...; "current" = the rig's pose now; {"doc", "frame"} a frame
+    of another doc), a hand on a socket or along an axis ("hand_R": {"socket": "scabbard_grip"},
+    {"along": ("scabbard_axis", 0.52)}), "look", "orient", "chest_turn_deg", "snap", "step".
+    anchors: {name: [x, y, z] | {"a", "b"} | "Object" | {"object", "axis", "length", "dir"}}
+    (see _compose_anchors; an object on the rig rides the pelvis).
+    grips: [{"object", "hand": "L" | "R", "from", "to", "after": "hold" | "throw", "blend_in"}]:
+    the prop goes into that fist on "from" (api.grab; a range shorter than the clip is baked,
+    eased in over blend_in frames, 4 by default when it starts after the clip) and is let go on
+    "to" if that is before the end ("throw": it flies on the hand's speed).
+    overlap: the hands' and chest's follow-through (core/secondary.py), faded out on the frames
+    a hand is pinned and on the clip's ends, so those stay exact.
+    Returns {"doc", "note", "import", "grips"}."""
+    from .core import compose
+    arm = _armature(armature)
+    m = _map(arm)
+    sc = bpy.context.scene
+    fps = int(fps or sc.render.fps)
+    k0, so, al = _arm_fit(arm, m)
+    lib = aj.load(library if library is not None else BUNDLED_POSES)
+    ph = []
+    for x in phases:
+        x = dict(x)
+        if x.get("pose") == "current":
+            p, _q, pole = animio._read_frame(arm, m)
+            Wi = arm.matrix_world.inverted()
+            from mathutils import Vector
+            x["pose"] = {"p": {n: list(Wi @ Vector(v)) for n, v in p.items()},
+                         "pole": {n: list(Wi @ Vector(v)) for n, v in pole.items()},
+                         "space": "rig"}
+        ph.append(x)
+    act0 = arm.animation_data.action if arm.animation_data else None
+    fr0 = sc.frame_current
+    an = _compose_anchors(arm, m, anchors, k0)
+    hips_anchors = [n for n, v in an.items() if v.get("rel") == "hips"]
+    shift = {}
+    for attempt in range(4):
+        doc = compose.make(ph, fps=fps, library=lib, leg_length=animio.leg_length(arm, m),
+                           in_place=in_place, name=name, anchors=an, shoulder=so,
+                           arm_length=al, fist_off=fist_off)
+        pins = [int(f) for f in doc["compose"]["pinned"]]
+        _overlap_masked(doc, overlap, pins)
+        out = {"doc": doc, "note": doc["note"]}
+        if not import_anim:
+            return out
+        f0, f1 = doc["frame_range"]
+        sc.frame_start = min(sc.frame_start, f0)
+        sc.frame_end = max(sc.frame_end, f1)
+        out["import"] = import_move(doc, arm.name)
+        if not hips_anchors or attempt == 3:
+            break
+        # an anchor on the pelvis is taken from the rig's hips bone, the doc places it from its
+        # own hips point, and the import moves the body off that point (proportion fit, floor
+        # lift): measure how far the fist ended from each socket and place the anchors again
+        off = _socket_residual(arm, m, ph, an)
+        if off is None or max(abs(c) for c in off) < 0.0015:
+            break
+        sc.frame_set(fr0)
+        if arm.animation_data:
+            arm.animation_data.action = act0
+        bpy.context.view_layer.update()
+        for n in hips_anchors:
+            shift[n] = [shift.get(n, (0, 0, 0))[i] + off[i] for i in range(3)]
+        an = _compose_anchors(arm, m, anchors, k0, shift)
+    out["anchor_shift"] = {n: [round(c, 4) for c in v] for n, v in shift.items()}
+    out["settled_mm"] = _settle_end(arm, doc, f1, ramp=max(2, int(round(0.2 * fps))))
+    out["feet_locked"] = _lock_feet(arm, m, doc, f0, f1)
+    out["grips"] = []
+    from . import grip as _grip
+    for g in grips or []:
+        a = int(g.get("from", f0))
+        b = int(g.get("to", f1))
+        whole = a <= f0 and b >= f1
+        kw = dict(side=g.get("hand", "R"), frame=a, follow=g.get("follow", "hand"),
+                  curl=g.get("curl", 0.92))
+        if whole:
+            r = _grip.grab(g["object"], armature=arm.name, **kw)
+        else:
+            r = _grip.grab(g["object"], armature=arm.name, frames=(a, b),
+                           blend_in=int(g.get("blend_in", 4 if a > f0 else 0)), **kw)
+        if b < f1 and g.get("after") == "throw":
+            r["throw"] = _throw_prop(bpy.data.objects[g["object"]], b, f1, fps,
+                                     floor=float(g.get("floor", 0.0)))
+        out["grips"].append(r)
+    sc.frame_set(f0)
+    return out
+
+
+def _socket_residual(arm, m, phases, an):
+    """Mean of (socket object - fist) over the phases that put a hand on a pelvis anchor's
+    socket, in the pelvis' frame, in metres of the armature; None when no phase does."""
+    import numpy as _np
+    from . import grip as _grip
+    sc = bpy.context.scene
+    hb = arm.pose.bones[m["hips"]]
+    R0 = hb.bone.matrix_local.to_3x3().inverted()
+    Wi = arm.matrix_world.inverted()
+    acc = []
+    for x in phases:
+        for s in "LR":
+            h = x.get("hand_" + s)
+            if not isinstance(h, dict) or not h.get("socket"):
+                continue
+            a = an.get(h["socket"].lstrip("-"))
+            if not a or a.get("rel") != "hips" or "_object" not in a:
+                continue
+            sc.frame_set(int(x["frame"]))
+            P, _ = _grip.fist(arm, _grip.hand_bone(arm, s), s)
+            T = bpy.data.objects[a["_object"]].matrix_world.translation
+            Ri = (hb.matrix.to_3x3() @ R0).inverted()
+            acc.append(list(Ri @ (Wi @ T - Wi @ P)))
+    if not acc:
+        return None
+    return [float(c) for c in _np.mean(_np.array(acc), axis=0)]
+
+
+def _settle_end(arm, doc, f1, ramp=6):
+    """0.39: the clip's last frame is solved again from the rest pose, as the pose alone would
+    be (the solver carries a foot's turn, a toe roll or a floor turn from frame to frame, so
+    after a step the end could sit 1-4 cm off the same pose imported on its own, which
+    combat_idle and the other clips start from). The difference eases in over `ramp` frames.
+    Returns the largest bone move at the end, in mm."""
+    import copy
+    from mathutils import Matrix, Quaternion
+    sc = bpy.context.scene
+    act = arm.animation_data.action if arm.animation_data else None
+    if act is None:
+        return 0.0
+    sc.frame_set(f1)
+    clip = {pb.name: pb.matrix_basis.copy() for pb in arm.pose.bones}
+    heads0 = {pb.name: pb.head.copy() for pb in arm.pose.bones}
+    d = {k: copy.deepcopy(v) for k, v in doc.items()
+         if k not in ("keys", "contacts", "events", "root", "root_end", "compose")}
+    d["keys"] = [copy.deepcopy(doc["keys"][-1])]
+    d["frame_range"] = [f1, f1]
+    for pb in arm.pose.bones:
+        pb.matrix_basis = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+    fs, fe = sc.frame_start, sc.frame_end
+    try:
+        import_json(d, armature=arm.name, frames="keys")
+        sc.frame_set(f1)
+        tgt = {pb.name: pb.matrix_basis.copy() for pb in arm.pose.bones}
+        heads1 = {pb.name: pb.head.copy() for pb in arm.pose.bones}
+    finally:
+        tmp = arm.animation_data.action
+        arm.animation_data.action = act
+        if tmp is not None and tmp != act:
+            bpy.data.actions.remove(tmp)
+        sc.frame_start, sc.frame_end = fs, fe
+    moved = max((heads1[n] - heads0[n]).length for n in heads0) * 1000.0
+    if moved < 0.01:
+        sc.frame_set(f1)
+        return 0.0
+    delta = {}
+    for n, Mt in tgt.items():
+        lc, qc, _sc = clip[n].decompose()
+        lt, qt, _st = Mt.decompose()
+        dq = qt @ qc.inverted()
+        if (lt - lc).length < 1e-6 and dq.angle < 1e-5:
+            continue
+        delta[n] = (lt - lc, dq)
+    for i in range(ramp + 1):
+        f = f1 - ramp + i
+        w = 1.0 if i == ramp else (3 * (i / ramp) ** 2 - 2 * (i / ramp) ** 3)
+        if f < doc["frame_range"][0] or w <= 0.0:
+            continue
+        sc.frame_set(f)
+        for n, (dl, dq) in delta.items():
+            pb = arm.pose.bones[n]
+            L, Q, S = pb.matrix_basis.decompose()
+            pb.matrix_basis = Matrix.LocRotScale(L + dl * w, Quaternion().slerp(dq, w) @ Q, S)
+            animio._key(pb, f)
+    bpy.context.view_layer.update()
+    sc.frame_set(f1)
+    return round(moved, 3)
+
+
+def _lock_feet(arm, m, doc, f0, f1):
+    """0.39: a planted foot keeps one turn over its whole contact (the solver gives a foot under a
+    turning pelvis a few degrees of yaw, and the sole then slides about the ankle). The turn
+    is the one at the contact's start, or at its end when the contact closes the clip, so the
+    clip still ends exactly in its last pose. Returns {"foot_L": [[a, b], ...], ...}."""
+    from mathutils import Matrix
+    sc = bpy.context.scene
+    done = {}
+    for s in "LR":
+        fb = animio._pb(arm, m, "foot_" + s)
+        tb = animio._pb(arm, m, "toe_" + s)
+        if fb is None:
+            continue
+        for a, b in (doc.get("contacts") or {}).get("foot_" + s, []):
+            a, b = max(int(math.ceil(a)), f0), min(int(math.floor(b)), f1)
+            if b - a < 1:
+                continue
+            ref = b if b >= f1 else a
+            sc.frame_set(ref)
+            R = fb.matrix.to_quaternion()
+            tbasis = tb.matrix_basis.copy() if tb is not None else None
+            for f in range(a, b + 1):
+                if f == ref:
+                    continue
+                sc.frame_set(f)
+                M = fb.matrix
+                fb.matrix = Matrix.LocRotScale(M.translation, R, M.to_scale())
+                bpy.context.view_layer.update()
+                animio._key(fb, f)
+                if tb is not None:
+                    tb.matrix_basis = tbasis
+                    animio._key(tb, f)
+            done.setdefault("foot_" + s, []).append([a, b])
+    return done
+
+
 def ragdoll_fall(armature=None, start="auto", end=None, settle=1.5, floor=None, share=0.55,
                  blend=0, pin=0):
     """0.15: the end of a fall goes to physics. The animation sets the path and direction;

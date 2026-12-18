@@ -120,6 +120,11 @@ v0.38: armed runs: walk(gait="combat_run") 3.4-3.8 m/s, lean 12-15 deg; gait="ch
        to={...}) between gaits, running turns on a radius, api.locomotion(frm, to): stand <->
        run, run -> stand with braking steps, walk <-> combat_run, combat_run -> charge; the edges
        equal the cycles' first frames. A loop's last frame is its first exactly.
+v0.39: api.compose_clip(phases): a clip from 3-6 phases (core/compose.py): library poses
+       ("guard", "march_halt", "current"), a hand on a socket or along an axis of a prop on the
+       pelvis, "look", "orient", "chest_turn_deg", "snap", "step"; grips go in and out of the
+       fists on their frames ("throw" flies on the hand's speed). Planted feet keep one turn,
+       legs never lock straight, the last frame equals the last pose imported alone.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

@@ -77,7 +77,8 @@ def _orient_refs(arm, pb, role, ref="fist"):
     """Bone-local reference axes (fwd, up) for "orient". head: the face (the character's
     rest forward, -Y of the armature) and up. hand, ref "fist": the knuckles (the bone's Y)
     and the back of the hand. hand, ref "blade": a sword held in a hammer grip (see
-    grip_axes) and the back of the hand."""
+    grip_axes) and the back of the hand. hand, ref "palm" (0.39): the palm's normal and the
+    knuckles."""
     if role == "head":
         Rr = (arm.matrix_world @ pb.bone.matrix_local).to_3x3()
         Ri = Rr.inverted()
@@ -86,8 +87,11 @@ def _orient_refs(arm, pb, role, ref="fist"):
         u = Ri @ (A @ Vector((0, 0, 1))).normalized()
     else:
         k, t, back, blade = grip_axes(arm, pb, role[-1])
-        f = blade if ref == "blade" else k
-        u = back
+        if ref == "palm":                 # 0.39: the open palm (a signal, a hand on a shoulder)
+            f, u = -back, k
+        else:
+            f = blade if ref == "blade" else k
+            u = back
     u = (u - f * u.dot(f))
     if u.length < 1e-4:
         u = Vector((1, 0, 0)) - f * f.x

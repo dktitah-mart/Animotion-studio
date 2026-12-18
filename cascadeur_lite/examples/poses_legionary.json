@@ -679,6 +679,64 @@
     ]
    },
    "note": "tired guard (0.30): shield lowered, for finishers"
+  },
+  "march_halt": {
+   "stand": true,
+   "note": "0.39: the halt after the march (walk_transition stop, shield_carry side): feet together, shield at the left side, sword hand down",
+   "p": {
+    "hips": [
+     0.0,
+     0.0,
+     0.96057
+    ],
+    "chest": [
+     -0.00641,
+     -0.04593,
+     1.28748
+    ],
+    "hand_L": [
+     0.38256,
+     -0.09127,
+     0.98853
+    ],
+    "hand_R": [
+     -0.20762,
+     -0.14968,
+     1.04468
+    ],
+    "foot_L": [
+     0.105,
+     0.02,
+     0.04
+    ],
+    "foot_R": [
+     -0.105,
+     0.02,
+     0.04
+    ]
+   },
+   "pole": {
+    "arm_L": [
+     0.51068,
+     0.15091,
+     1.22373
+    ],
+    "arm_R": [
+     -0.38195,
+     0.17072,
+     1.24984
+    ],
+    "leg_L": [
+     0.20933,
+     -0.33672,
+     0.50028
+    ],
+    "leg_R": [
+     -0.20933,
+     -0.33672,
+     0.50028
+    ]
+   }
   }
  }
 }
