@@ -1,0 +1,125 @@
+{
+ "summary": {
+  "clip": "sheathe.glb",
+  "seconds": 1.2666666666666666,
+  "events": {
+   "gladius_hide": {
+    "frame": 30,
+    "time_s": 1.0
+   },
+   "sheathed_hilt_show": {
+    "frame": 30,
+    "time_s": 1.0
+   }
+  },
+  "accept": {
+   "seconds": 1.2667,
+   "frames": 39,
+   "name": "male/sheathe",
+   "extras": {
+    "seconds": 1.2667,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "Sheathe the gladius",
+    "fps": 30,
+    "base_pose": {
+     "start": "reen_guard_k",
+     "end": "relaxed"
+    },
+    "events": {
+     "gladius_hide": {
+      "frame": 30,
+      "time_s": 1.0
+     },
+     "sheathed_hilt_show": {
+      "frame": 30,
+      "time_s": 1.0
+     }
+    },
+    "props": {
+     "gladius": "RightHand (shown per events)",
+     "scutum": "LeftHand"
+    },
+    "side_clear_m": 0.45,
+    "ik_wrist_error_mm": 0.0
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightHand_d": 29.2,
+    "RightForeArm": 27.2,
+    "LeftLeg": 26.8,
+    "RightArm": 23.7
+   },
+   "feet_min_m": -0.015,
+   "floor_m": -0.0175,
+   "body_min_m": -0.015,
+   "feet_hang_max_m": 0.0063,
+   "joints_over": {
+    "LeftForeArm_d": {
+     "frames": 28,
+     "worst_deg": 25.7
+    },
+    "Spine1": {
+     "frames": 39,
+     "worst_deg": 18.2
+    },
+    "RightHand_d": {
+     "frames": 22,
+     "worst_deg": 44.2
+    },
+    "LeftLeg": {
+     "frames": 17,
+     "worst_deg": 43.8
+    },
+    "RightLeg": {
+     "frames": 17,
+     "worst_deg": 42.9
+    },
+    "RightFoot": {
+     "frames": 3,
+     "worst_deg": 7.8
+    },
+    "LeftFoot": {
+     "frames": 4,
+     "worst_deg": 4.4
+    },
+    "RightArm": {
+     "frames": 6,
+     "worst_deg": 33.4
+    },
+    "RightForeArm": {
+     "frames": 5,
+     "worst_deg": 18.1
+    }
+   },
+   "lint_proxy": {
+    "bones": 9,
+    "warnings": 13,
+    "bone_frames": 141
+   },
+   "gladius_in_body_mm": 13.6,
+   "gladius_in_body_frames": 0,
+   "gladius_in_body_where": [],
+   "gladius_in_body_at": [],
+   "scutum_in_body_mm": 0.0,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "scutum_in_body_at": [],
+   "gladius_scutum_gap_mm": 269.4,
+   "forearm_scutum_gap_mm": 392.0,
+   "gladius_over_scutum_cm": 0.0,
+   "gladius_over_scutum_frames": 0,
+   "gladius_side_m": 0.403,
+   "base_pose": {
+    "start_pose": "reen_guard_k",
+    "start_seam_mm": 0.0,
+    "end_pose": "relaxed",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.3
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

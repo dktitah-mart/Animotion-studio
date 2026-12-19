@@ -712,7 +712,32 @@ def skin_skip_mask(body, socket):
     return np.isin(body.dominant, sorted(skip))
 
 
-def skin_depth(V, N, P, keep=None, k=1, reach=0.15, vote=1):
+_RAY_DIRS = ((0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0.6, 0.6, 0.5), (-0.6, 0.5, -0.6))
+
+
+def inside_by_rays(V, tris, p, dirs=_RAY_DIRS):
+    """0.47: is point p inside the skin? A ray from p crosses a closed surface an odd number of times
+    from inside; the vote of eight rays rides over the open seams of clothing."""
+    T = V[np.asarray(tris)]
+    a, e1, e2 = T[:, 0], T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]
+    odd = 0
+    for d in dirs:
+        d = np.asarray(d, float)
+        h = np.cross(d[None], e2)
+        det = np.einsum("ij,ij->i", e1, h)
+        ok = np.abs(det) > 1e-12
+        inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+        sv = p[None] - a
+        u = np.einsum("ij,ij->i", sv, h) * inv
+        q = np.cross(sv, e1)
+        v = (q @ d) * inv
+        t = np.einsum("ij,ij->i", e2, q) * inv
+        hit = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-6)
+        odd += int(np.count_nonzero(hit)) % 2
+    return odd * 2 > len(dirs)
+
+
+def skin_depth(V, N, P, keep=None, k=1, reach=0.15, vote=1, confirm=None):
     """Deepest point of P under the skin V (vertex normals N): for each point the signed distance
     along the normals of its k nearest skin vertices (mean), inside = negative. Returns (depth_m,
     index of the deepest point, index of its nearest vertex)."""
@@ -738,6 +763,17 @@ def skin_depth(V, N, P, keep=None, k=1, reach=0.15, vote=1):
             sd = np.where(agree, np.maximum(sd, -dn[:, 0]), 0.0)   # the nearest skin point is far
         close = dn[:, 0] < reach
         sd = np.where(close, sd, 0.0)
+        if confirm is not None:   # (tris, depth): a point deeper than depth counts only if rays agree
+            tris_, tol_ = confirm
+            for _ in range(12):
+                i = int(np.argmin(sd))
+                if -sd[i] <= tol_:
+                    break
+                if inside_by_rays(V, tris_, Q[i]):
+                    break
+                # a false reading comes from one patch of skin: drop every point read off it
+                sd[nn[:, 0] == nn[i, 0]] = 0.0
+                sd[i] = 0.0
         i = int(np.argmin(sd))
         if -sd[i] > best[0]:
             best = (float(-sd[i]), a + i, int(near[nn[i, 0]]))
@@ -753,11 +789,15 @@ def on_screen_s(seconds, contact_frac, fps=FPS):
     return seconds / rate
 
 
-def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, accept=None, contact=None):
+def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, accept=None, contact=None,
+               prop_frames=None):
     """The pack's acceptance check on one exported clip.
     kind: "loop" (idle, guard, run), "strike" (once, ~1 s, contact at 30-33 %), "once" (impact...),
     "death". props: {item: model_glb} seated by the game rule. guard_glb: the clip whose first frame
-    every combat clip starts and ends on. Returns {"ok", "fails", ...measures}."""
+    every combat clip starts and ends on. prop_frames (0.47): {item: (t0, t1)} seconds in which the
+    item is shown (a drawn or sheathed gladius); outside them it is not checked. accept["side_clear"]
+    (0.47): the farthest a shown prop may reach sideways from the hips (the neighbour's space in the
+    line, body x). Returns {"ok", "fails", ...measures}."""
     A = dict(ACCEPT)
     A.update(accept or {})
     body = Body(body_glb)
@@ -783,6 +823,7 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
     blade_gap, arm_gap, over_n = [], [], []
     skip_masks = {k: skin_skip_mask(body, ITEMS[k]["socket"]) for k in prop_xfs}
     under = {}
+    side = {}
     caps = capsules(body)
     first = last = None
     jump = {}
@@ -816,16 +857,26 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
                 over.setdefault(bn, []).append((k_t, e))
         if prop_xfs:
             Nv = vertex_normals(V, body.tris)
+            shown = {it for it in prop_xfs if not prop_frames or it not in prop_frames
+                     or prop_frames[it][0] - 1e-6 <= t <= prop_frames[it][1] + 1e-6}
+            hx = g[body.names["Hips"]][0, 3]
             for item, (xf, pts) in prop_xfs.items():
+                if item not in shown:
+                    continue
                 sock = ITEMS[item]["socket"]
                 G = g[body.names[sock]] @ xf
                 P = pts @ G[:3, :3].T + G[:3, 3]
                 if kind != "death":       # a falling man: only the floor is checked
-                    dp, pi, vi = skin_depth(V, Nv, P, keep=~skip_masks[item])
-                    depth[item].append((dp, body.dominant[vi] if vi is not None else None))
+                    # 0.47: most of the 6 nearest normals must agree (an inner shell under the chest
+                    # once read a fist 13 cm in front of it as 13 cm inside)
+                    dp, pi, vi = skin_depth(V, Nv, P, keep=~skip_masks[item], vote=A.get("prop_vote", 6),
+                                             confirm=(body.tris, A["prop_depth"]))
+                    depth[item].append((dp, body.dominant[vi] if vi is not None else None, k_t))
                 if P[:, 1].min() < floor - A["floor_tol"]:
                     under[item] = max(under.get(item, 0.0), floor - float(P[:, 1].min()))
-            if board is not None:
+                if A.get("side_from", 0.0) - 1e-6 <= t <= A.get("side_to", 1e9) + 1e-6:
+                    side[item] = max(side.get(item, 0.0), float(np.abs(P[:, 0] - hx).max()))
+            if board is not None and {"gladius", "scutum"} <= shown:
                 Gs = g[body.names[ITEMS["scutum"]["socket"]]] @ prop_xfs["scutum"][0]
                 Gg = g[body.names[ITEMS["gladius"]["socket"]]] @ prop_xfs["gladius"][0]
                 tip = Gg[:3, 3]
@@ -861,10 +912,11 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
         fails.append(f"joint limits: {runs} warnings ({len(over)} bones over)")
     for item, ds in depth.items():
         if ds:
-            worst = max(d for d, _ in ds)
+            worst = max(d for d, _, _ in ds)
             rep[f"{item}_in_body_mm"] = round(1000 * worst, 1)
-            rep[f"{item}_in_body_frames"] = sum(1 for d, _ in ds if d > A["prop_depth"])
-            rep[f"{item}_in_body_where"] = sorted({w for d, w in ds if d > A["prop_depth"]})
+            rep[f"{item}_in_body_frames"] = sum(1 for d, _, _ in ds if d > A["prop_depth"])
+            rep[f"{item}_in_body_where"] = sorted({w for d, w, _ in ds if d > A["prop_depth"]})
+            rep[f"{item}_in_body_at"] = [[k, round(1000 * d, 1), w] for d, w, k in ds if d > A["prop_depth"]]
             if worst > A["prop_depth"]:
                 fails.append(f"{item} {1000 * worst:.0f} mm into the body ({rep[f'{item}_in_body_frames']} frames)")
     if board is not None and blade_gap:
@@ -882,6 +934,13 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
         if A.get("blade_over_board") is not None and rep["gladius_over_scutum_cm"] > 100 * A["blade_over_board"]:
             fails.append(f"gladius lies {rep['gladius_over_scutum_cm']:.0f} cm across the scutum face "
                          f"({rep['gladius_over_scutum_frames']} frames)")
+    if A.get("side_clear") is not None:
+        for item, v in side.items():
+            if item not in A.get("side_items", ("gladius",)):
+                continue
+            rep[f"{item}_side_m"] = round(v, 3)
+            if v > A["side_clear"] + 1e-6:
+                fails.append(f"{item} reaches {v:.2f} m to the side (neighbour's space past {A['side_clear']} m)")
     for item, u in under.items():
         rep[f"{item}_under_floor_mm"] = round(1000 * u, 1)
         fails.append(f"{item} {1000 * u:.0f} mm under the floor")

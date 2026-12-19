@@ -1,0 +1,117 @@
+{
+ "summary": {
+  "clip": "draw_sword_post_throw.glb",
+  "seconds": 1.3,
+  "events": {
+   "sheathed_hilt_hide": {
+    "frame": 8,
+    "time_s": 0.2667
+   },
+   "gladius_show": {
+    "frame": 8,
+    "time_s": 0.2667
+   },
+   "guard": {
+    "frame": 39,
+    "time_s": 1.3
+   }
+  },
+  "accept": {
+   "seconds": 1.3,
+   "frames": 40,
+   "name": "male/draw_sword_post_throw",
+   "extras": {
+    "seconds": 1.3,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "Draw the gladius after the throw",
+    "fps": 30,
+    "base_pose": {
+     "start": "pila_thrown",
+     "end": "reen_guard_k"
+    },
+    "events": {
+     "sheathed_hilt_hide": {
+      "frame": 8,
+      "time_s": 0.2667
+     },
+     "gladius_show": {
+      "frame": 8,
+      "time_s": 0.2667
+     },
+     "guard": {
+      "frame": 39,
+      "time_s": 1.3
+     }
+    },
+    "props": {
+     "gladius": "RightHand (shown per events)",
+     "scutum": "LeftHand"
+    },
+    "side_clear_m": 0.45,
+    "ik_wrist_error_mm": 0.0
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightHand_d": 27.3,
+    "RightForeArm": 22.1,
+    "RightArm": 20.5,
+    "LeftUpLeg": 0.0
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0036,
+   "joints_over": {
+    "LeftForeArm_d": {
+     "frames": 40,
+     "worst_deg": 25.7
+    },
+    "Spine1": {
+     "frames": 40,
+     "worst_deg": 18.2
+    },
+    "RightForeArm": {
+     "frames": 4,
+     "worst_deg": 6.0
+    },
+    "RightArm": {
+     "frames": 7,
+     "worst_deg": 31.4
+    },
+    "RightHand_d": {
+     "frames": 20,
+     "worst_deg": 45.6
+    }
+   },
+   "lint_proxy": {
+    "bones": 5,
+    "warnings": 7,
+    "bone_frames": 111
+   },
+   "gladius_in_body_mm": 13.4,
+   "gladius_in_body_frames": 0,
+   "gladius_in_body_where": [],
+   "gladius_in_body_at": [],
+   "scutum_in_body_mm": 0.0,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "scutum_in_body_at": [],
+   "gladius_scutum_gap_mm": 175.9,
+   "forearm_scutum_gap_mm": 309.1,
+   "gladius_over_scutum_cm": 0.0,
+   "gladius_over_scutum_frames": 0,
+   "gladius_side_m": 0.414,
+   "base_pose": {
+    "start_pose": "pila_thrown",
+    "start_seam_mm": 0.0,
+    "end_pose": "reen_guard_k",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}
