@@ -63,8 +63,8 @@ SPEC = {
     "hit_torso_light": dict(
         n=26, back=0.0, label="Takes a light blow to the body",
         hip=[(0, (0, 0, 0)), (HIT, (0, 0, 0)), (7, (0, -0.04, -0.06)), (13, (0, -0.03, -0.03)), (20, (0, 0, 0))],
-        pitch=[(0, 0), (HIT, 0), (7, 16), (13, 8), (20, 0)], yaw=[(0, 0), (7, -4), (16, 0)],
-        bumps=[("LeftShoulder", Y, -8.0, HIT, 14), ("Neck", X, 8.0, HIT, 14)], board_drop=(HIT, 16, 10.0)),
+        pitch=[(0, 0), (HIT, 0), (7, 13), (13, 7), (20, 0)], yaw=[(0, 0), (7, -4), (16, 0)],
+        bumps=[("LeftShoulder", Y, -8.0, HIT, 14), ("Neck", X, 8.0, HIT, 14)], board_drop=(HIT, 16, 0.0)),   # 0.53: a dropped board put its rim in the thigh
     "hit_torso_heavy": dict(
         n=44, back=0.20, label="Takes a heavy blow to the body, folds over",
         hip=[(0, (0, 0, 0)), (HIT, (0, 0, 0)), (8, (0, -0.10, -0.12)), (14, (0, -0.14, -0.18)),

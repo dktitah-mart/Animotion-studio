@@ -16,14 +16,14 @@
    },
    "frontage_m": 0.9,
    "tip_at_contact": [
-    -0.241,
-    1.207,
-    1.145
+    -0.248,
+    1.24,
+    1.144
    ],
    "blade_dir_at_contact": [
-    -0.076,
-    -0.024,
-    0.997
+    -0.084,
+    0.014,
+    0.996
    ],
    "from": "guard's body and step (0.45), the sword arm keyed by two-bone IK on a straight path",
    "aimed_at": [
@@ -62,14 +62,14 @@
     },
     "frontage_m": 0.9,
     "tip_at_contact": [
-     -0.241,
-     1.207,
-     1.145
+     -0.248,
+     1.24,
+     1.144
     ],
     "blade_dir_at_contact": [
-     -0.076,
-     -0.024,
-     0.997
+     -0.084,
+     0.014,
+     0.996
     ],
     "from": "guard's body and step (0.45), the sword arm keyed by two-bone IK on a straight path",
     "aimed_at": [
@@ -86,9 +86,9 @@
    },
    "rest_sole_m": -0.0175,
    "max_jump_deg": {
-    "RightArm": 33.7,
-    "RightHand_d": 26.0,
-    "RightForeArm": 20.9,
+    "RightArm": 33.0,
+    "RightHand_d": 25.9,
+    "RightForeArm": 20.6,
     "LeftFoot": 2.3
    },
    "frontage_m": 0.9,
@@ -112,33 +112,35 @@
      "worst_deg": 18.2
     },
     "RightHand_d": {
-     "frames": 19,
-     "worst_deg": 47.0
+     "frames": 22,
+     "worst_deg": 45.4
     },
     "LeftLeg": {
      "frames": 10,
      "worst_deg": 3.9
     },
     "RightForeArm": {
-     "frames": 9,
-     "worst_deg": 26.4
+     "frames": 10,
+     "worst_deg": 26.7
     }
    },
    "lint_proxy": {
     "bones": 5,
     "warnings": 6,
-    "bone_frames": 100
+    "bone_frames": 104
    },
-   "gladius_in_body_mm": 8.2,
+   "gladius_in_body_mm": 0.0,
    "gladius_in_body_frames": 0,
    "gladius_in_body_where": [],
    "gladius_in_body_at": [],
+   "gladius_skin_crossings": [],
    "scutum_in_body_mm": 0.0,
    "scutum_in_body_frames": 0,
    "scutum_in_body_where": [],
    "scutum_in_body_at": [],
-   "gladius_scutum_gap_mm": 136.9,
-   "forearm_scutum_gap_mm": 273.7,
+   "scutum_skin_crossings": [],
+   "gladius_scutum_gap_mm": 205.6,
+   "forearm_scutum_gap_mm": 302.2,
    "gladius_over_scutum_cm": 0.0,
    "gladius_over_scutum_frames": 0,
    "seam_guard_mm": [

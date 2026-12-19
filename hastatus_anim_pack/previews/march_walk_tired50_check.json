@@ -70,7 +70,7 @@
     },
     "Spine1": {
      "frames": 34,
-     "worst_deg": 13.1
+     "worst_deg": 14.1
     },
     "Spine2": {
      "frames": 22,
@@ -90,6 +90,7 @@
    "scutum_in_body_frames": 0,
    "scutum_in_body_where": [],
    "scutum_in_body_at": [],
+   "scutum_skin_crossings": [],
    "seam_mm": 0.0,
    "fails": [],
    "ok": true

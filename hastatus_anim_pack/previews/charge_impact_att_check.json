@@ -44,7 +44,7 @@
    "move_end": [
     0.0,
     0.0,
-    2.264019870325653
+    2.2640198703256527
    ],
    "root_motion": "baked: the run-in moves the hips forward at the run's speed (3.35 m/s); extras.move is 0, move_end is where he stands at the end",
    "pair": [
@@ -90,7 +90,7 @@
     "move_end": [
      0.0,
      0.0,
-     2.264019870325653
+     2.2640198703256527
     ],
     "root_motion": "baked: the run-in moves the hips forward at the run's speed (3.35 m/s); extras.move is 0, move_end is where he stands at the end",
     "pair": [
@@ -162,10 +162,12 @@
    "gladius_in_body_frames": 0,
    "gladius_in_body_where": [],
    "gladius_in_body_at": [],
+   "gladius_skin_crossings": [],
    "scutum_in_body_mm": 0.0,
    "scutum_in_body_frames": 0,
    "scutum_in_body_where": [],
    "scutum_in_body_at": [],
+   "scutum_skin_crossings": [],
    "gladius_scutum_gap_mm": 156.4,
    "forearm_scutum_gap_mm": 411.9,
    "gladius_over_scutum_cm": 0.0,

@@ -166,6 +166,7 @@ def att_frames():
         if b > 1e-4:
             R.rotw(L, "LeftShoulder", Y, 6.0 * b)
             R.rotw(L, "Neck", X, -6.0 * b)
+            R.rotw(L, "LeftArm", X, -7.0 * b)    # 0.53: the board's rim was in the front shin at f21
         if k >= 10:
             if k <= K_PLANT:
                 w = smooth((k - 10) / float(K_PLANT - 10))

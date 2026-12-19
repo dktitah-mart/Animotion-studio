@@ -5,10 +5,10 @@
  "defender_start_frame": 15,
  "victim_offset_m": [
   0.8156,
-  3.5675
+  3.5674
  ],
  "victim_yaw_deg": 180.0,
- "sync_distance_m": 3.6596,
+ "sync_distance_m": 3.6595,
  "contact_frame": {
   "attacker": 21,
   "defender": 6

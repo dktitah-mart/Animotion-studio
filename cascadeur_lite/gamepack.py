@@ -435,6 +435,8 @@ class Body:
         prim = j["meshes"][j["nodes"][self.mesh_node]["mesh"]]["primitives"][0]
         A = prim["attributes"]
         self.pos = accessor(j, b, A["POSITION"]).astype(float)
+        # 0.53 (fix list 1a): the mesh's own normals, skinned like the positions
+        self.nrm = accessor(j, b, A["NORMAL"]).astype(float) if "NORMAL" in A else None
         self.jnt = accessor(j, b, A["JOINTS_0"]).astype(int)
         w = accessor(j, b, A["WEIGHTS_0"]).astype(float)
         self.w = w / np.maximum(w.sum(1, keepdims=True), 1e-8)
@@ -460,11 +462,18 @@ class Body:
             g[i] = g[self.par[i]] @ m if i in self.par else m
         return g
 
-    def skin(self, g, mask=None):
+    def skin(self, g, mask=None, normals=False):
         mats = np.stack([g[i] @ self.ibm[k] for k, i in enumerate(self.joints)])
         jn, w, pos = (self.jnt, self.w, self.pos) if mask is None else (self.jnt[mask], self.w[mask], self.pos[mask])
         M = np.einsum("vk,vkab->vab", w, mats[jn])
-        return np.einsum("vab,vb->va", M[:, :3, :3], pos) + M[:, :3, 3]
+        V = np.einsum("vab,vb->va", M[:, :3, :3], pos) + M[:, :3, 3]
+        if not normals:
+            return V
+        if self.nrm is None:
+            return V, vertex_normals(V, self.tris)
+        nr = self.nrm if mask is None else self.nrm[mask]
+        N = np.einsum("vab,vb->va", M[:, :3, :3], nr)
+        return V, N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
 
     def descendants(self, name):
         root = self.names.get(name)
@@ -691,7 +700,7 @@ ACCEPT = {"lint_max": 15, "floor_tol": 0.001, "prop_depth": 0.015, "seam": 0.001
           "pop_deg_body": 45.0, "float_tol": 0.02,
           "blade_board_gap": 0.01, "blade_over_board": 0.0}   # 0.45: gladius vs scutum (m)
 # wrists/forearms (where pops show on a held prop) vs the rest
-CHECK_VERSION = 1
+CHECK_VERSION = 2   # 0.53: props in the skin by mesh edges crossing skin triangles
 
 
 def _foot_mask(body):
@@ -764,6 +773,7 @@ def vertex_normals(V, tris):
 # 0.45 (their "After 0.44" 1): props against the skin, not capsules. What a held item may touch:
 # its own hand and forearm, and the scabbard/sheathed hilt
 SKIN_SKIP = {"RightHand": ("RightForeArm",), "LeftHand": ("LeftForeArm_d",), "LeftForeArm_d": ("LeftArm",),
+             "LeftForeArm": ("LeftForeArm_d",),      # 0.53 (fix list 1): the aspis socket
              "RightForeArm": ("RightArm",)}
 SKIN_SKIP_ALWAYS = ("Scabbard",)
 
@@ -843,6 +853,158 @@ def skin_depth(V, N, P, keep=None, k=1, reach=0.15, vote=1, confirm=None):
     return best
 
 
+def _grid_pairs(lo_a, hi_a, lo_b, hi_b, h):
+    """Candidate (a, b) pairs whose AABBs share a grid cell of size h."""
+    def cells(lo, hi):
+        i0 = np.floor(lo / h).astype(np.int64)
+        i1 = np.floor(hi / h).astype(np.int64)
+        span = i1 - i0 + 1
+        cnt = span.prod(1)
+        obj = np.repeat(np.arange(len(lo)), cnt)
+        off = np.arange(cnt.sum()) - np.repeat(np.cumsum(cnt) - cnt, cnt)
+        sp = span[obj]
+        ox = off // (sp[:, 1] * sp[:, 2])
+        oy = (off // sp[:, 2]) % sp[:, 1]
+        oz = off % sp[:, 2]
+        c = i0[obj] + np.stack([ox, oy, oz], 1)
+        key = (c[:, 0] + 2 ** 20) * 2 ** 42 + (c[:, 1] + 2 ** 20) * 2 ** 21 + (c[:, 2] + 2 ** 20)
+        return obj, key
+    oa, ka = cells(lo_a, hi_a)
+    ob, kb = cells(lo_b, hi_b)
+    o = np.argsort(kb, kind="stable")
+    kb, ob = kb[o], ob[o]
+    l = np.searchsorted(kb, ka, "left")
+    r = np.searchsorted(kb, ka, "right")
+    n = r - l
+    A_ = np.repeat(oa, n)
+    B_ = ob[np.repeat(l, n) + (np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n))]
+    if not len(A_):
+        return A_, B_
+    pr = np.unique(A_.astype(np.int64) * (len(lo_b) + 1) + B_)
+    return pr // (len(lo_b) + 1), pr % (len(lo_b) + 1)
+
+
+def mesh_edges(tris):
+    e = np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
+    return np.unique(np.sort(e, 1), axis=0)
+
+
+def prop_cross_depth(V, N, tris, keep_tri, P, edges, h=0.05):
+    """0.53 (fix list 1b): a prop in the skin is a prop mesh edge crossing a skin triangle.
+    Moller-Trumbore on (edge, triangle) pairs sharing a grid cell. At each crossing the skin's own
+    normal (the mesh NORMAL, skinned, barycentric) says which end is inside. Inside: the chord of an
+    edge that goes in and out again (a shaft through a helmet), an end left inside, and every prop
+    vertex joined to such an end by edges that cross nothing. Depth (reported, not the gate): the
+    farthest of those from the nearest skin vertex, where most nearby normals and ray parity agree.
+    The gate is any crossing at all. Returns (depth_m, a skin vertex where it is or None, number of
+    crossing edges, skin vertices of the crossed triangles)."""
+    T = np.flatnonzero(keep_tri)
+    lo_p, hi_p = P.min(0) - h, P.max(0) + h
+    tv = V[tris[T]]
+    tlo, thi = tv.min(1), tv.max(1)
+    near = np.all((thi >= lo_p) & (tlo <= hi_p), 1)
+    T, tv, tlo, thi = T[near], tv[near], tlo[near], thi[near]
+    if not len(T):
+        return 0.0, None, 0, ()
+    a, b = P[edges[:, 0]], P[edges[:, 1]]
+    elo, ehi = np.minimum(a, b), np.maximum(a, b)
+    ei, ti = _grid_pairs(elo, ehi, tlo, thi, h)
+    if not len(ei):
+        return 0.0, None, 0, ()
+    ok = np.all((ehi[ei] >= tlo[ti]) & (elo[ei] <= thi[ti]), 1)
+    ei, ti = ei[ok], ti[ok]
+    o = a[ei]
+    d = b[ei] - o
+    t0 = tv[ti, 0]
+    e1, e2 = tv[ti, 1] - t0, tv[ti, 2] - t0
+    hv = np.cross(d, e2)
+    det = np.einsum("ij,ij->i", e1, hv)
+    good = np.abs(det) > 1e-14
+    inv = np.where(good, 1.0 / np.where(good, det, 1.0), 0.0)
+    sv = o - t0
+    u = np.einsum("ij,ij->i", sv, hv) * inv
+    q = np.cross(sv, e1)
+    v = np.einsum("ij,ij->i", d, q) * inv
+    t = np.einsum("ij,ij->i", e2, q) * inv
+    hit = good & (u >= 0) & (v >= 0) & (u + v <= 1) & (t >= 0) & (t <= 1)
+    if not hit.any():
+        return 0.0, None, 0, ()
+    ei, ti, u, v, t, d = ei[hit], ti[hit], u[hit], v[hit], t[hit], d[hit]
+    tri = tris[T[ti]]
+    n = (1 - u - v)[:, None] * N[tri[:, 0]] + u[:, None] * N[tri[:, 1]] + v[:, None] * N[tri[:, 2]]
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    going_in = np.einsum("ij,ij->i", d, n) < 0          # a -> b passes from outside to inside
+    X = a[ei] + t[:, None] * d
+    order = np.lexsort((t, ei))
+    ei, t, going_in, X, tri = ei[order], t[order], going_in[order], X[order], tri[order]
+    starts = np.flatnonzero(np.r_[True, ei[1:] != ei[:-1]])
+    ends = np.r_[starts[1:], len(ei)]
+    crossing_edges = set(int(x) for x in ei)
+    crossed = tuple(sorted(set(int(x) for x in tri[:, 0])))      # a skin vertex of each crossed triangle
+    inside, probes = set(), []
+    for s0, s1 in zip(starts, ends):
+        e = int(ei[s0])
+        pa, pb = P[edges[e, 0]], P[edges[e, 1]]
+        state = None
+        for k in range(s0, s1):
+            if going_in[k]:
+                state = k
+            else:
+                if state is not None:      # in and out again: sample the chord between
+                    for w in (0.25, 0.5, 0.75):
+                        probes.append(X[state] + w * (X[k] - X[state]))
+                else:                      # out at k: the a end was inside
+                    inside.add(int(edges[e, 0]))
+                state = None
+        if state is not None:              # still inside at the b end
+            inside.add(int(edges[e, 1]))
+    if inside:      # flood along edges that cross nothing
+        free = np.array([i not in crossing_edges for i in range(len(edges))])
+        adj = {}
+        for x, y in edges[free]:
+            adj.setdefault(int(x), []).append(int(y))
+            adj.setdefault(int(y), []).append(int(x))
+        seen = set(inside)
+        stack = list(inside)
+        while stack:
+            x = stack.pop()
+            for y in adj.get(x, ()):
+                if y not in seen:
+                    seen.add(y)
+                    stack.append(y)
+        probes.extend(P[sorted(seen)])
+    if not probes:
+        return 0.0, crossed[0], len(crossing_edges), crossed
+    # depth: how far under the skin, the distance to the nearest skin vertex (kept or not: an arm
+    # next to the chest still bounds what is "inside" the chest). A probe counts only where most of
+    # its 6 nearest skin normals agree it is under them: a crossing read the wrong way round at an
+    # open shell (fingers, a strap) would otherwise flood a whole shaft "inside".
+    Q = np.asarray(probes)
+    lo, hi = Q.min(0) - 0.25, Q.max(0) + 0.25
+    cand = np.flatnonzero(np.all((V >= lo) & (V <= hi), 1))
+    if len(cand) < 6:
+        return 0.0, crossed[0], len(crossing_edges), crossed
+    best, where = 0.0, None
+    for c0 in range(0, len(Q), 256):
+        q = Q[c0:c0 + 256]
+        d2 = ((q[:, None, :] - V[cand][None]) ** 2).sum(-1)
+        nn = np.argpartition(d2, 5, axis=1)[:, :6]
+        sd = np.einsum("pkc,pkc->pk", q[:, None, :] - V[cand][nn], N[cand][nn])
+        under = (sd < 0).mean(1) >= 0.67
+        dd = np.sqrt(d2.min(1))
+        j = np.argmin(d2, 1)
+        dd = np.where(under, dd, 0.0)
+        for _ in range(12):     # a deep reading must also be inside by ray parity (layered shells)
+            i = int(np.argmax(dd))
+            if dd[i] <= max(best, 0.03) or inside_by_rays(V, tris, q[i]):
+                break
+            dd[i] = 0.0
+        i = int(np.argmax(dd))
+        if dd[i] > best:
+            best, where = float(dd[i]), int(cand[j[i]])
+    return best, (where if where is not None else crossed[0]), len(crossing_edges), crossed
+
+
 def on_screen_s(seconds, contact_frac, fps=FPS):
     """How long a strike plays on screen: the game plays frames 3..contact in 0.5 s, rate never
     below 0.5 (spec 042, After 0.44 item 3)."""
@@ -880,10 +1042,14 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
     lows, body_low = [], []
     over = {}
     prop_xfs = {}
+    prop_mesh = {}      # 0.53: whole prop meshes for the edge-crossing check
     for item, model in (props or {}).items():
         pts = model_points(model)
         prop_xfs[item] = (prop_xf(item, pts.min(0), pts.max(0)), pts[::max(1, len(pts) // 600)])
+        mv, mt = model_mesh(model)
+        prop_mesh[item] = (mv, mesh_edges(mt))
     depth = {k: [] for k in prop_xfs}
+    cross = {k: [] for k in prop_xfs}       # 0.53: frames where the prop mesh crosses the skin
     # 0.52: any weapon / shield pair (accept["board_pair"]); the blade as a segment of model points
     # (accept["blade_pts"][weapon] = (point, guard)), the gladius's own by default
     w_it, s_it = A.get("board_pair") or ("gladius", "scutum")
@@ -931,7 +1097,7 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
             if e > A["limit_tol"]:
                 over.setdefault(bn, []).append((k_t, e))
         if prop_xfs:
-            Nv = vertex_normals(V, body.tris)
+            Nv = body.skin(g, normals=True)[1]
             shown = {it for it in prop_xfs if not prop_frames or it not in prop_frames
                      or prop_frames[it][0] - 1e-6 <= t <= prop_frames[it][1] + 1e-6}
             hx = g[body.names["Hips"]][0, 3]
@@ -950,8 +1116,13 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
                     sg = (A.get("share_grip") or {}).get(item)
                     if sg and sg[1] - 1e-6 <= t <= sg[2] + 1e-6:
                         keep = keep & ~skin_skip_mask(body, sg[0])
-                    dp, pi, vi = skin_depth(V, Nv, P, keep=keep, vote=A.get("prop_vote", 6),
-                                             confirm=(body.tris, A["prop_depth"]))
+                    # 0.53 (fix list 1): the gate is prop mesh edges crossing skin triangles
+                    mv, me = prop_mesh[item]
+                    PM = mv @ G[:3, :3].T + G[:3, 3]
+                    dp, vi, nx, crossed = prop_cross_depth(V, Nv, body.tris, keep[body.tris].all(1), PM, me)
+                    if nx:
+                        cross[item].append((k_t, nx, round(1000 * dp, 1),
+                                            sorted({str(body.dominant[c]) for c in crossed})))
                     depth[item].append((dp, body.dominant[vi] if vi is not None else None, k_t))
                 if P[:, 1].min() < floor - A["floor_tol"]:
                     under[item] = max(under.get(item, 0.0), floor - float(P[:, 1].min()))
@@ -1014,12 +1185,15 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
     for item, ds in depth.items():
         if ds:
             worst = max(d for d, _, _ in ds)
+            cs = cross[item]
             rep[f"{item}_in_body_mm"] = round(1000 * worst, 1)
-            rep[f"{item}_in_body_frames"] = sum(1 for d, _, _ in ds if d > A["prop_depth"])
-            rep[f"{item}_in_body_where"] = sorted({w for d, w, _ in ds if d > A["prop_depth"]})
-            rep[f"{item}_in_body_at"] = [[k, round(1000 * d, 1), w] for d, w, k in ds if d > A["prop_depth"]]
-            if worst > A["prop_depth"]:
-                fails.append(f"{item} {1000 * worst:.0f} mm into the body ({rep[f'{item}_in_body_frames']} frames)")
+            rep[f"{item}_in_body_frames"] = len(cs)
+            rep[f"{item}_in_body_where"] = sorted({w for c in cs for w in c[3]})
+            rep[f"{item}_in_body_at"] = [[k, d, w] for k, nx, d, w in cs]
+            rep[f"{item}_skin_crossings"] = [[k, nx] for k, nx, d, w in cs]
+            if len(cs) > A.get("prop_cross_frames", 0):
+                fails.append(f"{item} crosses the skin ({len(cs)} frames, about {1000 * worst:.0f} mm deep, "
+                             f"{', '.join(rep[f'{item}_in_body_where'][:4])})")
     if board is not None and blade_gap:
         # 0.45: the gladius never touches or crosses its own scutum, and (strikes) never lies across
         # the board's face: from the front a blade over the board reads as a blade through it

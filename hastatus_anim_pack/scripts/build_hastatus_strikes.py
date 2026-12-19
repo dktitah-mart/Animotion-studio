@@ -185,8 +185,16 @@ def thrust_anchors(body, rel):
     tgt = target_of(h0, rel)
     sh = G(body[CONTACT])[B.names["RightArm"]][:3, 3]
     d = gp._n(tgt - sh)
-    return [COCK, (12, "off", (0.0, -0.30, 0.18), d), (CONTACT, "tip", tgt, d),
-            (19, "off", (0.0, -0.24, 0.34), d), (22, "off", (0.0, -0.36, 0.12), (0.0, 0.1, 1.0))], tgt
+    # 0.53: from over the rim the fist came home across our own board (thumb in the rim at f21),
+    # so a high thrust comes back wide of it, on the sword side
+    wide = -0.07 if rel[1] > 1.4 else 0.0
+    # 0.53: at close range (no lunge, hips forward over the front foot) the point cocked by the hip
+    # went into the right thigh at f7; it is drawn back higher and wider there
+    # the high thrust too: its tired versions (hips lower, slower wind-up) put the point in the thigh
+    cock = ((8, "off", (-0.06, -0.30, -0.06), (0.0, 0.2, 0.98)) if rel[2] < 1.2 else
+            (8, "off", (-0.06, -0.36, -0.06), (0.0, 0.2, 0.98)) if rel[1] > 1.4 else COCK)
+    return [cock, (12, "off", (0.0, -0.30, 0.18), d), (CONTACT, "tip", tgt, d),
+            (19, "off", (wide, -0.24, 0.34), d), (22, "off", (wide, -0.36, 0.12), (0.0, 0.1, 1.0))], tgt
 
 
 def guard_body(n=31):
@@ -212,10 +220,10 @@ def parried_anchors(body, rel):
     tgt = target_of(h0, rel)
     sh = G(body[PARRIED])[B.names["RightArm"]][:3, 3]
     d = gp._n(tgt - sh)
-    off = target_of(h0, (rel[0] + 0.28, rel[1] + 0.06, rel[2] - 0.08))
+    off = target_of(h0, (rel[0] + 0.22, rel[1] + 0.10, rel[2] - 0.06))   # 0.53: was +0.28, the fist then dragged over our rim
     d2 = gp._n(off - G(body[18])[B.names["RightArm"]][:3, 3])
     return [COCK, (11, "off", (0.0, -0.30, 0.18), d), (PARRIED, "cut", tgt, d),
-            (18, "cut", off, d2), (22, "off", (0.0, -0.30, 0.16), (0.1, 0.1, 1.0))], tgt
+            (18, "cut", off, d2), (22, "off", (-0.06, -0.30, 0.16), (0.1, 0.1, 1.0))], tgt   # 0.53: home wide of our rim
 
 
 PARRIED = 14

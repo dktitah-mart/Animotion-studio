@@ -389,6 +389,12 @@ def throw_frames():
                 L[i][1] = slerp(AIM[i][1], THROWN[i][1], w)
         L[B.names["Hips"]][0] = list(np.asarray(L[B.names["Hips"]][0], float) + track(hip, k))
         turn_trunk(L, float(track(yaw, k)), float(track(pitch, k)))
+        # 0.53: with the trunk pitched over the stepping left leg the board's lower rim went into the
+        # shin (f19-26); the shield arm comes up and out a little through the follow-through
+        wb = smooth((k - 13) / 6.0) * (1.0 - smooth((k - 30) / 7.0))
+        if wb > 1e-4:
+            R.rotw(L, "LeftArm", X, -12.0 * wb)
+            R.rotw(L, "LeftArm", Z, 5.0 * wb)
         if k <= 14:
             tl = step(F["L"], fwd, (k - 5) / 8.0, lift=0.06)
         else:

@@ -169,7 +169,7 @@ def run():
     base = P("gaul_guard")
     fr, move = K.gait("run", base, stride=1.0, lift=1.0, period=20, hips_dy=-0.02, bounce=0.014, sway=0.012,
                       lean=6.0, twist=2.0, swing=(1.0, 0.5), head=8.0,
-                      arm_fn=lambda L, z, u: rotw(L, "LeftArm", Y, -20.0))
+                      arm_fn=lambda L, z, u: (rotw(L, "LeftArm", Y, -20.0), rotw(L, "LeftArm", X, -8.0)))   # 0.53: board up off the thigh
     return K.write(CULT, "run", fr, "loop", "charge, sword up, board out", ITEMS, move=round(move, 3),
                    extra={"state": "combat (3)", "carry_pose": "gaul_guard"}, board=BOARD)
 

@@ -98,25 +98,27 @@
      "worst_deg": 18.3
     },
     "Spine2": {
-     "frames": 8,
-     "worst_deg": 3.8
+     "frames": 6,
+     "worst_deg": 2.8
     }
    },
    "lint_proxy": {
     "bones": 3,
     "warnings": 3,
-    "bone_frames": 60
+    "bone_frames": 58
    },
    "gladius_in_body_mm": 0.0,
    "gladius_in_body_frames": 0,
    "gladius_in_body_where": [],
    "gladius_in_body_at": [],
-   "scutum_in_body_mm": 13.1,
+   "gladius_skin_crossings": [],
+   "scutum_in_body_mm": 0.0,
    "scutum_in_body_frames": 0,
    "scutum_in_body_where": [],
    "scutum_in_body_at": [],
-   "gladius_scutum_gap_mm": 244.8,
-   "forearm_scutum_gap_mm": 477.9,
+   "scutum_skin_crossings": [],
+   "gladius_scutum_gap_mm": 255.3,
+   "forearm_scutum_gap_mm": 519.7,
    "gladius_over_scutum_cm": 0.0,
    "gladius_over_scutum_frames": 0,
    "base_pose": {

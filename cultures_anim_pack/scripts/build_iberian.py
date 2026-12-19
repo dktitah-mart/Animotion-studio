@@ -147,7 +147,8 @@ def march(kind):
                           lean=4.0, twist=1.5, swing=(1.0, 2.0), head=4.0)
     else:
         fr, move = K.gait("run", carry, stride=0.9, lift=0.9, period=18, hips_dy=-0.035, bounce=0.012, sway=0.008,
-                          lean=7.0, twist=1.0, swing=(0.4, 2.0), head=6.0)
+                          lean=7.0, twist=1.0, swing=(0.4, 2.0), head=6.0,
+                          arm_fn=lambda L, z, u: rotw(L, "RightArm", Z, -7.0))   # 0.53: falcata off the thigh
     return K.write(CULT, f"march_{kind}", fr, "loop", f"march {kind}, falcata carried low", ITEMS,
                    move=round(move, 3), extra={"state": "march (2)", "carry_pose": "iberian_march"})
 
@@ -164,7 +165,7 @@ def run():
     base = P("iberian_guard")
     fr, move = K.gait("run", base, stride=0.9, lift=0.9, period=18, hips_dy=-0.03, bounce=0.012, sway=0.008,
                       lean=7.0, twist=1.5, swing=(1.0, 0.5), head=8.0,
-                      arm_fn=lambda L, z, u: rotw(L, "LeftArm", Y, -32.0))
+                      arm_fn=lambda L, z, u: (rotw(L, "LeftArm", Y, -32.0), rotw(L, "LeftArm", Z, 5.0)))   # 0.53: board off the thigh
     return K.write(CULT, "run", fr, "loop", "low fast run, falcata up, board out", ITEMS, move=round(move, 3),
                    extra={"state": "combat (3)", "carry_pose": "iberian_guard"}, board=BOARD)
 

@@ -54,9 +54,9 @@
    },
    "rest_sole_m": -0.0175,
    "max_jump_deg": {
-    "RightArm": 28.7,
-    "RightHand_d": 19.6,
+    "RightArm": 31.2,
     "LeftArm": 19.3,
+    "RightHand_d": 19.2,
     "LeftForeArm_d": 18.1
    },
    "frontage_m": 0.9,
@@ -84,24 +84,24 @@
      "worst_deg": 43.0
     },
     "RightHand_d": {
-     "frames": 29,
-     "worst_deg": 37.6
+     "frames": 32,
+     "worst_deg": 23.7
     },
     "RightLeg": {
      "frames": 17,
      "worst_deg": 5.8
     },
-    "RightArm": {
+    "RightForeArm": {
      "frames": 5,
-     "worst_deg": 38.1
+     "worst_deg": 10.0
     },
     "RightUpLeg": {
      "frames": 12,
      "worst_deg": 18.3
     },
-    "RightForeArm": {
-     "frames": 4,
-     "worst_deg": 3.5
+    "RightArm": {
+     "frames": 2,
+     "worst_deg": 10.7
     },
     "LeftFoot": {
      "frames": 4,
@@ -110,19 +110,21 @@
    },
    "lint_proxy": {
     "bones": 9,
-    "warnings": 15,
-    "bone_frames": 162
+    "warnings": 13,
+    "bone_frames": 163
    },
-   "gladius_in_body_mm": 8.1,
+   "gladius_in_body_mm": 0.0,
    "gladius_in_body_frames": 0,
    "gladius_in_body_where": [],
    "gladius_in_body_at": [],
+   "gladius_skin_crossings": [],
    "scutum_in_body_mm": 0.0,
    "scutum_in_body_frames": 0,
    "scutum_in_body_where": [],
    "scutum_in_body_at": [],
-   "gladius_scutum_gap_mm": 38.4,
-   "forearm_scutum_gap_mm": 51.4,
+   "scutum_skin_crossings": [],
+   "gladius_scutum_gap_mm": 109.1,
+   "forearm_scutum_gap_mm": 92.5,
    "gladius_over_scutum_cm": 0.0,
    "gladius_over_scutum_frames": 0,
    "base_pose": {

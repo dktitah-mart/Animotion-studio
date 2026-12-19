@@ -19,9 +19,9 @@
    },
    "state": "combat (3), melee",
    "aim_m": [
-    -0.322,
-    1.251,
-    1.044
+    -0.327,
+    1.242,
+    1.045
    ]
   },
   "accept": {
@@ -49,15 +49,15 @@
     },
     "state": "combat (3), melee",
     "aim_m": [
-     -0.322,
-     1.251,
-     1.044
+     -0.327,
+     1.242,
+     1.045
     ]
    },
    "rest_sole_m": -0.0175,
    "max_jump_deg": {
-    "RightArm": 14.8,
-    "RightForeArm": 14.4,
+    "RightArm": 13.5,
+    "RightForeArm": 13.3,
     "RightLeg": 12.5,
     "LeftLeg": 10.4
    },
@@ -86,8 +86,8 @@
      "worst_deg": 8.8
     },
     "RightHand_d": {
-     "frames": 31,
-     "worst_deg": 12.0
+     "frames": 29,
+     "worst_deg": 8.7
     },
     "Spine1": {
      "frames": 31,
@@ -108,13 +108,14 @@
    },
    "lint_proxy": {
     "bones": 8,
-    "warnings": 9,
-    "bone_frames": 196
+    "warnings": 10,
+    "bone_frames": 194
    },
-   "pugio_in_body_mm": 8.4,
+   "pugio_in_body_mm": 0.0,
    "pugio_in_body_frames": 0,
    "pugio_in_body_where": [],
    "pugio_in_body_at": [],
+   "pugio_skin_crossings": [],
    "seam_guard_mm": [
     0.0,
     0.0

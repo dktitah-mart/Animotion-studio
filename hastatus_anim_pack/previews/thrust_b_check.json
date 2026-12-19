@@ -16,14 +16,14 @@
    },
    "frontage_m": 0.9,
    "tip_at_contact": [
-    -0.105,
-    1.473,
-    1.526
+    -0.103,
+    1.476,
+    1.524
    ],
    "blade_dir_at_contact": [
-    -0.002,
-    0.45,
-    0.893
+    0.001,
+    0.453,
+    0.892
    ],
    "from": "thrust's body and step (0.45), the sword arm keyed by two-bone IK on a straight path",
    "aimed_at": [
@@ -62,14 +62,14 @@
     },
     "frontage_m": 0.9,
     "tip_at_contact": [
-     -0.105,
-     1.473,
-     1.526
+     -0.103,
+     1.476,
+     1.524
     ],
     "blade_dir_at_contact": [
-     -0.002,
-     0.45,
-     0.893
+     0.001,
+     0.453,
+     0.892
     ],
     "from": "thrust's body and step (0.45), the sword arm keyed by two-bone IK on a straight path",
     "aimed_at": [
@@ -86,9 +86,9 @@
    },
    "rest_sole_m": -0.0175,
    "max_jump_deg": {
-    "RightArm": 33.8,
-    "RightHand_d": 25.4,
-    "RightForeArm": 23.5,
+    "RightArm": 37.0,
+    "RightHand_d": 25.0,
+    "RightForeArm": 23.8,
     "RightShoulder": 23.2
    },
    "frontage_m": 0.9,
@@ -112,8 +112,8 @@
      "worst_deg": 18.2
     },
     "RightHand_d": {
-     "frames": 22,
-     "worst_deg": 42.3
+     "frames": 25,
+     "worst_deg": 26.6
     },
     "RightFoot": {
      "frames": 28,
@@ -123,17 +123,17 @@
      "frames": 10,
      "worst_deg": 5.5
     },
-    "RightArm": {
-     "frames": 4,
-     "worst_deg": 38.5
+    "RightForeArm": {
+     "frames": 5,
+     "worst_deg": 10.0
     },
     "RightUpLeg": {
      "frames": 8,
      "worst_deg": 20.0
     },
-    "RightForeArm": {
-     "frames": 3,
-     "worst_deg": 3.8
+    "RightArm": {
+     "frames": 1,
+     "worst_deg": 14.9
     },
     "LeftFoot": {
      "frames": 2,
@@ -142,19 +142,21 @@
    },
    "lint_proxy": {
     "bones": 9,
-    "warnings": 15,
-    "bone_frames": 118
+    "warnings": 13,
+    "bone_frames": 120
    },
    "gladius_in_body_mm": 0.0,
    "gladius_in_body_frames": 0,
    "gladius_in_body_where": [],
    "gladius_in_body_at": [],
+   "gladius_skin_crossings": [],
    "scutum_in_body_mm": 0.0,
    "scutum_in_body_frames": 0,
    "scutum_in_body_where": [],
    "scutum_in_body_at": [],
-   "gladius_scutum_gap_mm": 42.6,
-   "forearm_scutum_gap_mm": 59.9,
+   "scutum_skin_crossings": [],
+   "gladius_scutum_gap_mm": 108.8,
+   "forearm_scutum_gap_mm": 104.9,
    "gladius_over_scutum_cm": 0.0,
    "gladius_over_scutum_frames": 0,
    "seam_guard_mm": [

@@ -44,7 +44,7 @@
    "frontage_m": 0.9,
    "lateral_m": {
     "left": 0.478,
-    "right": 0.349,
+    "right": 0.373,
     "left_limit": 0.639,
     "right_limit": 0.572
    },
@@ -70,14 +70,16 @@
     "warnings": 4,
     "bone_frames": 46
    },
-   "falcata_in_body_mm": 4.0,
+   "falcata_in_body_mm": 0.0,
    "falcata_in_body_frames": 0,
    "falcata_in_body_where": [],
    "falcata_in_body_at": [],
+   "falcata_skin_crossings": [],
    "iber_scutum_in_body_mm": 0.0,
    "iber_scutum_in_body_frames": 0,
    "iber_scutum_in_body_where": [],
    "iber_scutum_in_body_at": [],
+   "iber_scutum_skin_crossings": [],
    "seam_mm": 0.0,
    "fails": [],
    "ok": true

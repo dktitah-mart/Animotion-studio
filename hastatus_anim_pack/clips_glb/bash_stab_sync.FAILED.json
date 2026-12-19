@@ -23,11 +23,11 @@
   }
  ],
  "victim_offset_m": [
-  -0.2468,
-  1.331
+  -0.2539,
+  1.3306
  ],
  "victim_yaw_deg": 180.0,
- "sync_distance_m": 1.3537,
+ "sync_distance_m": 1.3546,
  "contact_frames": {
   "bash_board_on_board": 18,
   "stab": 53

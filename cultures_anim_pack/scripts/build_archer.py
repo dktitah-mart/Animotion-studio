@@ -307,17 +307,18 @@ def stab(var, cult=CULT, pose="archer_guard"):
     lh = lambda d: (lambda L: {"kind": "free", "wrist": K.offset(L, base, "L", d),  # noqa: E731
                                "pole": K.offset(L, base, "L", (0.18, -0.16, -0.10))})
     if var == "thrust":    # drawn back at the hip, driven in under the ribs
-        keys_r = [(0, None), (7, _off(base, 0.02, -0.03, -0.10, (0.04, 0.1, 1.0))),
+        keys_r = [(0, None), (7, _off(base, 0.03, -0.03, -0.04, (0.04, 0.15, 1.0))),
                   (K_HIT, _off(base, 0.05, 0.02, 0.38, (0.06, 0.05, 1.0))), (K_HIT + 3, _off(base, 0.05, 0.01, 0.36, (0.06, 0.03, 1.0))),
                   (N_STRIKE, None)]
         label = "pugio driven in under the ribs"
     else:                  # backhand slash across at the neck, from the left shoulder
-        keys_r = [(0, None), (7, _off(base, 0.22, 0.18, -0.04, (0.6, 0.6, 0.3), (-0.25, -0.15, -0.15))),
+        keys_r = [(0, None), (7, _off(base, 0.18, 0.18, 0.08, (0.5, 0.7, 0.5), (-0.25, -0.15, -0.15))),
                   (K_HIT, _off(base, 0.02, 0.14, 0.34, (-0.7, 0.2, 0.7))),
                   (K_HIT + 4, _off(base, -0.12, 0.06, 0.28, (-0.8, 0.0, 0.5))), (N_STRIKE, None)]
         label = "backhand slash across at the neck"
     keys = {"R": keys_r,
-            "L": [(0, None), (K_HIT, lh((0.06, -0.06, -0.06))), (N_STRIKE - 6, lh((0.0, 0.0, 0.0))), (N_STRIKE, None)]}
+            "L": [(0, None)] + ([(7, lh((0.10, -0.14, -0.02)))] if var == "slash" else []) +   # 0.53: out of the backswing
+                 [(K_HIT, lh((0.06, -0.06, -0.06))), (N_STRIKE - 6, lh((0.0, 0.0, 0.0))), (N_STRIKE, None)]}
     fr, rep = K.keyed_frames(N_STRIKE, body, keys, base, dense=DAG)
     tip = K.ends(G(fr[K_HIT]), DAG)[1]
     print(var, "tip at contact", np.round(tip, 3), flush=True)
