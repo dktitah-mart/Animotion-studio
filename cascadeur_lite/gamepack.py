@@ -195,6 +195,69 @@ def write_glb(path, j, bin_):
         fh.write(struct.pack("<I4s", len(bn), b"BIN\0") + bn)
 
 
+def write_clip(template_glb, out_glb, frames, body, name="clip"):
+    """0.46: a clip GLB written from per-frame body locals (list over frames of [t, q, s] per node),
+    30 fps, one animation. The template (any clip GLB of the pack: nodes, skin, inverse binds) gives
+    the skeleton; every node under the hips and the skin's joints gets translation / rotation / scale
+    keys on every frame. The template's own animations are dropped."""
+    j, b = read_glb(template_glb)
+    tn = {n.get("name", ""): i for i, n in enumerate(j["nodes"])}
+    keep_acc = set()
+    for sk in j.get("skins", []):
+        if "inverseBindMatrices" in sk:
+            keep_acc.add(sk["inverseBindMatrices"])
+    nj = {k: v for k, v in j.items() if k not in ("animations", "accessors", "bufferViews", "buffers")}
+    acc, bvs, blob = [], [], bytearray()
+
+    def put(arr, typ, comp=5126, minmax=False, target=None):
+        arr = np.ascontiguousarray(arr, dtype=np.float32 if comp == 5126 else _CT[comp])
+        while len(blob) % 4:
+            blob.append(0)
+        bv = {"buffer": 0, "byteOffset": len(blob), "byteLength": arr.nbytes}
+        blob.extend(arr.tobytes())
+        bvs.append(bv)
+        a = {"bufferView": len(bvs) - 1, "componentType": comp, "count": int(arr.shape[0]), "type": typ}
+        if minmax:
+            a["min"] = [float(x) for x in np.atleast_1d(arr.min(0))]
+            a["max"] = [float(x) for x in np.atleast_1d(arr.max(0))]
+        acc.append(a)
+        return len(acc) - 1
+
+    remap = {}
+    for i in sorted(keep_acc):
+        a = j["accessors"][i]
+        remap[i] = put(accessor(j, b, i).reshape(a["count"], -1), a["type"], a["componentType"])
+    for sk in nj.get("skins", []):
+        if "inverseBindMatrices" in sk:
+            sk["inverseBindMatrices"] = remap[sk["inverseBindMatrices"]]
+    n = len(frames)
+    tacc = put(np.arange(n, dtype=float).reshape(-1, 1) / FPS, "SCALAR", minmax=True)
+    names = sorted(set(joints_names(body)) & set(tn))
+    samplers, channels = [], []
+    for nm in names:
+        i = body.names[nm]
+        T = np.array([f[i][0] for f in frames], float)
+        Q = np.array([_n(np.asarray(f[i][1], float)) for f in frames], float)
+        for k in range(1, n):
+            if Q[k] @ Q[k - 1] < 0:
+                Q[k] = -Q[k]
+        S = np.array([f[i][2] for f in frames], float)
+        for path, arr, typ in (("translation", T, "VEC3"), ("rotation", Q, "VEC4"), ("scale", S, "VEC3")):
+            samplers.append({"input": tacc, "output": put(arr, typ), "interpolation": "LINEAR"})
+            channels.append({"sampler": len(samplers) - 1, "target": {"node": tn[nm], "path": path}})
+    nj["animations"] = [{"name": name, "samplers": samplers, "channels": channels}]
+    nj["accessors"], nj["bufferViews"] = acc, bvs
+    nj["buffers"] = [{"byteLength": len(blob)}]
+    write_glb(out_glb, nj, blob)
+    return out_glb
+
+
+def joints_names(body):
+    js = {body.j["nodes"][i].get("name", "") for i in body.joints}
+    js |= body.descendants("Hips")
+    return sorted(x for x in js if x)
+
+
 def accessor(j, b, i):
     a = j["accessors"][i]
     bv = j["bufferViews"][a["bufferView"]]

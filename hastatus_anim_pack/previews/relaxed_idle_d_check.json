@@ -1,0 +1,67 @@
+{
+ "summary": {
+  "clip": "relaxed_idle_d.glb",
+  "seconds": 5.8,
+  "kind": "loop",
+  "move": 0.0,
+  "accept": {
+   "seconds": 5.8,
+   "frames": 175,
+   "name": "male/relaxed_idle_d",
+   "extras": {
+    "seconds": 5.8,
+    "once": false,
+    "move": 0.0,
+    "release": null,
+    "label": "Standing easy, rolls the shoulders",
+    "fps": 30,
+    "state": "relaxed",
+    "carry": "empty",
+    "props": {
+     "gladius": "sheathed",
+     "scutum": "LeftHand",
+     "pila": null
+    },
+    "base_pose": "relaxed",
+    "desync": {
+     "variant": "d",
+     "period_s": 5.8
+    }
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftLeg": 4.0,
+    "RightLeg": 4.0,
+    "LeftUpLeg": 2.0,
+    "RightUpLeg": 2.0
+   },
+   "feet_min_m": -0.015,
+   "floor_m": -0.0175,
+   "body_min_m": -0.015,
+   "feet_hang_max_m": 0.0025,
+   "joints_over": {
+    "Spine1": {
+     "frames": 175,
+     "worst_deg": 15.1
+    }
+   },
+   "lint_proxy": {
+    "bones": 1,
+    "warnings": 1,
+    "bone_frames": 175
+   },
+   "scutum_in_body_mm": 0.0,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "relaxed",
+    "start_seam_mm": 0.2,
+    "end_pose": "relaxed",
+    "end_seam_mm": 0.2
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

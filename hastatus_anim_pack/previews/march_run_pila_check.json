@@ -1,0 +1,77 @@
+{
+ "summary": {
+  "clip": "march_run_pila.glb",
+  "seconds": 0.6333333333333333,
+  "kind": "loop",
+  "move": 3.342,
+  "accept": {
+   "seconds": 0.6333,
+   "frames": 20,
+   "name": "male/march_run_pila",
+   "extras": {
+    "seconds": 0.6333,
+    "once": false,
+    "move": 3.342,
+    "release": null,
+    "label": "March, run, pila",
+    "fps": 30,
+    "state": "relaxed",
+    "carry": "pila",
+    "props": {
+     "gladius": "sheathed",
+     "scutum": "LeftHand",
+     "pila": "2 in RightHand"
+    },
+    "base_upper": "pila_carry",
+    "source_legs": "run.glb"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftLeg": 27.4,
+    "RightLeg": 26.9,
+    "LeftFoot": 26.7,
+    "RightUpLeg": 25.6
+   },
+   "feet_min_m": -0.0069,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0069,
+   "joints_over": {
+    "RightUpLeg": {
+     "frames": 4,
+     "worst_deg": 8.4
+    },
+    "RightFoot": {
+     "frames": 13,
+     "worst_deg": 45.9
+    },
+    "LeftHand_d": {
+     "frames": 20,
+     "worst_deg": 1.5
+    },
+    "LeftFoot": {
+     "frames": 9,
+     "worst_deg": 43.5
+    },
+    "LeftUpLeg": {
+     "frames": 2,
+     "worst_deg": 17.6
+    }
+   },
+   "lint_proxy": {
+    "bones": 5,
+    "warnings": 8,
+    "bone_frames": 48
+   },
+   "scutum_in_body_mm": 0.0,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "seam_mm": 0.0,
+   "fails": [],
+   "ok": true,
+   "pila_in_body_mm": 0.0,
+   "pila_nearest_bone": "Scabbard",
+   "pila_clearance_mm": 4.2,
+   "pila_lowest_end_m": 0.46
+  }
+ }
+}

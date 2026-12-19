@@ -1,0 +1,60 @@
+# Joints of game_body/body.glb and mh_roman_1/2/3/body.glb (skin order, 0.46)
+# Scabbard: child of Hips; SheathedHilt: child of Scabbard.
+ 0 Hips
+ 1 LeftUpLeg
+ 2 LeftLeg
+ 3 LeftFoot
+ 4 LeftToeBase
+ 5 RightUpLeg
+ 6 RightLeg
+ 7 RightFoot
+ 8 RightToeBase
+ 9 Spine
+10 Spine1
+11 Spine2
+12 LeftShoulder
+13 LeftArm
+14 LeftForeArm_d
+15 LeftForeArm
+16 LeftHand_d
+17 LeftHand
+18 mixamorig:LeftHandIndex1
+19 mixamorig:LeftHandIndex2
+20 mixamorig:LeftHandIndex3
+21 mixamorig:LeftHandMiddle1
+22 mixamorig:LeftHandMiddle2
+23 mixamorig:LeftHandMiddle3
+24 mixamorig:LeftHandPinky1
+25 mixamorig:LeftHandPinky2
+26 mixamorig:LeftHandPinky3
+27 mixamorig:LeftHandRing1
+28 mixamorig:LeftHandRing2
+29 mixamorig:LeftHandRing3
+30 mixamorig:LeftHandThumb1
+31 mixamorig:LeftHandThumb2
+32 mixamorig:LeftHandThumb3
+33 Neck
+34 Head_d
+35 Head
+36 RightShoulder
+37 RightArm
+38 RightForeArm
+39 RightHand_d
+40 mixamorig:RightHandIndex1
+41 mixamorig:RightHandIndex2
+42 mixamorig:RightHandIndex3
+43 mixamorig:RightHandMiddle1
+44 mixamorig:RightHandMiddle2
+45 mixamorig:RightHandMiddle3
+46 mixamorig:RightHandPinky1
+47 mixamorig:RightHandPinky2
+48 mixamorig:RightHandPinky3
+49 mixamorig:RightHandRing1
+50 mixamorig:RightHandRing2
+51 mixamorig:RightHandRing3
+52 mixamorig:RightHandThumb1
+53 mixamorig:RightHandThumb2
+54 mixamorig:RightHandThumb3
+55 RightHand
+56 Scabbard
+57 SheathedHilt
