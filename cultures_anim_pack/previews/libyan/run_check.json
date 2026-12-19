@@ -1,0 +1,86 @@
+{
+ "summary": {
+  "clip": "run.glb",
+  "seconds": 0.7333333333333333,
+  "kind": "loop",
+  "move": 2.613,
+  "extras": {
+   "culture": "libyan",
+   "frontage_m": 0.9,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   },
+   "state": "combat (3)",
+   "carry_pose": "libyan_guard"
+  },
+  "accept": {
+   "seconds": 0.7333,
+   "frames": 23,
+   "name": "male/run",
+   "extras": {
+    "seconds": 0.7333,
+    "once": false,
+    "move": 2.613,
+    "release": null,
+    "label": "run, spear levelled, board up",
+    "fps": 30,
+    "culture": "libyan",
+    "frontage_m": 0.9,
+    "props": {
+     "spear": "RightHand",
+     "aspis": "LeftForeArm"
+    },
+    "state": "combat (3)",
+    "carry_pose": "libyan_guard"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftFoot": 20.6,
+    "RightUpLeg": 18.3,
+    "LeftUpLeg": 17.7,
+    "RightFoot": 17.2
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.726,
+    "right": 0.476,
+    "left_limit": 0.74,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0065,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0065,
+   "joints_over": {
+    "RightFoot": {
+     "frames": 16,
+     "worst_deg": 44.3
+    },
+    "LeftFoot": {
+     "frames": 13,
+     "worst_deg": 43.2
+    }
+   },
+   "lint_proxy": {
+    "bones": 2,
+    "warnings": 4,
+    "bone_frames": 29
+   },
+   "spear_in_body_mm": 0.0,
+   "spear_in_body_frames": 0,
+   "spear_in_body_where": [],
+   "spear_in_body_at": [],
+   "aspis_in_body_mm": 0.0,
+   "aspis_in_body_frames": 0,
+   "aspis_in_body_where": [],
+   "aspis_in_body_at": [],
+   "spear_aspis_gap_mm": 138.5,
+   "forearm_aspis_gap_mm": 322.8,
+   "spear_over_aspis_cm": 0.0,
+   "spear_over_aspis_frames": 0,
+   "seam_mm": 0.0,
+   "fails": [],
+   "ok": true
+  }
+ }
+}

@@ -1,0 +1,131 @@
+{
+ "summary": {
+  "clip": "death.glb",
+  "seconds": 2.3,
+  "kind": "death",
+  "move": 0.0,
+  "extras": {
+   "culture": "libyan",
+   "frontage_m": 0.9,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   },
+   "base_pose": {
+    "start": "libyan_guard",
+    "end": null
+   },
+   "events": {
+    "hit": {
+     "frame": 4,
+     "time_s": 0.1333
+    },
+    "fall": {
+     "frame": 20,
+     "time_s": 0.6667
+    },
+    "ground": {
+     "frame": 36,
+     "time_s": 1.2
+    }
+   },
+   "hit_place": "helmet",
+   "state": "combat (3), death",
+   "build": {
+    "floor": "{'lift_mm': [0.0, 0.0, 0.0, 228.2, 221.9, 145.2, 111.9, 105.5, 104.5, 104.5, 104.5, 104.5]}",
+    "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftLeg': 116.4, 'LeftFoot': 111.8, 'RightFoot': 76.9, 'RightLeg': 47.8, 'Spine1': 20.4, 'Head_d': 13.2, 'RightHand_d': 10.2, 'Spine2': 4.9, 'RightArm': 1.1}, 'right_arm_out': {}, 'shield_up': {}, 'hips_moved_mm': [-80.3, 289.8], 'lowest_mm': 2.0}",
+    "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -0.0, -3.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}"
+   }
+  },
+  "accept": {
+   "seconds": 2.3,
+   "frames": 70,
+   "name": "male/death",
+   "extras": {
+    "seconds": 2.3,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "Death: struck on the helmet, sits down hard, falls on his back",
+    "fps": 30,
+    "culture": "libyan",
+    "frontage_m": 0.9,
+    "props": {
+     "spear": "RightHand",
+     "aspis": "LeftForeArm"
+    },
+    "base_pose": {
+     "start": "libyan_guard",
+     "end": null
+    },
+    "events": {
+     "hit": {
+      "frame": 4,
+      "time_s": 0.1333
+     },
+     "fall": {
+      "frame": 20,
+      "time_s": 0.6667
+     },
+     "ground": {
+      "frame": 36,
+      "time_s": 1.2
+     }
+    },
+    "hit_place": "helmet",
+    "state": "combat (3), death",
+    "build": {
+     "floor": "{'lift_mm': [0.0, 0.0, 0.0, 228.2, 221.9, 145.2, 111.9, 105.5, 104.5, 104.5, 104.5, 104.5]}",
+     "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftLeg': 116.4, 'LeftFoot': 111.8, 'RightFoot': 76.9, 'RightLeg': 47.8, 'Spine1': 20.4, 'Head_d': 13.2, 'RightHand_d': 10.2, 'Spine2': 4.9, 'RightArm': 1.1}, 'right_arm_out': {}, 'shield_up': {}, 'hips_moved_mm': [-80.3, 289.8], 'lowest_mm': 2.0}",
+     "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -0.0, -3.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}"
+    }
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftUpLeg": 18.9,
+    "Neck": 15.3,
+    "RightLeg": 12.1,
+    "LeftLeg": 11.3
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.702,
+    "right": 0.542,
+    "left_limit": 0.9,
+    "right_limit": 0.9
+   },
+   "feet_min_m": -0.014,
+   "floor_m": -0.016,
+   "body_min_m": -0.014,
+   "joints_over": {
+    "RightLeg": {
+     "frames": 5,
+     "worst_deg": 3.3
+    },
+    "RightFoot": {
+     "frames": 5,
+     "worst_deg": 3.0
+    },
+    "Spine1": {
+     "frames": 6,
+     "worst_deg": 16.2
+    },
+    "Head_d": {
+     "frames": 5,
+     "worst_deg": 2.7
+    }
+   },
+   "lint_proxy": {
+    "bones": 4,
+    "warnings": 4,
+    "bone_frames": 21
+   },
+   "base_pose": {
+    "start_pose": "libyan_guard",
+    "start_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

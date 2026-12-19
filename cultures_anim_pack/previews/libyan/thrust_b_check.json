@@ -1,0 +1,140 @@
+{
+ "summary": {
+  "clip": "thrust_b.glb",
+  "seconds": 1.0,
+  "kind": "strike",
+  "move": 0.0,
+  "extras": {
+   "culture": "libyan",
+   "frontage_m": 0.9,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   },
+   "base_pose": "libyan_guard",
+   "events": {
+    "contact": {
+     "frame": 16,
+     "time_s": 0.5333
+    }
+   },
+   "state": "combat (3)",
+   "aim_m": [
+    -0.2,
+    1.479,
+    2.198
+   ]
+  },
+  "accept": {
+   "seconds": 1.0,
+   "frames": 31,
+   "name": "male/thrust_b",
+   "extras": {
+    "seconds": 1.0,
+    "once": true,
+    "move": 0.0,
+    "release": 0.5333,
+    "label": "rising thrust at the face, beside the rim",
+    "fps": 30,
+    "culture": "libyan",
+    "frontage_m": 0.9,
+    "props": {
+     "spear": "RightHand",
+     "aspis": "LeftForeArm"
+    },
+    "base_pose": "libyan_guard",
+    "events": {
+     "contact": {
+      "frame": 16,
+      "time_s": 0.5333
+     }
+    },
+    "state": "combat (3)",
+    "aim_m": [
+     -0.2,
+     1.479,
+     2.198
+    ]
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightArm": 25.2,
+    "RightHand_d": 24.5,
+    "RightForeArm": 15.0,
+    "LeftLeg": 9.9
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.71,
+    "right": 0.542,
+    "left_limit": 0.74,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0036,
+   "joints_over": {
+    "RightLeg": {
+     "frames": 16,
+     "worst_deg": 4.2
+    },
+    "RightFoot": {
+     "frames": 31,
+     "worst_deg": 7.7
+    },
+    "Spine1": {
+     "frames": 31,
+     "worst_deg": 16.9
+    },
+    "Head_d": {
+     "frames": 31,
+     "worst_deg": 2.7
+    },
+    "LeftLeg": {
+     "frames": 20,
+     "worst_deg": 5.4
+    },
+    "RightArm": {
+     "frames": 2,
+     "worst_deg": 1.2
+    },
+    "RightHand_d": {
+     "frames": 12,
+     "worst_deg": 8.8
+    }
+   },
+   "lint_proxy": {
+    "bones": 7,
+    "warnings": 11,
+    "bone_frames": 143
+   },
+   "spear_in_body_mm": 0.0,
+   "spear_in_body_frames": 0,
+   "spear_in_body_where": [],
+   "spear_in_body_at": [],
+   "aspis_in_body_mm": 2.1,
+   "aspis_in_body_frames": 0,
+   "aspis_in_body_where": [],
+   "aspis_in_body_at": [],
+   "spear_aspis_gap_mm": 45.0,
+   "forearm_aspis_gap_mm": 63.8,
+   "spear_over_aspis_cm": 0.0,
+   "spear_over_aspis_frames": 0,
+   "seam_guard_mm": [
+    0.0,
+    0.0
+   ],
+   "base_pose": {
+    "start_pose": "libyan_guard",
+    "start_seam_mm": 0.0,
+    "end_pose": "libyan_guard",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "on_screen_s": 1.072,
+   "fails": [],
+   "ok": true
+  }
+ }
+}

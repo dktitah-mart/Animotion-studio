@@ -1,0 +1,117 @@
+{
+ "summary": {
+  "clip": "impact.glb",
+  "seconds": 1.0,
+  "kind": "once",
+  "move": 0.0,
+  "extras": {
+   "culture": "libyan",
+   "frontage_m": 0.9,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   },
+   "base_pose": "libyan_guard",
+   "events": {
+    "hit": {
+     "frame": 2,
+     "time_s": 0.0667
+    }
+   },
+   "state": "combat (3)"
+  },
+  "accept": {
+   "seconds": 1.0,
+   "frames": 31,
+   "name": "male/impact",
+   "extras": {
+    "seconds": 1.0,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "struck on the board",
+    "fps": 30,
+    "culture": "libyan",
+    "frontage_m": 0.9,
+    "props": {
+     "spear": "RightHand",
+     "aspis": "LeftForeArm"
+    },
+    "base_pose": "libyan_guard",
+    "events": {
+     "hit": {
+      "frame": 2,
+      "time_s": 0.0667
+     }
+    },
+    "state": "combat (3)"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftArm": 11.4,
+    "LeftForeArm_d": 9.0,
+    "RightArm": 7.1,
+    "RightLeg": 4.9
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.702,
+    "right": 0.542,
+    "left_limit": 0.74,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0058,
+   "joints_over": {
+    "RightLeg": {
+     "frames": 31,
+     "worst_deg": 7.0
+    },
+    "RightFoot": {
+     "frames": 31,
+     "worst_deg": 11.0
+    },
+    "Spine1": {
+     "frames": 31,
+     "worst_deg": 18.6
+    },
+    "Head_d": {
+     "frames": 31,
+     "worst_deg": 2.7
+    },
+    "RightHand_d": {
+     "frames": 18,
+     "worst_deg": 7.8
+    }
+   },
+   "lint_proxy": {
+    "bones": 5,
+    "warnings": 5,
+    "bone_frames": 142
+   },
+   "spear_in_body_mm": 0.0,
+   "spear_in_body_frames": 0,
+   "spear_in_body_where": [],
+   "spear_in_body_at": [],
+   "aspis_in_body_mm": 13.5,
+   "aspis_in_body_frames": 0,
+   "aspis_in_body_where": [],
+   "aspis_in_body_at": [],
+   "spear_aspis_gap_mm": 107.1,
+   "forearm_aspis_gap_mm": 269.5,
+   "spear_over_aspis_cm": 0.0,
+   "spear_over_aspis_frames": 0,
+   "base_pose": {
+    "start_pose": "libyan_guard",
+    "start_seam_mm": 0.0,
+    "end_pose": "libyan_guard",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

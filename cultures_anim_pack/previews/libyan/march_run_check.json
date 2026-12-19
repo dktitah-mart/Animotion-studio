@@ -1,0 +1,94 @@
+{
+ "summary": {
+  "clip": "march_run.glb",
+  "seconds": 0.7333333333333333,
+  "kind": "loop",
+  "move": 2.473,
+  "extras": {
+   "culture": "libyan",
+   "frontage_m": 0.9,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   },
+   "state": "march (2)",
+   "carry_pose": "libyan_march"
+  },
+  "accept": {
+   "seconds": 0.7333,
+   "frames": 23,
+   "name": "male/march_run",
+   "extras": {
+    "seconds": 0.7333,
+    "once": false,
+    "move": 2.473,
+    "release": null,
+    "label": "march run, spear upright",
+    "fps": 30,
+    "culture": "libyan",
+    "frontage_m": 0.9,
+    "props": {
+     "spear": "RightHand",
+     "aspis": "LeftForeArm"
+    },
+    "state": "march (2)",
+    "carry_pose": "libyan_march"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftFoot": 20.0,
+    "RightUpLeg": 17.1,
+    "LeftUpLeg": 16.8,
+    "RightFoot": 16.0
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.427,
+    "right": 0.365,
+    "left_limit": 0.74,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0065,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0065,
+   "joints_over": {
+    "RightLeg": {
+     "frames": 8,
+     "worst_deg": 11.1
+    },
+    "RightFoot": {
+     "frames": 18,
+     "worst_deg": 45.0
+    },
+    "LeftFoot": {
+     "frames": 17,
+     "worst_deg": 44.0
+    },
+    "Spine2": {
+     "frames": 1,
+     "worst_deg": 1.3
+    },
+    "LeftLeg": {
+     "frames": 5,
+     "worst_deg": 14.8
+    }
+   },
+   "lint_proxy": {
+    "bones": 5,
+    "warnings": 8,
+    "bone_frames": 49
+   },
+   "spear_in_body_mm": 0.0,
+   "spear_in_body_frames": 0,
+   "spear_in_body_where": [],
+   "spear_in_body_at": [],
+   "aspis_in_body_mm": 0.3,
+   "aspis_in_body_frames": 0,
+   "aspis_in_body_where": [],
+   "aspis_in_body_at": [],
+   "seam_mm": 0.0,
+   "fails": [],
+   "ok": true
+  }
+ }
+}

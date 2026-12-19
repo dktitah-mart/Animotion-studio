@@ -30,6 +30,27 @@ AXES = {
     "UPRIGHT": ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
     "SHIELD_HAND": ((1, 0, 0), (0, 0, -1), (0, 1, 0)),    # handle along socket X, face = socket Y, bottom = +Z
 }
+
+
+def _aspis_arm(tilt_deg=10.0):
+    """0.52: the aspis (hoplon) on the forearm, not in the fist: the forearm through the porpax at
+    the centre, the fist on the antilabe near the rim. LeftForeArm's axes (Mixamo): Y along the bone
+    (elbow to wrist), -X the thumb side, -Z the back of the forearm (measured on body.glb's hand:
+    thumb and knuckles). The board's face (model Z) looks out over the back of the forearm, its up
+    (model Y) to the thumb side, its across (model X) along the bone; tilted `tilt_deg` about the
+    thumb axis so the fist end of the forearm lies nearer the rim plane than the elbow end (the dish
+    is deep at the centre, shallow at the rim)."""
+    t = math.radians(tilt_deg)
+    cz = (0.0, -math.sin(t), -math.cos(t))      # face out: the back of the forearm, leaning to the elbow
+    cy = (-1.0, 0.0, 0.0)                       # up: the thumb side
+    cx = tuple(float(v) for v in np.cross(cy, cz))
+    return tuple(tuple(round(v, 4) for v in a) for a in (cx, cy, cz))
+
+
+AXES["ASPIS_ARM"] = _aspis_arm()
+# where the aspis sits on the forearm (0.52): its centre 3 cm past the elbow, the forearm's axis 4.5 cm
+# deep in the dish; `at` is the model's box centre (half the dish depth, 11 cm) in the bone's axes
+ASPIS_AT = (0.0, 0.03, -0.004)
 # the two the hastatus uses; load_items() reads the whole table from the game's props.gd
 ITEMS = {
     "gladius": {"file": "prop_01_LOD0.glb", "socket": "RightHand", "len": 0.72, "grip": 0.83,
@@ -43,6 +64,27 @@ ITEMS = {
               "axes": AXES["POINT_UP"], "at": HAND},
     "pilum_spare": {"file": "prop_pilum_heavy.glb", "socket": "LeftHand", "slot": "spare", "len": 2.0, "grip": 0.36,
                     "axes": AXES["SHIELD_HAND"], "at": (0.04, 0.06, 0.03)},
+    # 0.52 other cultures: as in the game's props.gd (11-17 Dec), plus "aspis" (new: on the forearm)
+    "spear": {"file": "prop_04_LOD0.glb", "socket": "RightHand", "slot": "main", "len": 2.4, "thick": 0.07,
+              "grip": 0.35, "axes": AXES["POINT_UP"], "at": HAND},
+    "longsword": {"file": "tool_longsword_gaul.glb", "socket": "RightHand", "slot": "main", "len": 0.97, "grip": 0.1,
+                  "axes": AXES["POINT_UP"], "at": HAND},
+    "falcata": {"file": "prop_07_LOD0.glb", "socket": "RightHand", "slot": "main", "len": 0.65, "grip": 0.12,
+                "axes": AXES["POINT_UP"], "at": HAND},
+    "knife": {"file": "tool_knife.glb", "socket": "RightHand", "slot": "melee", "len": 0.26, "grip": 0.2,
+              "axes": AXES["POINT_UP"], "at": HAND},
+    "sling": {"file": "tool_sling.glb", "socket": "RightHand", "slot": "main", "len": 0.52, "grip": 0.97,
+              "axes": AXES["BLADE_DOWN"], "at": HAND},
+    "bow": {"file": "tool_bow.glb", "socket": "LeftHand", "slot": "off", "len": 1.15, "grip": 0.5, "grip_x": -0.15,
+            "axes": AXES["POINT_UP"], "at": HAND},
+    "thureos": {"file": "shield_gaul.glb", "socket": "LeftHand", "slot": "off", "len": 1.15, "grip": 0.5,
+                "axes": AXES["SHIELD_HAND"], "at": HAND, "shield": True},
+    "iber_scutum": {"file": "shield_iberian.glb", "socket": "LeftHand", "slot": "off", "len": 1.0, "grip": 0.5,
+                    "axes": AXES["SHIELD_HAND"], "at": HAND, "shield": True},
+    "hoplon": {"file": "prop_08_LOD0.glb", "socket": "LeftHand", "slot": "off", "len": 0.95, "grip": 0.5,
+               "axes": AXES["SHIELD_HAND"], "at": HAND, "shield": True},
+    "aspis": {"file": "prop_08_LOD0.glb", "socket": "LeftForeArm", "slot": "off", "len": 0.9, "grip": 0.5,
+              "axes": AXES["ASPIS_ARM"], "at": ASPIS_AT, "shield": True},
 }
 
 
@@ -828,7 +870,11 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
         pts = model_points(model)
         prop_xfs[item] = (prop_xf(item, pts.min(0), pts.max(0)), pts[::max(1, len(pts) // 600)])
     depth = {k: [] for k in prop_xfs}
-    board = Board(props["scutum"]) if {"scutum", "gladius"} <= set(prop_xfs) and kind != "death" else None
+    # 0.52: any weapon / shield pair (accept["board_pair"]); the blade as a segment of model points
+    # (accept["blade_pts"][weapon] = (point, guard)), the gladius's own by default
+    w_it, s_it = A.get("board_pair") or ("gladius", "scutum")
+    seg_m = (A.get("blade_pts") or {}).get(w_it, ((0.0, 0.0, 0.0), (0.0, 0.55, 0.0)))
+    board = Board(props[s_it]) if {s_it, w_it} <= set(prop_xfs) and kind != "death" else None
     blade_gap, arm_gap, over_n = [], [], []
     skip_masks = {k: skin_skip_mask(body, ITEMS[k]["socket"]) for k in prop_xfs}
     under = {}
@@ -899,11 +945,11 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
                     xs.append(P[:, 0])
                 if A.get("side_from", 0.0) - 1e-6 <= t <= A.get("side_to", 1e9) + 1e-6:
                     side[item] = max(side.get(item, 0.0), float(np.abs(P[:, 0] - hx).max()))
-            if board is not None and {"gladius", "scutum"} <= shown:
-                Gs = g[body.names[ITEMS["scutum"]["socket"]]] @ prop_xfs["scutum"][0]
-                Gg = g[body.names[ITEMS["gladius"]["socket"]]] @ prop_xfs["gladius"][0]
-                tip = Gg[:3, 3]
-                grd = Gg[:3, :3] @ np.array([0.0, 0.55, 0.0]) + Gg[:3, 3]
+            if board is not None and {w_it, s_it} <= shown:
+                Gs = g[body.names[ITEMS[s_it]["socket"]]] @ prop_xfs[s_it][0]
+                Gg = g[body.names[ITEMS[w_it]["socket"]]] @ prop_xfs[w_it][0]
+                tip = Gg[:3, :3] @ np.asarray(seg_m[0], float) + Gg[:3, 3]
+                grd = Gg[:3, :3] @ np.asarray(seg_m[1], float) + Gg[:3, 3]
                 blade_gap.append(board.gap(Gs, tip, grd))
                 arm_gap.append(board.gap(Gs, g[body.names["RightForeArm"]][:3, 3], g[body.names["RightHand"]][:3, 3]))
                 bp = tip[None] + np.linspace(0, 1, 23)[:, None] * (grd - tip)[None]
@@ -963,18 +1009,19 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
     if board is not None and blade_gap:
         # 0.45: the gladius never touches or crosses its own scutum, and (strikes) never lies across
         # the board's face: from the front a blade over the board reads as a blade through it
-        rep["gladius_scutum_gap_mm"] = round(1000 * min(blade_gap), 1)
-        rep["forearm_scutum_gap_mm"] = round(1000 * min(arm_gap), 1)
-        seg = 0.55 / 22
-        rep["gladius_over_scutum_cm"] = round(100 * seg * max(over_n), 1)
-        rep["gladius_over_scutum_frames"] = sum(1 for n in over_n if n)
+        rep[f"{w_it}_{s_it}_gap_mm"] = round(1000 * min(blade_gap), 1)
+        rep[f"forearm_{s_it}_gap_mm"] = round(1000 * min(arm_gap), 1)
+        seg = 0.55 / 22 if w_it == "gladius" else \
+            float(np.linalg.norm(np.subtract(seg_m[1], seg_m[0]))) * float(np.linalg.norm(prop_xfs[w_it][0][:3, 1])) / 22
+        ov = f"{w_it}_over_{s_it}"
+        rep[ov + "_cm"] = round(100 * seg * max(over_n), 1)
+        rep[ov + "_frames"] = sum(1 for n in over_n if n)
         if min(blade_gap) < A["blade_board_gap"]:
-            fails.append(f"gladius {1000 * min(blade_gap):.0f} mm from the scutum (touches or crosses it)")
+            fails.append(f"{w_it} {1000 * min(blade_gap):.0f} mm from the {s_it} (touches or crosses it)")
         if min(arm_gap) < A["blade_board_gap"]:
-            fails.append(f"sword arm {1000 * min(arm_gap):.0f} mm from the scutum")
-        if A.get("blade_over_board") is not None and rep["gladius_over_scutum_cm"] > 100 * A["blade_over_board"]:
-            fails.append(f"gladius lies {rep['gladius_over_scutum_cm']:.0f} cm across the scutum face "
-                         f"({rep['gladius_over_scutum_frames']} frames)")
+            fails.append(f"weapon arm {1000 * min(arm_gap):.0f} mm from the {s_it}")
+        if A.get("blade_over_board") is not None and rep[ov + "_cm"] > 100 * A["blade_over_board"]:
+            fails.append(f"{w_it} lies {rep[ov + '_cm']:.0f} cm across the {s_it} face ({rep[ov + '_frames']} frames)")
     if A.get("side_clear") is not None:
         for item, v in side.items():
             if item not in A.get("side_items", ("gladius",)):
