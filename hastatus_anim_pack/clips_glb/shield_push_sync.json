@@ -1,0 +1,30 @@
+{
+ "fps": 30,
+ "attacker_frames": 41,
+ "defender_frames": 41,
+ "defender_start_frame": -20,
+ "victim_offset_m": [
+  0.7384,
+  1.5402
+ ],
+ "victim_yaw_deg": 180.0,
+ "sync_distance_m": 1.708,
+ "contact_frame": {
+  "attacker": 0,
+  "defender": 20
+ },
+ "space": "glTF body space of the attacker at his clip's first frame: +X his left, +Z forward",
+ "pair": "shield_push",
+ "attacker": "male/shield_push",
+ "defender": "male/shield_push",
+ "events": {
+  "contact": {
+   "attacker_frame": 0,
+   "defender_frame": 20
+  }
+ },
+ "notes": [
+  "Start the defender's clip on attacker frame defender_start_frame (negative: before the attacker's starts; for the loop, a phase offset). Put him at victim_offset_m, turned victim_yaw_deg, in the attacker's space at the attacker's first frame.",
+  "Across the line the boards line up when the defender stands that far to the attacker's left: in a line that is the enemy file that faces the attacker's board."
+ ]
+}

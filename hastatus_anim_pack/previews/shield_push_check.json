@@ -1,0 +1,110 @@
+{
+ "summary": {
+  "clip": "shield_push.glb",
+  "seconds": 1.3333333333333333,
+  "events": {},
+  "extras": {
+   "base_pose": "shield_push_k",
+   "events": {},
+   "state": "3b charge contact",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   },
+   "frontage_m": 0.9,
+   "pair": "shield_push_sync.json"
+  },
+  "accept": {
+   "seconds": 1.3333,
+   "frames": 41,
+   "name": "male/shield_push",
+   "extras": {
+    "seconds": 1.3333,
+    "once": false,
+    "move": 0.0,
+    "release": null,
+    "label": "Shield to shield, pushing",
+    "fps": 30,
+    "base_pose": "shield_push_k",
+    "events": {},
+    "state": "3b charge contact",
+    "props": {
+     "gladius": "RightHand",
+     "scutum": "LeftHand"
+    },
+    "frontage_m": 0.9,
+    "pair": "shield_push_sync.json"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftFoot": 0.7,
+    "LeftLeg": 0.5,
+    "LeftShoulder": 0.5,
+    "RightUpLeg": 0.5
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.701,
+    "right": 0.542,
+    "left_limit": 0.733,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0036,
+   "joints_over": {
+    "LeftLeg": {
+     "frames": 41,
+     "worst_deg": 5.3
+    },
+    "RightLeg": {
+     "frames": 41,
+     "worst_deg": 2.7
+    },
+    "RightFoot": {
+     "frames": 41,
+     "worst_deg": 5.9
+    },
+    "LeftForeArm_d": {
+     "frames": 41,
+     "worst_deg": 25.7
+    },
+    "Spine1": {
+     "frames": 41,
+     "worst_deg": 14.1
+    },
+    "Spine2": {
+     "frames": 41,
+     "worst_deg": 4.6
+    }
+   },
+   "lint_proxy": {
+    "bones": 6,
+    "warnings": 6,
+    "bone_frames": 246
+   },
+   "gladius_in_body_mm": 0.0,
+   "gladius_in_body_frames": 0,
+   "gladius_in_body_where": [],
+   "gladius_in_body_at": [],
+   "scutum_in_body_mm": 0.0,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "scutum_in_body_at": [],
+   "gladius_scutum_gap_mm": 248.4,
+   "forearm_scutum_gap_mm": 514.2,
+   "gladius_over_scutum_cm": 0.0,
+   "gladius_over_scutum_frames": 0,
+   "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "shield_push_k",
+    "start_seam_mm": 0.0,
+    "end_pose": "shield_push_k",
+    "end_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

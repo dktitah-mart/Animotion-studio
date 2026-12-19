@@ -1,0 +1,187 @@
+{
+ "summary": {
+  "clip": "charge_impact_att.glb",
+  "seconds": 1.3666666666666667,
+  "events": {
+   "plant": {
+    "frame": 18,
+    "time_s": 0.6
+   },
+   "contact": {
+    "frame": 21,
+    "time_s": 0.7
+   },
+   "guard": {
+    "frame": 41,
+    "time_s": 1.3667
+   }
+  },
+  "extras": {
+   "base_pose": {
+    "start": "combat_run_k",
+    "end": "reen_guard_k"
+   },
+   "events": {
+    "plant": {
+     "frame": 18,
+     "time_s": 0.6
+    },
+    "contact": {
+     "frame": 21,
+     "time_s": 0.7
+    },
+    "guard": {
+     "frame": 41,
+     "time_s": 1.3667
+    }
+   },
+   "state": "3b charge contact",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   },
+   "frontage_m": 0.9,
+   "move_end": [
+    0.0,
+    0.0,
+    2.264019870325653
+   ],
+   "root_motion": "baked: the run-in moves the hips forward at the run's speed (3.35 m/s); extras.move is 0, move_end is where he stands at the end",
+   "pair": [
+    "charge_impact_sync.json",
+    "charge_impact_heavy_sync.json"
+   ]
+  },
+  "accept": {
+   "seconds": 1.3667,
+   "frames": 42,
+   "name": "male/charge_impact_att",
+   "extras": {
+    "seconds": 1.3667,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "Charge into the enemy's shields",
+    "fps": 30,
+    "base_pose": {
+     "start": "combat_run_k",
+     "end": "reen_guard_k"
+    },
+    "events": {
+     "plant": {
+      "frame": 18,
+      "time_s": 0.6
+     },
+     "contact": {
+      "frame": 21,
+      "time_s": 0.7
+     },
+     "guard": {
+      "frame": 41,
+      "time_s": 1.3667
+     }
+    },
+    "state": "3b charge contact",
+    "props": {
+     "gladius": "RightHand",
+     "scutum": "LeftHand"
+    },
+    "frontage_m": 0.9,
+    "move_end": [
+     0.0,
+     0.0,
+     2.264019870325653
+    ],
+    "root_motion": "baked: the run-in moves the hips forward at the run's speed (3.35 m/s); extras.move is 0, move_end is where he stands at the end",
+    "pair": [
+     "charge_impact_sync.json",
+     "charge_impact_heavy_sync.json"
+    ]
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightLeg": 37.1,
+    "LeftLeg": 32.8,
+    "LeftFoot": 29.5,
+    "RightUpLeg": 25.6
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.703,
+    "right": 0.538,
+    "left_limit": 0.733,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0141,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0141,
+   "joints_over": {
+    "RightUpLeg": {
+     "frames": 7,
+     "worst_deg": 28.3
+    },
+    "RightFoot": {
+     "frames": 20,
+     "worst_deg": 45.9
+    },
+    "LeftForeArm_d": {
+     "frames": 39,
+     "worst_deg": 25.7
+    },
+    "LeftFoot": {
+     "frames": 11,
+     "worst_deg": 44.1
+    },
+    "LeftUpLeg": {
+     "frames": 2,
+     "worst_deg": 17.6
+    },
+    "Spine1": {
+     "frames": 34,
+     "worst_deg": 18.2
+    },
+    "LeftLeg": {
+     "frames": 16,
+     "worst_deg": 31.4
+    },
+    "Spine2": {
+     "frames": 14,
+     "worst_deg": 4.9
+    },
+    "RightLeg": {
+     "frames": 6,
+     "worst_deg": 20.0
+    }
+   },
+   "lint_proxy": {
+    "bones": 9,
+    "warnings": 15,
+    "bone_frames": 149
+   },
+   "gladius_in_body_mm": 0.0,
+   "gladius_in_body_frames": 0,
+   "gladius_in_body_where": [],
+   "gladius_in_body_at": [],
+   "scutum_in_body_mm": 0.0,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "scutum_in_body_at": [],
+   "gladius_scutum_gap_mm": 156.4,
+   "forearm_scutum_gap_mm": 411.9,
+   "gladius_over_scutum_cm": 0.0,
+   "gladius_over_scutum_frames": 0,
+   "base_pose": {
+    "start_pose": "combat_run_k",
+    "start_seam_mm": 0.01,
+    "end_moved_m": [
+     0.0,
+     2.264
+    ],
+    "end_pose": "reen_guard_k",
+    "end_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

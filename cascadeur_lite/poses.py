@@ -298,7 +298,14 @@ def check_ends(clip_glb, body_glb_or_body, start=None, end=None, tol=SEAM_PACK_M
         if ref is None:
             continue
         P = resolve(ref, culture)
-        s = seam_m(body, clip, t, skin(body, P))
+        Ps = skin(body, P)
+        # 0.49: a clip that ends displaced (extras.move_end, metres in body space) ends on its pose
+        # moved by that much: the game moves the soldier there
+        me = clip.extras.get("move_end")
+        if key == "end" and me:
+            Ps = Ps + np.array([float(me[0]), 0.0, float(me[-1])])[None]
+            rep["end_moved_m"] = [round(float(me[0]), 4), round(float(me[-1]), 4)]
+        s = seam_m(body, clip, t, Ps)
         rep[f"{key}_pose"] = P["name"]
         rep[f"{key}_seam_mm"] = round(1000 * s, 2)
         if s > tol:

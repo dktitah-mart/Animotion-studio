@@ -1,0 +1,156 @@
+{
+ "summary": {
+  "clip": "charge_impact_def.glb",
+  "seconds": 1.1,
+  "events": {
+   "contact": {
+    "frame": 6,
+    "time_s": 0.2
+   },
+   "guard": {
+    "frame": 33,
+    "time_s": 1.1
+   }
+  },
+  "extras": {
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "reen_guard_k"
+   },
+   "events": {
+    "contact": {
+     "frame": 6,
+     "time_s": 0.2
+    },
+    "guard": {
+     "frame": 33,
+     "time_s": 1.1
+    }
+   },
+   "state": "3b charge contact",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   },
+   "frontage_m": 0.9,
+   "move_end": [
+    0.0,
+    0.0,
+    -0.18
+   ],
+   "pair": "charge_impact_sync.json"
+  },
+  "accept": {
+   "seconds": 1.1,
+   "frames": 34,
+   "name": "male/charge_impact_def",
+   "extras": {
+    "seconds": 1.1,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "Takes a charge on the shield",
+    "fps": 30,
+    "base_pose": {
+     "start": "reen_guard_k",
+     "end": "reen_guard_k"
+    },
+    "events": {
+     "contact": {
+      "frame": 6,
+      "time_s": 0.2
+     },
+     "guard": {
+      "frame": 33,
+      "time_s": 1.1
+     }
+    },
+    "state": "3b charge contact",
+    "props": {
+     "gladius": "RightHand",
+     "scutum": "LeftHand"
+    },
+    "frontage_m": 0.9,
+    "move_end": [
+     0.0,
+     0.0,
+     -0.18
+    ],
+    "pair": "charge_impact_sync.json"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightLeg": 13.7,
+    "RightUpLeg": 8.5,
+    "LeftLeg": 7.8,
+    "RightFoot": 5.7
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.716,
+    "right": 0.542,
+    "left_limit": 0.733,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0058,
+   "joints_over": {
+    "LeftForeArm_d": {
+     "frames": 34,
+     "worst_deg": 25.7
+    },
+    "Spine1": {
+     "frames": 34,
+     "worst_deg": 19.6
+    },
+    "Spine2": {
+     "frames": 1,
+     "worst_deg": 1.0
+    },
+    "RightLeg": {
+     "frames": 9,
+     "worst_deg": 10.7
+    },
+    "RightFoot": {
+     "frames": 8,
+     "worst_deg": 10.7
+    },
+    "LeftLeg": {
+     "frames": 1,
+     "worst_deg": 1.1
+    }
+   },
+   "lint_proxy": {
+    "bones": 6,
+    "warnings": 6,
+    "bone_frames": 87
+   },
+   "gladius_in_body_mm": 0.0,
+   "gladius_in_body_frames": 0,
+   "gladius_in_body_where": [],
+   "gladius_in_body_at": [],
+   "scutum_in_body_mm": 0.0,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "scutum_in_body_at": [],
+   "gladius_scutum_gap_mm": 269.2,
+   "forearm_scutum_gap_mm": 529.9,
+   "gladius_over_scutum_cm": 0.0,
+   "gladius_over_scutum_frames": 0,
+   "base_pose": {
+    "start_pose": "reen_guard_k",
+    "start_seam_mm": 0.0,
+    "end_moved_m": [
+     0.0,
+     -0.18
+    ],
+    "end_pose": "reen_guard_k",
+    "end_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

@@ -804,7 +804,9 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
     every combat clip starts and ends on. prop_frames (0.47): {item: (t0, t1)} seconds in which the
     item is shown (a drawn or sheathed gladius); outside them it is not checked. accept["side_clear"]
     (0.47): the farthest a shown prop may reach sideways from the hips (the neighbour's space in the
-    line, body x). Returns {"ok", "fails", ...measures}."""
+    line, body x). accept["frontage"] (0.49): neighbour clearance, skin and shown props sideways from
+    the file line against accept["clear"] = (left, right) (the guard's own reach) or half the frontage.
+    Returns {"ok", "fails", ...measures}."""
     A = dict(ACCEPT)
     A.update(accept or {})
     body = Body(body_glb)
@@ -831,6 +833,8 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
     skip_masks = {k: skin_skip_mask(body, ITEMS[k]["socket"]) for k in prop_xfs}
     under = {}
     side = {}
+    lat = [None, None]          # 0.49: lateral extent (skin and shown props) from the file line
+    x_line = None
     caps = capsules(body)
     first = last = None
     jump = {}
@@ -856,6 +860,10 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
             first = V
         last = V
         lows.append(float(V[foot, 1].min()))
+        if A.get("frontage") is not None:
+            if x_line is None:
+                x_line = float(g[body.names["Hips"]][0, 3])
+            xs = [V[:, 0]]
         body_low.append(float(V[:, 1].min()))
         loc = body.locals_at(clip, t)
         for bn in lim.J:
@@ -887,6 +895,8 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
                     depth[item].append((dp, body.dominant[vi] if vi is not None else None, k_t))
                 if P[:, 1].min() < floor - A["floor_tol"]:
                     under[item] = max(under.get(item, 0.0), floor - float(P[:, 1].min()))
+                if A.get("frontage") is not None:
+                    xs.append(P[:, 0])
                 if A.get("side_from", 0.0) - 1e-6 <= t <= A.get("side_to", 1e9) + 1e-6:
                     side[item] = max(side.get(item, 0.0), float(np.abs(P[:, 0] - hx).max()))
             if board is not None and {"gladius", "scutum"} <= shown:
@@ -898,6 +908,24 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
                 arm_gap.append(board.gap(Gs, g[body.names["RightForeArm"]][:3, 3], g[body.names["RightHand"]][:3, 3]))
                 bp = tip[None] + np.linspace(0, 1, 23)[:, None] * (grd - tip)[None]
                 over_n.append(board.over(Gs, bp))
+        if A.get("frontage") is not None:
+            xa = np.concatenate(xs) - x_line
+            lat[0] = max(lat[0] if lat[0] is not None else -1e9, float(xa.max()))
+            lat[1] = max(lat[1] if lat[1] is not None else -1e9, float(-xa.min()))
+    if A.get("frontage") is not None and lat[0] is not None:
+        # 0.49: neighbour clearance. In a line the next file stands `frontage` m to either side; a
+        # clip may take no more room sideways than half the frontage or than the guard itself takes
+        # (accept["clear"] = (left, right) from the guard, the scutum already overlaps the next man)
+        fl = A["frontage"]
+        cl, cr = A.get("clear") or (fl / 2, fl / 2)
+        lim_l, lim_r = max(cl, fl / 2) + A.get("clear_tol", 0.03), max(cr, fl / 2) + A.get("clear_tol", 0.03)
+        rep["frontage_m"] = fl
+        rep["lateral_m"] = {"left": round(lat[0], 3), "right": round(lat[1], 3),
+                            "left_limit": round(lim_l, 3), "right_limit": round(lim_r, 3)}
+        if lat[0] > lim_l + 1e-6:
+            fails.append(f"reaches {lat[0]:.2f} m to his left of the file line (neighbour at {fl} m, limit {lim_l:.2f})")
+        if lat[1] > lim_r + 1e-6:
+            fails.append(f"reaches {lat[1]:.2f} m to his right of the file line (neighbour at {fl} m, limit {lim_r:.2f})")
     rep["feet_min_m"] = round(min(lows), 4)
     rep["floor_m"] = round(floor, 4)
     rep["body_min_m"] = round(min(body_low), 4)
