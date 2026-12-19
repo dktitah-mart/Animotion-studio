@@ -1,0 +1,92 @@
+{
+ "summary": {
+  "clip": "march_walk.glb",
+  "seconds": 0.9333333333333333,
+  "kind": "loop",
+  "move": 1.299,
+  "extras": {
+   "culture": "archer",
+   "frontage_m": 0.9,
+   "props": {
+    "bow": "LeftHand"
+   },
+   "state": "march (2)",
+   "carry_pose": "archer_march"
+  },
+  "accept": {
+   "seconds": 0.9333,
+   "frames": 29,
+   "name": "male/march_walk",
+   "extras": {
+    "seconds": 0.9333,
+    "once": false,
+    "move": 1.299,
+    "release": null,
+    "label": "march walk, bow in the hand",
+    "fps": 30,
+    "culture": "archer",
+    "frontage_m": 0.9,
+    "props": {
+     "bow": "LeftHand"
+    },
+    "state": "march (2)",
+    "carry_pose": "archer_march"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftLeg": 14.3,
+    "LeftFoot": 13.7,
+    "RightFoot": 13.2,
+    "RightLeg": 11.5
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.448,
+    "right": 0.342,
+    "left_limit": 0.588,
+    "right_limit": 0.661
+   },
+   "feet_min_m": -0.0083,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0083,
+   "joints_over": {
+    "RightLeg": {
+     "frames": 29,
+     "worst_deg": 31.1
+    },
+    "RightFoot": {
+     "frames": 29,
+     "worst_deg": 24.4
+    },
+    "Spine1": {
+     "frames": 29,
+     "worst_deg": 13.5
+    },
+    "Spine2": {
+     "frames": 19,
+     "worst_deg": 9.5
+    },
+    "LeftLeg": {
+     "frames": 13,
+     "worst_deg": 6.2
+    },
+    "LeftFoot": {
+     "frames": 8,
+     "worst_deg": 14.5
+    }
+   },
+   "lint_proxy": {
+    "bones": 6,
+    "warnings": 11,
+    "bone_frames": 127
+   },
+   "bow_in_body_mm": 0.0,
+   "bow_in_body_frames": 0,
+   "bow_in_body_where": [],
+   "bow_in_body_at": [],
+   "seam_mm": 0.0,
+   "fails": [],
+   "ok": true
+  }
+ }
+}

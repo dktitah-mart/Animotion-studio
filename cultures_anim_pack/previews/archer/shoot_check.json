@@ -1,0 +1,119 @@
+{
+ "summary": {
+  "clip": "shoot.glb",
+  "seconds": 1.2,
+  "kind": "once",
+  "move": 0.0,
+  "extras": {
+   "culture": "archer",
+   "frontage_m": 0.9,
+   "props": {
+    "bow": "LeftHand"
+   },
+   "base_pose": "archer_ready",
+   "events": {
+    "full_draw": {
+     "frame": 16,
+     "time_s": 0.5333
+    },
+    "release": {
+     "frame": 20,
+     "time_s": 0.6667
+    }
+   },
+   "state": "combat (3), ranged"
+  },
+  "accept": {
+   "seconds": 1.2,
+   "frames": 37,
+   "name": "male/shoot",
+   "extras": {
+    "seconds": 1.2,
+    "once": true,
+    "move": 0.0,
+    "release": 0.5556,
+    "label": "draws to the jaw, looses (frame 20), back to ready",
+    "fps": 30,
+    "culture": "archer",
+    "frontage_m": 0.9,
+    "props": {
+     "bow": "LeftHand"
+    },
+    "base_pose": "archer_ready",
+    "events": {
+     "full_draw": {
+      "frame": 16,
+      "time_s": 0.5333
+     },
+     "release": {
+      "frame": 20,
+      "time_s": 0.6667
+     }
+    },
+    "state": "combat (3), ranged"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightArm": 29.1,
+    "RightLeg": 18.4,
+    "RightForeArm": 18.3,
+    "LeftHand_d": 14.5
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.317,
+    "right": 0.381,
+    "left_limit": 0.588,
+    "right_limit": 0.661
+   },
+   "feet_min_m": -0.0147,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0147,
+   "feet_hang_max_m": 0.0028,
+   "joints_over": {
+    "RightFoot": {
+     "frames": 7,
+     "worst_deg": 6.9
+    },
+    "RightArm": {
+     "frames": 21,
+     "worst_deg": 28.3
+    },
+    "LeftHand_d": {
+     "frames": 8,
+     "worst_deg": 9.9
+    },
+    "Spine1": {
+     "frames": 37,
+     "worst_deg": 14.2
+    },
+    "RightLeg": {
+     "frames": 30,
+     "worst_deg": 15.9
+    },
+    "LeftArm": {
+     "frames": 14,
+     "worst_deg": 6.4
+    }
+   },
+   "lint_proxy": {
+    "bones": 6,
+    "warnings": 11,
+    "bone_frames": 117
+   },
+   "bow_in_body_mm": 0.0,
+   "bow_in_body_frames": 0,
+   "bow_in_body_where": [],
+   "bow_in_body_at": [],
+   "base_pose": {
+    "start_pose": "archer_ready",
+    "start_seam_mm": 0.0,
+    "end_pose": "archer_ready",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

@@ -1,0 +1,92 @@
+{
+ "summary": {
+  "clip": "run.glb",
+  "seconds": 0.6,
+  "kind": "loop",
+  "move": 3.532,
+  "extras": {
+   "culture": "archer",
+   "frontage_m": 0.9,
+   "props": {
+    "bow": "LeftHand"
+   },
+   "state": "combat (3)",
+   "carry_pose": "archer_march"
+  },
+  "accept": {
+   "seconds": 0.6,
+   "frames": 19,
+   "name": "male/run",
+   "extras": {
+    "seconds": 0.6,
+    "once": false,
+    "move": 3.532,
+    "release": null,
+    "label": "run, bow in the hand",
+    "fps": 30,
+    "culture": "archer",
+    "frontage_m": 0.9,
+    "props": {
+     "bow": "LeftHand"
+    },
+    "state": "combat (3)",
+    "carry_pose": "archer_march"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftUpLeg": 26.3,
+    "RightUpLeg": 26.1,
+    "RightFoot": 23.6,
+    "LeftFoot": 23.4
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.42,
+    "right": 0.336,
+    "left_limit": 0.588,
+    "right_limit": 0.661
+   },
+   "feet_min_m": -0.0066,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0066,
+   "joints_over": {
+    "RightUpLeg": {
+     "frames": 4,
+     "worst_deg": 6.0
+    },
+    "RightLeg": {
+     "frames": 4,
+     "worst_deg": 2.3
+    },
+    "RightFoot": {
+     "frames": 13,
+     "worst_deg": 48.6
+    },
+    "LeftFoot": {
+     "frames": 12,
+     "worst_deg": 47.5
+    },
+    "LeftUpLeg": {
+     "frames": 2,
+     "worst_deg": 8.9
+    },
+    "LeftLeg": {
+     "frames": 2,
+     "worst_deg": 3.3
+    }
+   },
+   "lint_proxy": {
+    "bones": 6,
+    "warnings": 9,
+    "bone_frames": 37
+   },
+   "bow_in_body_mm": 0.0,
+   "bow_in_body_frames": 0,
+   "bow_in_body_where": [],
+   "bow_in_body_at": [],
+   "seam_mm": 0.0,
+   "fails": [],
+   "ok": true
+  }
+ }
+}

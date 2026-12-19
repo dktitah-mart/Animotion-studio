@@ -1,0 +1,111 @@
+{
+ "summary": {
+  "clip": "nock.glb",
+  "seconds": 1.3333333333333333,
+  "kind": "once",
+  "move": 0.0,
+  "extras": {
+   "culture": "archer",
+   "frontage_m": 0.9,
+   "props": {
+    "bow": "LeftHand"
+   },
+   "base_pose": "archer_ready",
+   "events": {
+    "arrow_out": {
+     "frame": 18,
+     "time_s": 0.6
+    },
+    "nocked": {
+     "frame": 31,
+     "time_s": 1.0333
+    }
+   },
+   "state": "combat (3), ranged"
+  },
+  "accept": {
+   "seconds": 1.3333,
+   "frames": 41,
+   "name": "male/nock",
+   "extras": {
+    "seconds": 1.3333,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "arrow from the quiver onto the string",
+    "fps": 30,
+    "culture": "archer",
+    "frontage_m": 0.9,
+    "props": {
+     "bow": "LeftHand"
+    },
+    "base_pose": "archer_ready",
+    "events": {
+     "arrow_out": {
+      "frame": 18,
+      "time_s": 0.6
+     },
+     "nocked": {
+      "frame": 31,
+      "time_s": 1.0333
+     }
+    },
+    "state": "combat (3), ranged"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightArm": 28.2,
+    "RightForeArm": 21.3,
+    "LeftForeArm_d": 8.5,
+    "LeftHand_d": 6.9
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.249,
+    "right": 0.414,
+    "left_limit": 0.588,
+    "right_limit": 0.661
+   },
+   "feet_min_m": -0.0147,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0147,
+   "feet_hang_max_m": 0.0028,
+   "joints_over": {
+    "RightFoot": {
+     "frames": 41,
+     "worst_deg": 6.9
+    },
+    "RightArm": {
+     "frames": 28,
+     "worst_deg": 58.2
+    },
+    "LeftHand_d": {
+     "frames": 41,
+     "worst_deg": 20.8
+    },
+    "Spine1": {
+     "frames": 41,
+     "worst_deg": 14.2
+    }
+   },
+   "lint_proxy": {
+    "bones": 4,
+    "warnings": 6,
+    "bone_frames": 151
+   },
+   "bow_in_body_mm": 0.0,
+   "bow_in_body_frames": 0,
+   "bow_in_body_where": [],
+   "bow_in_body_at": [],
+   "base_pose": {
+    "start_pose": "archer_ready",
+    "start_seam_mm": 0.0,
+    "end_pose": "archer_ready",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

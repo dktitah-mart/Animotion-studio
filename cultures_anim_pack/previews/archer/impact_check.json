@@ -1,0 +1,115 @@
+{
+ "summary": {
+  "clip": "impact.glb",
+  "seconds": 1.0,
+  "kind": "once",
+  "move": 0.0,
+  "extras": {
+   "culture": "archer",
+   "frontage_m": 0.9,
+   "props": {
+    "pugio": "RightHand"
+   },
+   "base_pose": "archer_guard",
+   "events": {
+    "hit": {
+     "frame": 2,
+     "time_s": 0.0667
+    }
+   },
+   "state": "combat (3), melee"
+  },
+  "accept": {
+   "seconds": 1.0,
+   "frames": 31,
+   "name": "male/impact",
+   "extras": {
+    "seconds": 1.0,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "struck, jolted back",
+    "fps": 30,
+    "culture": "archer",
+    "frontage_m": 0.9,
+    "props": {
+     "pugio": "RightHand"
+    },
+    "base_pose": "archer_guard",
+    "events": {
+     "hit": {
+      "frame": 2,
+      "time_s": 0.0667
+     }
+    },
+    "state": "combat (3), melee"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightArm": 13.7,
+    "LeftArm": 10.3,
+    "RightHand_d": 8.7,
+    "RightLeg": 8.2
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.558,
+    "right": 0.631,
+    "left_limit": 0.588,
+    "right_limit": 0.661
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0058,
+   "joints_over": {
+    "LeftLeg": {
+     "frames": 31,
+     "worst_deg": 7.1
+    },
+    "RightLeg": {
+     "frames": 29,
+     "worst_deg": 15.0
+    },
+    "RightFoot": {
+     "frames": 31,
+     "worst_deg": 12.8
+    },
+    "RightHand_d": {
+     "frames": 18,
+     "worst_deg": 5.9
+    },
+    "Spine1": {
+     "frames": 31,
+     "worst_deg": 17.9
+    },
+    "Head_d": {
+     "frames": 31,
+     "worst_deg": 4.7
+    },
+    "RightForeArm": {
+     "frames": 5,
+     "worst_deg": 1.2
+    }
+   },
+   "lint_proxy": {
+    "bones": 7,
+    "warnings": 9,
+    "bone_frames": 176
+   },
+   "pugio_in_body_mm": 0.0,
+   "pugio_in_body_frames": 0,
+   "pugio_in_body_where": [],
+   "pugio_in_body_at": [],
+   "base_pose": {
+    "start_pose": "archer_guard",
+    "start_seam_mm": 0.0,
+    "end_pose": "archer_guard",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

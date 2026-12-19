@@ -76,7 +76,11 @@ ITEMS = {
     "sling": {"file": "tool_sling.glb", "socket": "RightHand", "slot": "main", "len": 0.52, "grip": 0.97,
               "axes": AXES["BLADE_DOWN"], "at": HAND},
     "bow": {"file": "tool_bow.glb", "socket": "LeftHand", "slot": "off", "len": 1.15, "grip": 0.5, "grip_x": -0.15,
-            "axes": AXES["POINT_UP"], "at": HAND},
+            "axes": AXES["POINT_UP"], "at": HAND,
+            # the game's data/anim_fix.json items.bow (studio seat of the bow, AnimFix.item_xf)
+            "fix": {"pos": (-0.06, -0.024, -0.007), "rot": (-0.7, 1.4, 167.8), "scale": 1.0}},
+    "pugio": {"file": "tool_pugio.glb", "socket": "RightHand", "slot": "melee", "len": 0.3, "grip": 0.2,
+              "axes": AXES["POINT_UP"], "at": HAND},
     "thureos": {"file": "shield_gaul.glb", "socket": "LeftHand", "slot": "off", "len": 1.15, "grip": 0.5,
                 "axes": AXES["SHIELD_HAND"], "at": HAND, "shield": True},
     "iber_scutum": {"file": "shield_iberian.glb", "socket": "LeftHand", "slot": "off", "len": 1.0, "grip": 0.5,
@@ -136,7 +140,8 @@ def _euler_yxz(deg):
 def prop_xf(item, aabb_min, aabb_max):
     """The prop's transform in its socket bone's axes (glTF), props.gd's mesh_for():
     xf = T(at) * (Basis(axes) * S(sv)) * T(-c). aabb: the model mesh's own box (gltf, Y up).
-    Studio corrections (AnimFix.item_xf) are not included: the pack has none for gladius/scutum."""
+    An item's "fix" is the game's studio correction (data/anim_fix.json items, AnimFix.item_xf):
+    xf = T(at) * fix * (Basis(axes) * S(sv)) * T(-c), fix = T(pos) * (Rx Ry Rz) * scale."""
     d = ITEMS[item] if isinstance(item, str) else item
     lo, hi = np.asarray(aabb_min, float), np.asarray(aabb_max, float)
     size = hi - lo
@@ -151,7 +156,16 @@ def prop_xf(item, aabb_min, aabb_max):
         sr = min(sc, float(d["thick"]) / max(size[0], size[2], 1e-4))
     m = np.eye(4)
     m[:3, :3] = rot @ np.diag([sr, sc, sr])
-    m[:3, 3] = np.asarray(d["at"], float) - m[:3, :3] @ c
+    fp = np.zeros(3)
+    if "fix" in d:
+        f = d["fix"]
+        rx, ry, rz = (math.radians(a) for a in f.get("rot", (0, 0, 0)))
+        Rx = np.array([[1, 0, 0], [0, math.cos(rx), -math.sin(rx)], [0, math.sin(rx), math.cos(rx)]])
+        Ry = np.array([[math.cos(ry), 0, math.sin(ry)], [0, 1, 0], [-math.sin(ry), 0, math.cos(ry)]])
+        Rz = np.array([[math.cos(rz), -math.sin(rz), 0], [math.sin(rz), math.cos(rz), 0], [0, 0, 1]])
+        m[:3, :3] = (Rx @ Ry @ Rz) * float(f.get("scale", 1.0)) @ m[:3, :3]
+        fp = np.asarray(f.get("pos", (0, 0, 0)), float)
+    m[:3, 3] = np.asarray(d["at"], float) + fp - m[:3, :3] @ c
     return m
 
 

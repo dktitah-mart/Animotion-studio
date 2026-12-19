@@ -1,0 +1,134 @@
+{
+ "summary": {
+  "clip": "slash.glb",
+  "seconds": 1.0,
+  "kind": "strike",
+  "move": 0.0,
+  "extras": {
+   "culture": "archer",
+   "frontage_m": 0.9,
+   "props": {
+    "pugio": "RightHand"
+   },
+   "base_pose": "archer_guard",
+   "events": {
+    "contact": {
+     "frame": 16,
+     "time_s": 0.5333
+    }
+   },
+   "state": "combat (3), melee",
+   "aim_m": [
+    -0.322,
+    1.251,
+    1.044
+   ]
+  },
+  "accept": {
+   "seconds": 1.0,
+   "frames": 31,
+   "name": "male/slash",
+   "extras": {
+    "seconds": 1.0,
+    "once": true,
+    "move": 0.0,
+    "release": 0.5333,
+    "label": "backhand slash across at the neck",
+    "fps": 30,
+    "culture": "archer",
+    "frontage_m": 0.9,
+    "props": {
+     "pugio": "RightHand"
+    },
+    "base_pose": "archer_guard",
+    "events": {
+     "contact": {
+      "frame": 16,
+      "time_s": 0.5333
+     }
+    },
+    "state": "combat (3), melee",
+    "aim_m": [
+     -0.322,
+     1.251,
+     1.044
+    ]
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightArm": 14.8,
+    "RightForeArm": 14.4,
+    "RightLeg": 12.5,
+    "LeftLeg": 10.4
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.558,
+    "right": 0.631,
+    "left_limit": 0.588,
+    "right_limit": 0.661
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0169,
+   "joints_over": {
+    "LeftLeg": {
+     "frames": 31,
+     "worst_deg": 15.0
+    },
+    "RightLeg": {
+     "frames": 12,
+     "worst_deg": 7.2
+    },
+    "RightFoot": {
+     "frames": 31,
+     "worst_deg": 8.8
+    },
+    "RightHand_d": {
+     "frames": 31,
+     "worst_deg": 12.0
+    },
+    "Spine1": {
+     "frames": 31,
+     "worst_deg": 16.2
+    },
+    "Head_d": {
+     "frames": 31,
+     "worst_deg": 4.7
+    },
+    "RightUpLeg": {
+     "frames": 13,
+     "worst_deg": 5.4
+    },
+    "Spine2": {
+     "frames": 16,
+     "worst_deg": 3.1
+    }
+   },
+   "lint_proxy": {
+    "bones": 8,
+    "warnings": 9,
+    "bone_frames": 196
+   },
+   "pugio_in_body_mm": 8.4,
+   "pugio_in_body_frames": 0,
+   "pugio_in_body_where": [],
+   "pugio_in_body_at": [],
+   "seam_guard_mm": [
+    0.0,
+    0.0
+   ],
+   "base_pose": {
+    "start_pose": "archer_guard",
+    "start_seam_mm": 0.0,
+    "end_pose": "archer_guard",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "on_screen_s": 1.072,
+   "fails": [],
+   "ok": true
+  }
+ }
+}

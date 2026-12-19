@@ -42,7 +42,8 @@ PROPS_DIR = os.environ.get("CULTURES_PROPS") or os.path.join(PACK, "props")
 # models/equipments the real files (props.gd's names) are used instead
 STANDIN = {"spear": "spear.glb", "aspis": "aspis.glb", "hoplon": "aspis.glb", "falcata": "falcata.glb",
            "longsword": "tool_longsword_gaul.glb", "thureos": "shield_gaul.glb", "iber_scutum": "shield_iberian.glb",
-           "knife": "tool_knife.glb", "bow": "tool_bow.glb", "sling": "tool_sling.glb"}
+           "knife": "tool_knife.glb", "bow": "tool_bow.glb", "sling": "tool_sling.glb",
+           "pugio": "tool_knife.glb"}
 
 
 def prop_glb(item):
@@ -230,6 +231,33 @@ def shield_fist(L, item, wrist, face, up, pole=None, prev=None):
     return D.arm_to(L, "L", np.asarray(wrist, float), Rh, pole, prev=prev)
 
 
+def bow_hand_rot(item, up, toward):
+    """The left fist's world rotation for a bow held at the grip: its length (model +Y) along `up`,
+    its string side (model +X, from the grip to the string) toward `toward`."""
+    M = prop(item)[0][:3, :3]
+    return _frame((gp._n(M @ Y), gp._n(M @ X)), (gp._n(np.asarray(up, float)), np.asarray(toward, float)))
+
+
+def bow_arm(L, item, wrist, up, toward, pole=None, prev=None):
+    """Left arm IK for a bow (or any long thing gripped in the left fist): wrist and bow axes."""
+    Rh = bow_hand_rot(item, up, toward)
+    pole = G(L)[B.names["LeftForeArm"]][:3, 3] if pole is None else np.asarray(pole, float)
+    return D.arm_to(L, "L", np.asarray(wrist, float), Rh, pole, prev=prev)
+
+
+def free_arm(L, side, wrist, rot=None, pole=None):
+    """An empty hand: the wrist at `wrist`, the hand turned to `rot` (world 3x3) or kept as it is."""
+    fa = "LeftForeArm" if side == "L" else "RightForeArm"
+    pole = G(L)[B.names[fa]][:3, 3] if pole is None else np.asarray(pole, float)
+    return D.arm_to(L, side, np.asarray(wrist, float), rot, pole)
+
+
+def hand_rot(fwd, up):
+    """A world hand rotation from two directions: the hand's own +Y (wrist to knuckles) along fwd and
+    its +Z toward up (orthogonalised)."""
+    return _frame((Y, Z), (gp._n(np.asarray(fwd, float)), np.asarray(up, float)))
+
+
 ASPIS_FACE = np.asarray(gp.AXES["ASPIS_ARM"][2], float)      # the dish's face in LeftForeArm's axes
 ASPIS_UP = np.asarray(gp.AXES["ASPIS_ARM"][1], float)
 
@@ -367,11 +395,17 @@ def pose(spec, base=None):
         elif lt["kind"] == "fist":
             L, rep["left"] = shield_fist(L, lt["item"], rel_target(L, lt["wrist"]), lt["face"], lt["up"],
                                          pole=None if lt.get("pole") is None else rel_target(L, lt["pole"]))
+        elif lt["kind"] == "bow":
+            L, rep["left"] = bow_arm(L, lt["item"], rel_target(L, lt["wrist"]), lt["up"], lt["toward"],
+                                     pole=None if lt.get("pole") is None else rel_target(L, lt["pole"]))
         elif lt["kind"] == "free":
             L, rep["left"] = D.arm_to(L, "L", rel_target(L, lt["wrist"]), lt.get("rot"),
                                       rel_target(L, lt["pole"]) if lt.get("pole") is not None else G(L)[B.names["LeftForeArm"]][:3, 3])
     rt = spec.get("right")
-    if rt:
+    if rt and rt.get("kind") == "free":
+        L, rep["right"] = free_arm(L, "R", rel_target(L, rt["wrist"]), rt.get("rot"),
+                                   None if rt.get("pole") is None else rel_target(L, rt["pole"]))
+    elif rt:
         pole = rel_target(L, rt["pole"]) if rt.get("pole") is not None else None
         if rt.get("tip") is not None:
             L, rep["right"] = weapon_arm(L, rt["item"], d=rt["dir"], roll0=rt.get("roll", 0.0), pole=pole,
@@ -544,6 +578,10 @@ def interp_arms(keys, k):
 def solve_key(L, side, spec, prev_roll=None, near=None):
     """One key of an arm on the body pose L. spec: right {"item", "wrist" (world), "dir", "roll"} or
     left aspis {"wrist", "face", "up", "pole"} or fist shield {"item", "wrist", "face", "up"}."""
+    if spec.get("kind") == "free":
+        return free_arm(L, side, spec["wrist"], spec.get("rot"), spec.get("pole"))
+    if spec.get("kind") == "bow":
+        return bow_arm(L, spec["item"], spec["wrist"], spec["up"], spec["toward"], pole=spec.get("pole"))
     if side == "R":
         r0 = spec.get("roll", 0.0) if prev_roll is None else prev_roll
         rolls = spec.get("rolls", range(-30, 31, 10) if prev_roll is not None else range(-90, 91, 15))

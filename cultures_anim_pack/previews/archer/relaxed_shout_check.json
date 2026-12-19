@@ -1,0 +1,103 @@
+{
+ "summary": {
+  "clip": "relaxed_shout.glb",
+  "seconds": 2.0,
+  "kind": "once",
+  "move": 0.0,
+  "extras": {
+   "culture": "archer",
+   "frontage_m": 0.9,
+   "props": {
+    "bow": "LeftHand"
+   },
+   "base_pose": "archer_relaxed",
+   "events": {
+    "shout": {
+     "frame": 24,
+     "time_s": 0.8
+    }
+   },
+   "state": "relaxed (1)"
+  },
+  "accept": {
+   "seconds": 2.0,
+   "frames": 61,
+   "name": "male/relaxed_shout",
+   "extras": {
+    "seconds": 2.0,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "cry: bow up overhead",
+    "fps": 30,
+    "culture": "archer",
+    "frontage_m": 0.9,
+    "props": {
+     "bow": "LeftHand"
+    },
+    "base_pose": "archer_relaxed",
+    "events": {
+     "shout": {
+      "frame": 24,
+      "time_s": 0.8
+     }
+    },
+    "state": "relaxed (1)"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftForeArm_d": 23.4,
+    "LeftArm": 21.3,
+    "LeftHand_d": 17.7,
+    "RightForeArm": 15.1
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.394,
+    "right": 0.463,
+    "left_limit": 0.588,
+    "right_limit": 0.661
+   },
+   "feet_min_m": -0.015,
+   "floor_m": -0.0175,
+   "body_min_m": -0.015,
+   "feet_hang_max_m": 0.0025,
+   "joints_over": {
+    "Spine1": {
+     "frames": 61,
+     "worst_deg": 19.1
+    },
+    "LeftForeArm_d": {
+     "frames": 11,
+     "worst_deg": 16.0
+    },
+    "LeftHand_d": {
+     "frames": 32,
+     "worst_deg": 31.8
+    },
+    "LeftArm": {
+     "frames": 12,
+     "worst_deg": 3.4
+    }
+   },
+   "lint_proxy": {
+    "bones": 4,
+    "warnings": 6,
+    "bone_frames": 116
+   },
+   "bow_in_body_mm": 0.0,
+   "bow_in_body_frames": 0,
+   "bow_in_body_where": [],
+   "bow_in_body_at": [],
+   "base_pose": {
+    "start_pose": "archer_relaxed",
+    "start_seam_mm": 0.0,
+    "end_pose": "archer_relaxed",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

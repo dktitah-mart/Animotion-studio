@@ -1,0 +1,79 @@
+{
+ "summary": {
+  "clip": "relaxed_idle_a.glb",
+  "seconds": 3.6666666666666665,
+  "kind": "loop",
+  "move": 0.0,
+  "extras": {
+   "culture": "archer",
+   "frontage_m": 0.9,
+   "props": {
+    "bow": "LeftHand"
+   },
+   "base_pose": "archer_relaxed",
+   "state": "relaxed (1)"
+  },
+  "accept": {
+   "seconds": 3.6667,
+   "frames": 111,
+   "name": "male/relaxed_idle_a",
+   "extras": {
+    "seconds": 3.6667,
+    "once": false,
+    "move": 0.0,
+    "release": null,
+    "label": "weight from foot to foot, the bow swinging",
+    "fps": 30,
+    "culture": "archer",
+    "frontage_m": 0.9,
+    "props": {
+     "bow": "LeftHand"
+    },
+    "base_pose": "archer_relaxed",
+    "state": "relaxed (1)"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftLeg": 3.2,
+    "RightLeg": 3.2,
+    "LeftUpLeg": 1.6,
+    "RightUpLeg": 1.6
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.398,
+    "right": 0.294,
+    "left_limit": 0.588,
+    "right_limit": 0.661
+   },
+   "feet_min_m": -0.015,
+   "floor_m": -0.0175,
+   "body_min_m": -0.015,
+   "feet_hang_max_m": 0.0025,
+   "joints_over": {
+    "Spine1": {
+     "frames": 111,
+     "worst_deg": 15.0
+    }
+   },
+   "lint_proxy": {
+    "bones": 1,
+    "warnings": 1,
+    "bone_frames": 111
+   },
+   "bow_in_body_mm": 0.0,
+   "bow_in_body_frames": 0,
+   "bow_in_body_where": [],
+   "bow_in_body_at": [],
+   "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "archer_relaxed",
+    "start_seam_mm": 0.0,
+    "end_pose": "archer_relaxed",
+    "end_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}
