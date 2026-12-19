@@ -1,0 +1,129 @@
+{
+ "summary": {
+  "clip": "pila_take2.glb",
+  "seconds": 1.3,
+  "events": {
+   "pilum_from_shield": {
+    "frame": 12,
+    "time_s": 0.4
+   }
+  },
+  "extras": {
+   "base_pose": {
+    "start": "pila_thrown",
+    "end": "pila_aim"
+   },
+   "events": {
+    "pilum_from_shield": {
+     "frame": 12,
+     "time_s": 0.4
+    }
+   },
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pilum_spare": "LeftHand, frames 0-12",
+    "pilum": "RightHand, frames 12-39"
+   },
+   "side_clear_m": 0.45,
+   "ik_wrist_error_mm": 0.0
+  },
+  "accept": {
+   "seconds": 1.3,
+   "frames": 40,
+   "name": "male/pila_take2",
+   "extras": {
+    "seconds": 1.3,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "Take the second pilum",
+    "fps": 30,
+    "base_pose": {
+     "start": "pila_thrown",
+     "end": "pila_aim"
+    },
+    "events": {
+     "pilum_from_shield": {
+      "frame": 12,
+      "time_s": 0.4
+     }
+    },
+    "props": {
+     "gladius": "sheathed",
+     "scutum": "LeftHand",
+     "pilum_spare": "LeftHand, frames 0-12",
+     "pilum": "RightHand, frames 12-39"
+    },
+    "side_clear_m": 0.45,
+    "ik_wrist_error_mm": 0.0
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightArm": 36.3,
+    "RightHand_d": 27.2,
+    "RightForeArm": 24.0,
+    "LeftArm": 7.7
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0036,
+   "joints_over": {
+    "LeftForeArm_d": {
+     "frames": 40,
+     "worst_deg": 25.7
+    },
+    "Spine1": {
+     "frames": 40,
+     "worst_deg": 18.2
+    },
+    "LeftArm": {
+     "frames": 8,
+     "worst_deg": 7.5
+    },
+    "RightHand_d": {
+     "frames": 22,
+     "worst_deg": 56.0
+    },
+    "RightForeArm": {
+     "frames": 2,
+     "worst_deg": 2.5
+    },
+    "RightArm": {
+     "frames": 18,
+     "worst_deg": 71.6
+    }
+   },
+   "lint_proxy": {
+    "bones": 6,
+    "warnings": 8,
+    "bone_frames": 130
+   },
+   "pilum_in_body_mm": 0.0,
+   "pilum_in_body_frames": 0,
+   "pilum_in_body_where": [],
+   "pilum_in_body_at": [],
+   "pilum_spare_in_body_mm": 0.0,
+   "pilum_spare_in_body_frames": 0,
+   "pilum_spare_in_body_where": [],
+   "pilum_spare_in_body_at": [],
+   "scutum_in_body_mm": 6.1,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "scutum_in_body_at": [],
+   "pilum_side_m": 0.42,
+   "pilum_spare_side_m": 0.513,
+   "scutum_side_m": 0.705,
+   "base_pose": {
+    "start_pose": "pila_thrown",
+    "start_seam_mm": 0.0,
+    "end_pose": "pila_aim",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

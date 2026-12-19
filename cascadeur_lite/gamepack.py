@@ -36,6 +36,13 @@ ITEMS = {
                 "axes": AXES["BLADE_DOWN"], "at": HAND},
     "scutum": {"file": "prop_02_LOD0.glb", "socket": "LeftHand", "len": 1.1, "grip": 0.5,
                "axes": AXES["SHIELD_HAND"], "at": HAND, "shield": True},
+    # 0.48: the heavy pilum (the pack's own model, props/prop_pilum_heavy.glb), thrown from the right
+    # fist; the second one held upright in the shield fist behind the scutum, parallel to its handle's
+    # upright (the scutum's axes), 2 cm nearer the palm than the handle
+    "pilum": {"file": "prop_pilum_heavy.glb", "socket": "RightHand", "slot": "throw", "len": 2.0, "grip": 0.42,
+              "axes": AXES["POINT_UP"], "at": HAND},
+    "pilum_spare": {"file": "prop_pilum_heavy.glb", "socket": "LeftHand", "slot": "spare", "len": 2.0, "grip": 0.36,
+                    "axes": AXES["SHIELD_HAND"], "at": (0.04, 0.06, 0.03)},
 }
 
 
@@ -751,7 +758,7 @@ def skin_depth(V, N, P, keep=None, k=1, reach=0.15, vote=1, confirm=None):
     for a in range(0, len(P), 256):
         Q = P[a:a + 256]
         d2 = ((Q[:, None, :] - Vn[None, :, :]) ** 2).sum(-1)
-        kk = max(k, vote)
+        kk = min(max(k, vote), len(near))      # 0.48: a thin prop far from the body has few near vertices
         nn = np.argpartition(d2, kk - 1, axis=1)[:, :kk]
         dn = np.sqrt(np.take_along_axis(d2, nn, 1))
         o = np.argsort(dn, axis=1)
@@ -869,7 +876,13 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
                 if kind != "death":       # a falling man: only the floor is checked
                     # 0.47: most of the 6 nearest normals must agree (an inner shell under the chest
                     # once read a fist 13 cm in front of it as 13 cm inside)
-                    dp, pi, vi = skin_depth(V, Nv, P, keep=~skip_masks[item], vote=A.get("prop_vote", 6),
+                    keep = ~skip_masks[item]
+                    # 0.48: a hand-over: while both fists are on one shaft, the other hand's fist and
+                    # wrist close round it too (accept["share_grip"] = {item: (socket, t0, t1)})
+                    sg = (A.get("share_grip") or {}).get(item)
+                    if sg and sg[1] - 1e-6 <= t <= sg[2] + 1e-6:
+                        keep = keep & ~skin_skip_mask(body, sg[0])
+                    dp, pi, vi = skin_depth(V, Nv, P, keep=keep, vote=A.get("prop_vote", 6),
                                              confirm=(body.tris, A["prop_depth"]))
                     depth[item].append((dp, body.dominant[vi] if vi is not None else None, k_t))
                 if P[:, 1].min() < floor - A["floor_tol"]:
@@ -941,6 +954,14 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
             rep[f"{item}_side_m"] = round(v, 3)
             if v > A["side_clear"] + 1e-6:
                 fails.append(f"{item} reaches {v:.2f} m to the side (neighbour's space past {A['side_clear']} m)")
+        # 0.48: an item carried behind the shield (a spare pilum) may reach as far as the board itself
+        # does, no farther: the board already takes that space in the line
+        for item, cover in (A.get("side_within") or {}).items():
+            if item in side and cover in side:
+                rep[f"{item}_side_m"] = round(side[item], 3)
+                rep[f"{cover}_side_m"] = round(side[cover], 3)
+                if side[item] > side[cover] + 1e-6:
+                    fails.append(f"{item} reaches {side[item]:.2f} m to the side, past the {cover} ({side[cover]:.2f} m)")
     for item, u in under.items():
         rep[f"{item}_under_floor_mm"] = round(1000 * u, 1)
         fails.append(f"{item} {1000 * u:.0f} mm under the floor")
