@@ -1,0 +1,98 @@
+{
+ "summary": {
+  "clip": "guard.glb",
+  "seconds": 2.0,
+  "kind": "loop",
+  "move": 0.0,
+  "extras": {
+   "culture": "gaul",
+   "frontage_m": 0.9,
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   },
+   "base_pose": "gaul_guard",
+   "state": "combat (3)"
+  },
+  "accept": {
+   "seconds": 2.0,
+   "frames": 61,
+   "name": "male/guard",
+   "extras": {
+    "seconds": 2.0,
+    "once": false,
+    "move": 0.0,
+    "release": null,
+    "label": "guard, wide, sword point up",
+    "fps": 30,
+    "culture": "gaul",
+    "frontage_m": 0.9,
+    "props": {
+     "longsword": "RightHand",
+     "thureos": "LeftHand"
+    },
+    "base_pose": "gaul_guard",
+    "state": "combat (3)"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightLeg": 0.6,
+    "LeftLeg": 0.4,
+    "Neck": 0.3,
+    "RightFoot": 0.3
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0036,
+   "joints_over": {
+    "LeftLeg": {
+     "frames": 61,
+     "worst_deg": 11.5
+    },
+    "RightLeg": {
+     "frames": 61,
+     "worst_deg": 9.4
+    },
+    "RightHand_d": {
+     "frames": 61,
+     "worst_deg": 3.6
+    },
+    "Spine1": {
+     "frames": 61,
+     "worst_deg": 17.8
+    },
+    "Head_d": {
+     "frames": 61,
+     "worst_deg": 1.0
+    },
+    "RightFoot": {
+     "frames": 21,
+     "worst_deg": 2.4
+    }
+   },
+   "lint_proxy": {
+    "bones": 6,
+    "warnings": 6,
+    "bone_frames": 326
+   },
+   "longsword_in_body_mm": 0.0,
+   "longsword_in_body_frames": 0,
+   "longsword_in_body_where": [],
+   "longsword_in_body_at": [],
+   "thureos_in_body_mm": 0.0,
+   "thureos_in_body_frames": 0,
+   "thureos_in_body_where": [],
+   "thureos_in_body_at": [],
+   "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "gaul_guard",
+    "start_seam_mm": 0.0,
+    "end_pose": "gaul_guard",
+    "end_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

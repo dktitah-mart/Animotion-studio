@@ -728,6 +728,28 @@ import build_hastatus_fatigue as F  # noqa: E402
 
 
 # --------------------------------------------------------------------------- death
+def floor_exact(frames, props):
+    """Lift any frame whose props, every vertex counted, still dip under the floor (the death floor
+    fit samples a few hundred points of each prop, which misses a corner of a big board)."""
+    import build_hastatus_deaths as DD
+    PR = {}
+    for it, m in props.items():
+        pts = gp.model_points(m)
+        PR[it] = (gp.prop_xf(it, pts.min(0), pts.max(0)), pts)
+    lifts = []
+    for L in frames:
+        g = G(L)
+        low = min(float((p @ (g[B.names[gp.ITEMS[it]["socket"]]] @ xf)[:3, :3].T
+                         + (g[B.names[gp.ITEMS[it]["socket"]]] @ xf)[:3, 3])[:, 1].min()) for it, (xf, p) in PR.items())
+        dy = DD.FLOOR + 0.0005 - low
+        if dy > 0:
+            hp = np.asarray(L[HI][0], float)
+            hp[1] += dy
+            L[HI][0] = list(hp)
+        lifts.append(round(1000 * max(0.0, dy), 1))
+    return {"lift_mm_max": max(lifts)}
+
+
 def death(culture, pose_name, items, arm_keys, name="death", spec="death_c", label=None, shield=None):
     """A hastatus death (build_hastatus_deaths.SPEC[spec]) from the culture's guard: the collapse with
     the feet planted, the arms through arm_keys (frames up to the fall), the topple, every frame on the
@@ -763,6 +785,7 @@ def death(culture, pose_name, items, arm_keys, name="death", spec="death_c", lab
     fr2 = [B.locals_at(c, k / FPS) for k in range(c.n_frames)]
     os.remove(tmp)
     rep["floor2"] = DD.floor_fit(fr2, sp["k_fall"], props)
+    rep["floor3"] = floor_exact(fr2, props)
     fr2[0] = copy_loc(base)
     return write(culture, name, fr2, "death", label or sp["label"], items,
                  base={"start": pose_name, "end": None},

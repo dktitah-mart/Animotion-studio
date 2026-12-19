@@ -1,0 +1,105 @@
+{
+ "summary": {
+  "clip": "relaxed_shout.glb",
+  "seconds": 2.0,
+  "kind": "once",
+  "move": 0.0,
+  "extras": {
+   "culture": "gaul",
+   "frontage_m": 0.9,
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   },
+   "base_pose": "gaul_relaxed",
+   "events": {
+    "shout": {
+     "frame": 20,
+     "time_s": 0.6667
+    }
+   },
+   "state": "relaxed (1)"
+  },
+  "accept": {
+   "seconds": 2.0,
+   "frames": 61,
+   "name": "male/relaxed_shout",
+   "extras": {
+    "seconds": 2.0,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "war cry: sword brandished overhead",
+    "fps": 30,
+    "culture": "gaul",
+    "frontage_m": 0.9,
+    "props": {
+     "longsword": "RightHand",
+     "thureos": "LeftHand"
+    },
+    "base_pose": "gaul_relaxed",
+    "events": {
+     "shout": {
+      "frame": 20,
+      "time_s": 0.6667
+     }
+    },
+    "state": "relaxed (1)"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightArm": 27.6,
+    "RightHand_d": 15.8,
+    "RightForeArm": 13.1,
+    "LeftLeg": 2.8
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.41,
+    "right": 0.568,
+    "left_limit": 0.692,
+    "right_limit": 0.642
+   },
+   "feet_min_m": -0.015,
+   "floor_m": -0.0175,
+   "body_min_m": -0.015,
+   "feet_hang_max_m": 0.0025,
+   "joints_over": {
+    "LeftHand_d": {
+     "frames": 61,
+     "worst_deg": 11.7
+    },
+    "RightHand_d": {
+     "frames": 61,
+     "worst_deg": 29.9
+    },
+    "Spine1": {
+     "frames": 61,
+     "worst_deg": 20.1
+    }
+   },
+   "lint_proxy": {
+    "bones": 3,
+    "warnings": 3,
+    "bone_frames": 183
+   },
+   "longsword_in_body_mm": 0.0,
+   "longsword_in_body_frames": 0,
+   "longsword_in_body_where": [],
+   "longsword_in_body_at": [],
+   "thureos_in_body_mm": 0.0,
+   "thureos_in_body_frames": 0,
+   "thureos_in_body_where": [],
+   "thureos_in_body_at": [],
+   "base_pose": {
+    "start_pose": "gaul_relaxed",
+    "start_seam_mm": 0.0,
+    "end_pose": "gaul_relaxed",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

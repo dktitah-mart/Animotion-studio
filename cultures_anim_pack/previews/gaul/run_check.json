@@ -1,0 +1,102 @@
+{
+ "summary": {
+  "clip": "run.glb",
+  "seconds": 0.6666666666666666,
+  "kind": "loop",
+  "move": 3.19,
+  "extras": {
+   "culture": "gaul",
+   "frontage_m": 0.9,
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   },
+   "state": "combat (3)",
+   "carry_pose": "gaul_guard"
+  },
+  "accept": {
+   "seconds": 0.6667,
+   "frames": 21,
+   "name": "male/run",
+   "extras": {
+    "seconds": 0.6667,
+    "once": false,
+    "move": 3.19,
+    "release": null,
+    "label": "charge, sword up, board out",
+    "fps": 30,
+    "culture": "gaul",
+    "frontage_m": 0.9,
+    "props": {
+     "longsword": "RightHand",
+     "thureos": "LeftHand"
+    },
+    "state": "combat (3)",
+    "carry_pose": "gaul_guard"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightUpLeg": 24.6,
+    "LeftFoot": 24.0,
+    "LeftUpLeg": 23.7,
+    "LeftLeg": 22.7
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.666,
+    "right": 0.433,
+    "left_limit": 0.692,
+    "right_limit": 0.642
+   },
+   "feet_min_m": -0.0066,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0066,
+   "joints_over": {
+    "RightUpLeg": {
+     "frames": 4,
+     "worst_deg": 6.2
+    },
+    "RightFoot": {
+     "frames": 15,
+     "worst_deg": 48.9
+    },
+    "RightHand_d": {
+     "frames": 21,
+     "worst_deg": 3.6
+    },
+    "LeftFoot": {
+     "frames": 14,
+     "worst_deg": 47.8
+    },
+    "LeftUpLeg": {
+     "frames": 2,
+     "worst_deg": 9.9
+    },
+    "LeftLeg": {
+     "frames": 1,
+     "worst_deg": 1.5
+    }
+   },
+   "lint_proxy": {
+    "bones": 6,
+    "warnings": 8,
+    "bone_frames": 57
+   },
+   "longsword_in_body_mm": 0.0,
+   "longsword_in_body_frames": 0,
+   "longsword_in_body_where": [],
+   "longsword_in_body_at": [],
+   "thureos_in_body_mm": 7.9,
+   "thureos_in_body_frames": 0,
+   "thureos_in_body_where": [],
+   "thureos_in_body_at": [],
+   "longsword_thureos_gap_mm": 283.3,
+   "forearm_thureos_gap_mm": 365.1,
+   "longsword_over_thureos_cm": 0.0,
+   "longsword_over_thureos_frames": 0,
+   "seam_mm": 0.0,
+   "fails": [],
+   "ok": true
+  }
+ }
+}

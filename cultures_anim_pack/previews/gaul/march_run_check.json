@@ -1,0 +1,102 @@
+{
+ "summary": {
+  "clip": "march_run.glb",
+  "seconds": 0.6666666666666666,
+  "kind": "loop",
+  "move": 3.19,
+  "extras": {
+   "culture": "gaul",
+   "frontage_m": 0.9,
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   },
+   "state": "march (2)",
+   "carry_pose": "gaul_march"
+  },
+  "accept": {
+   "seconds": 0.6667,
+   "frames": 21,
+   "name": "male/march_run",
+   "extras": {
+    "seconds": 0.6667,
+    "once": false,
+    "move": 3.19,
+    "release": null,
+    "label": "march run, sword on the shoulder",
+    "fps": 30,
+    "culture": "gaul",
+    "frontage_m": 0.9,
+    "props": {
+     "longsword": "RightHand",
+     "thureos": "LeftHand"
+    },
+    "state": "march (2)",
+    "carry_pose": "gaul_march"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightUpLeg": 24.4,
+    "LeftFoot": 23.9,
+    "LeftUpLeg": 23.5,
+    "LeftLeg": 22.5
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.484,
+    "right": 0.341,
+    "left_limit": 0.692,
+    "right_limit": 0.642
+   },
+   "feet_min_m": -0.0066,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0066,
+   "joints_over": {
+    "RightUpLeg": {
+     "frames": 4,
+     "worst_deg": 5.7
+    },
+    "RightLeg": {
+     "frames": 6,
+     "worst_deg": 4.8
+    },
+    "RightFoot": {
+     "frames": 15,
+     "worst_deg": 48.9
+    },
+    "LeftHand_d": {
+     "frames": 21,
+     "worst_deg": 11.7
+    },
+    "LeftFoot": {
+     "frames": 14,
+     "worst_deg": 47.8
+    },
+    "LeftLeg": {
+     "frames": 4,
+     "worst_deg": 6.1
+    },
+    "LeftUpLeg": {
+     "frames": 2,
+     "worst_deg": 9.5
+    }
+   },
+   "lint_proxy": {
+    "bones": 7,
+    "warnings": 10,
+    "bone_frames": 66
+   },
+   "longsword_in_body_mm": 0.0,
+   "longsword_in_body_frames": 0,
+   "longsword_in_body_where": [],
+   "longsword_in_body_at": [],
+   "thureos_in_body_mm": 0.0,
+   "thureos_in_body_frames": 0,
+   "thureos_in_body_where": [],
+   "thureos_in_body_at": [],
+   "seam_mm": 0.0,
+   "fails": [],
+   "ok": true
+  }
+ }
+}

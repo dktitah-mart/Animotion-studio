@@ -1,0 +1,144 @@
+{
+ "summary": {
+  "clip": "cut_fore.glb",
+  "seconds": 1.0,
+  "kind": "strike",
+  "move": 0.0,
+  "extras": {
+   "culture": "gaul",
+   "frontage_m": 0.9,
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   },
+   "base_pose": "gaul_guard",
+   "events": {
+    "contact": {
+     "frame": 16,
+     "time_s": 0.5333
+    }
+   },
+   "state": "combat (3)",
+   "aim_m": [
+    -0.106,
+    1.33,
+    1.597
+   ]
+  },
+  "accept": {
+   "seconds": 1.0,
+   "frames": 31,
+   "name": "male/cut_fore",
+   "extras": {
+    "seconds": 1.0,
+    "once": true,
+    "move": 0.0,
+    "release": 0.5333,
+    "label": "forehand cut from the right at the neck",
+    "fps": 30,
+    "culture": "gaul",
+    "frontage_m": 0.9,
+    "props": {
+     "longsword": "RightHand",
+     "thureos": "LeftHand"
+    },
+    "base_pose": "gaul_guard",
+    "events": {
+     "contact": {
+      "frame": 16,
+      "time_s": 0.5333
+     }
+    },
+    "state": "combat (3)",
+    "aim_m": [
+     -0.106,
+     1.33,
+     1.597
+    ]
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightHand_d": 17.1,
+    "RightArm": 13.4,
+    "RightLeg": 13.4,
+    "RightForeArm": 11.8
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.684,
+    "right": 0.639,
+    "left_limit": 0.692,
+    "right_limit": 0.642
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0121,
+   "joints_over": {
+    "LeftLeg": {
+     "frames": 31,
+     "worst_deg": 19.1
+    },
+    "RightLeg": {
+     "frames": 14,
+     "worst_deg": 8.8
+    },
+    "RightHand_d": {
+     "frames": 25,
+     "worst_deg": 29.3
+    },
+    "Spine1": {
+     "frames": 31,
+     "worst_deg": 18.3
+    },
+    "Head_d": {
+     "frames": 31,
+     "worst_deg": 1.0
+    },
+    "RightArm": {
+     "frames": 5,
+     "worst_deg": 15.4
+    },
+    "RightUpLeg": {
+     "frames": 9,
+     "worst_deg": 2.5
+    },
+    "RightFoot": {
+     "frames": 3,
+     "worst_deg": 1.3
+    }
+   },
+   "lint_proxy": {
+    "bones": 8,
+    "warnings": 10,
+    "bone_frames": 149
+   },
+   "longsword_in_body_mm": 0.0,
+   "longsword_in_body_frames": 0,
+   "longsword_in_body_where": [],
+   "longsword_in_body_at": [],
+   "thureos_in_body_mm": 0.0,
+   "thureos_in_body_frames": 0,
+   "thureos_in_body_where": [],
+   "thureos_in_body_at": [],
+   "longsword_thureos_gap_mm": 287.0,
+   "forearm_thureos_gap_mm": 358.2,
+   "longsword_over_thureos_cm": 0.0,
+   "longsword_over_thureos_frames": 0,
+   "seam_guard_mm": [
+    0.0,
+    0.0
+   ],
+   "base_pose": {
+    "start_pose": "gaul_guard",
+    "start_seam_mm": 0.0,
+    "end_pose": "gaul_guard",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "on_screen_s": 1.072,
+   "fails": [],
+   "ok": true
+  }
+ }
+}

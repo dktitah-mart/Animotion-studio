@@ -1,0 +1,137 @@
+{
+ "summary": {
+  "clip": "death.glb",
+  "seconds": 2.1666666666666665,
+  "kind": "death",
+  "move": 0.0,
+  "extras": {
+   "culture": "gaul",
+   "frontage_m": 0.9,
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   },
+   "base_pose": {
+    "start": "gaul_guard",
+    "end": null
+   },
+   "events": {
+    "hit": {
+     "frame": 4,
+     "time_s": 0.1333
+    },
+    "fall": {
+     "frame": 22,
+     "time_s": 0.7333
+    },
+    "ground": {
+     "frame": 40,
+     "time_s": 1.3333
+    }
+   },
+   "hit_place": "torso",
+   "state": "combat (3), death",
+   "build": {
+    "floor": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, 47.5, 32.9, 180.6, 345.1, 367.2, 367.2, 367.2]}",
+    "fall_fix": "{'frames': 66, 'limits_clamped_deg': {'LeftLeg': 64.3, 'RightLeg': 61.9, 'RightFoot': 57.1, 'LeftFoot': 56.8, 'Spine1': 17.6, 'Spine2': 12.8, 'RightHand_d': 3.6, 'Neck': 1.3, 'Head_d': 1.0}, 'right_arm_out': {}, 'shield_up': {}, 'hips_moved_mm': [-157.8, 203.9], 'lowest_mm': 2.0}",
+    "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -0.0, 15.5, 191.2, 156.7, 143.4, 143.4, 143.4]}",
+    "floor3": "{'lift_mm_max': 7.2}"
+   }
+  },
+  "accept": {
+   "seconds": 2.1667,
+   "frames": 66,
+   "name": "male/death",
+   "extras": {
+    "seconds": 2.1667,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "Death: run through, pitches forward onto his face",
+    "fps": 30,
+    "culture": "gaul",
+    "frontage_m": 0.9,
+    "props": {
+     "longsword": "RightHand",
+     "thureos": "LeftHand"
+    },
+    "base_pose": {
+     "start": "gaul_guard",
+     "end": null
+    },
+    "events": {
+     "hit": {
+      "frame": 4,
+      "time_s": 0.1333
+     },
+     "fall": {
+      "frame": 22,
+      "time_s": 0.7333
+     },
+     "ground": {
+      "frame": 40,
+      "time_s": 1.3333
+     }
+    },
+    "hit_place": "torso",
+    "state": "combat (3), death",
+    "build": {
+     "floor": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, 47.5, 32.9, 180.6, 345.1, 367.2, 367.2, 367.2]}",
+     "fall_fix": "{'frames': 66, 'limits_clamped_deg': {'LeftLeg': 64.3, 'RightLeg': 61.9, 'RightFoot': 57.1, 'LeftFoot': 56.8, 'Spine1': 17.6, 'Spine2': 12.8, 'RightHand_d': 3.6, 'Neck': 1.3, 'Head_d': 1.0}, 'right_arm_out': {}, 'shield_up': {}, 'hips_moved_mm': [-157.8, 203.9], 'lowest_mm': 2.0}",
+     "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -0.0, 15.5, 191.2, 156.7, 143.4, 143.4, 143.4]}",
+     "floor3": "{'lift_mm_max': 7.2}"
+    }
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightLeg": 9.2,
+    "LeftLeg": 9.0,
+    "LeftArm": 8.9,
+    "LeftHand_d": 6.5
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.671,
+    "right": 0.612,
+    "left_limit": 0.9,
+    "right_limit": 0.9
+   },
+   "feet_min_m": -0.014,
+   "floor_m": -0.016,
+   "body_min_m": -0.014,
+   "joints_over": {
+    "LeftLeg": {
+     "frames": 6,
+     "worst_deg": 9.4
+    },
+    "RightLeg": {
+     "frames": 6,
+     "worst_deg": 7.3
+    },
+    "RightHand_d": {
+     "frames": 5,
+     "worst_deg": 3.6
+    },
+    "Spine1": {
+     "frames": 6,
+     "worst_deg": 17.6
+    },
+    "Head_d": {
+     "frames": 1,
+     "worst_deg": 1.0
+    }
+   },
+   "lint_proxy": {
+    "bones": 5,
+    "warnings": 5,
+    "bone_frames": 24
+   },
+   "base_pose": {
+    "start_pose": "gaul_guard",
+    "start_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

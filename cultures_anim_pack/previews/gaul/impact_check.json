@@ -1,0 +1,121 @@
+{
+ "summary": {
+  "clip": "impact.glb",
+  "seconds": 1.0,
+  "kind": "once",
+  "move": 0.0,
+  "extras": {
+   "culture": "gaul",
+   "frontage_m": 0.9,
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   },
+   "base_pose": "gaul_guard",
+   "events": {
+    "hit": {
+     "frame": 2,
+     "time_s": 0.0667
+    }
+   },
+   "state": "combat (3)"
+  },
+  "accept": {
+   "seconds": 1.0,
+   "frames": 31,
+   "name": "male/impact",
+   "extras": {
+    "seconds": 1.0,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "struck on the board",
+    "fps": 30,
+    "culture": "gaul",
+    "frontage_m": 0.9,
+    "props": {
+     "longsword": "RightHand",
+     "thureos": "LeftHand"
+    },
+    "base_pose": "gaul_guard",
+    "events": {
+     "hit": {
+      "frame": 2,
+      "time_s": 0.0667
+     }
+    },
+    "state": "combat (3)"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftHand_d": 12.4,
+    "LeftForeArm_d": 10.6,
+    "RightArm": 10.0,
+    "LeftArm": 7.7
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.658,
+    "right": 0.612,
+    "left_limit": 0.692,
+    "right_limit": 0.642
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0058,
+   "joints_over": {
+    "LeftLeg": {
+     "frames": 31,
+     "worst_deg": 9.7
+    },
+    "RightLeg": {
+     "frames": 30,
+     "worst_deg": 16.1
+    },
+    "RightHand_d": {
+     "frames": 17,
+     "worst_deg": 3.6
+    },
+    "Spine1": {
+     "frames": 31,
+     "worst_deg": 19.3
+    },
+    "Head_d": {
+     "frames": 31,
+     "worst_deg": 1.0
+    },
+    "RightFoot": {
+     "frames": 13,
+     "worst_deg": 5.0
+    }
+   },
+   "lint_proxy": {
+    "bones": 6,
+    "warnings": 9,
+    "bone_frames": 153
+   },
+   "longsword_in_body_mm": 0.0,
+   "longsword_in_body_frames": 0,
+   "longsword_in_body_where": [],
+   "longsword_in_body_at": [],
+   "thureos_in_body_mm": 0.0,
+   "thureos_in_body_frames": 0,
+   "thureos_in_body_where": [],
+   "thureos_in_body_at": [],
+   "longsword_thureos_gap_mm": 408.8,
+   "forearm_thureos_gap_mm": 467.1,
+   "longsword_over_thureos_cm": 0.0,
+   "longsword_over_thureos_frames": 0,
+   "base_pose": {
+    "start_pose": "gaul_guard",
+    "start_seam_mm": 0.0,
+    "end_pose": "gaul_guard",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}
