@@ -816,12 +816,12 @@ EXTRAS_KEYS = ("seconds", "once", "move", "release", "label", "fps", "base_pose"
 ACCEPT = {"lint_max": 15, "floor_tol": 0.001, "prop_depth": 0.015, "seam": 0.001, "death_s": 3.0,
           # 0.56 (their 0.53b): strikes ~2 s, contact ~1 s (the game plays them at native speed and takes
           # contact from the clip, clamped to 0.3-1.6 s); the 0.44 on-screen squeeze rule is gone
-          "strike_s": (1.8, 2.2), "release": (0.45, 0.55), "contact_s": (0.3, 1.6), "on_screen_s": None,
+          "strike_s": (1.8, 2.2), "variant_hand_m": 0.08, "variant_foot_m": 0.10, "release": (0.45, 0.55), "contact_s": (0.3, 1.6), "on_screen_s": None,
           "limit_tol": 1.0, "pop_deg": 30.0,
           "pop_deg_body": 45.0, "float_tol": 0.02,
           "blade_board_gap": 0.01, "blade_over_board": 0.0}   # 0.45: gladius vs scutum (m)
 # wrists/forearms (where pops show on a held prop) vs the rest
-CHECK_VERSION = 5   # 0.53: props in the skin by mesh edges crossing skin triangles; 0.54: sockets at rest;
+CHECK_VERSION = 6   # 0.53: props in the skin by mesh edges crossing skin triangles; 0.54: sockets at rest;
                     # 0.55: head yaw gate at the ends; 0.56: strikes ~2 s, contact 0.3-1.6 s
 
 
@@ -1183,6 +1183,13 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
     side = {}
     lat = [None, None]          # 0.49: lateral extent (skin and shown props) from the file line
     x_line = None
+    # 0.57: a stance variant stands on the file line of the stance it varies (its weight shift moves its
+    # hips, not the man's place in the line)
+    _var = (clip.extras or {}).get("variant")
+    if isinstance(_var, dict) and _var.get("of"):
+        from . import poses as _poses
+        _gv = _poses.globals_of(body, _poses.locals_of(body, _poses.resolve(_var["of"], A.get("culture", "roman"))))
+        x_line = float(_gv[body.names["Hips"]][0, 3])
     caps = capsules(body)
     first = last = None
     jump = {}
@@ -1381,6 +1388,23 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
         ends = _poses.check_ends(clip_glb, body, tol=A["seam"], culture=A.get("culture", "roman"))
         rep["base_pose"] = {k: v for k, v in ends.items() if k not in ("ok", "fails")}
         fails += ends["fails"]
+    # 0.57 (their spec 053, 0.54): a stance variant starts close to the stance it varies (extras.variant.of),
+    # so the game cuts from it into any strike that starts on that stance with a short crossfade
+    var = (clip.extras or {}).get("variant")
+    if isinstance(var, dict) and var.get("of"):
+        from . import poses as _poses
+        Pv = _poses.resolve(var["of"], A.get("culture", "roman"))
+        gb = _poses.globals_of(body, _poses.locals_of(body, Pv))
+        gv = body.globals(clip, 0.0)
+        far = {}
+        for part, bones, lim in (("hands", ("LeftHand_d", "RightHand_d"), A["variant_hand_m"]),
+                                 ("feet", ("LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"), A["variant_foot_m"])):
+            m = max(float(np.linalg.norm(gv[body.names[b]][:3, 3] - gb[body.names[b]][:3, 3])) for b in bones)
+            far[part] = round(1000 * m, 1)
+            if m > lim + 1e-6:
+                fails.append(f"variant: {part} {1000 * m:.0f} mm off {var['of']} at the first frame "
+                             f"(limit {1000 * lim:.0f} mm)")
+        rep["variant_vs_base_mm"] = far
     if kind == "death" and clip.seconds > A["death_s"] + 1e-6:
         fails.append(f"death {clip.seconds:.2f} s > {A['death_s']} s")
     if kind == "strike":

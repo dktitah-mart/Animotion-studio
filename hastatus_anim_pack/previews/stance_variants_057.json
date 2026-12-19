@@ -1,0 +1,657 @@
+{
+ "version": "0.57",
+ "their_spec": "053 item 0.54",
+ "variants": [
+  {
+   "clip": "archer/guard_v1",
+   "ok": true,
+   "seconds": 2.167,
+   "of": "archer_guard",
+   "hands_mm": 42.4,
+   "feet_mm": 18.8,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.045,
+    "spread": 0.08,
+    "shield_up_m": 0.04,
+    "shield_tilt_deg": 3.0,
+    "sword_up_m": -0.03,
+    "torso_deg": 4.0,
+    "glance_deg": -10.0,
+    "phase": 0.05,
+    "warp": 0.12,
+    "swing": 1.2,
+    "period": 1.08
+   },
+   "lint": {
+    "bones": 6,
+    "warnings": 8,
+    "bone_frames": 325
+   }
+  },
+  {
+   "clip": "archer/guard_v2",
+   "ok": true,
+   "seconds": 1.867,
+   "of": "archer_guard",
+   "hands_mm": 43.2,
+   "feet_mm": 18.8,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": -0.04,
+    "spread": -0.08,
+    "shield_up_m": -0.04,
+    "shield_tilt_deg": -4.0,
+    "sword_up_m": 0.035,
+    "torso_deg": -4.0,
+    "glance_deg": 9.0,
+    "phase": -0.05,
+    "warp": -0.12,
+    "swing": 0.85,
+    "period": 0.94
+   },
+   "lint": {
+    "bones": 8,
+    "warnings": 9,
+    "bone_frames": 430
+   }
+  },
+  {
+   "clip": "archer/guard_v3",
+   "ok": true,
+   "seconds": 2.0,
+   "of": "archer_guard",
+   "hands_mm": 46.1,
+   "feet_mm": 11.8,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.06,
+    "spread": -0.05,
+    "shield_up_m": 0.02,
+    "shield_tilt_deg": -3.0,
+    "sword_up_m": 0.04,
+    "torso_deg": 2.5,
+    "glance_deg": 7.0,
+    "phase": 0.03,
+    "warp": -0.08,
+    "swing": 1.1,
+    "period": 1.0
+   },
+   "lint": {
+    "bones": 8,
+    "warnings": 11,
+    "bone_frames": 448
+   }
+  },
+  {
+   "clip": "gaul/guard_v1",
+   "ok": true,
+   "seconds": 2.167,
+   "of": "gaul_guard",
+   "hands_mm": 41.5,
+   "feet_mm": 14.8,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.045,
+    "spread": 0.08,
+    "shield_up_m": 0.04,
+    "shield_tilt_deg": 3.0,
+    "sword_up_m": -0.03,
+    "torso_deg": 4.0,
+    "glance_deg": -10.0,
+    "phase": 0.05,
+    "warp": 0.12,
+    "swing": 1.2,
+    "period": 1.08
+   },
+   "lint": {
+    "bones": 7,
+    "warnings": 8,
+    "bone_frames": 445
+   }
+  },
+  {
+   "clip": "gaul/guard_v2",
+   "ok": true,
+   "seconds": 1.867,
+   "of": "gaul_guard",
+   "hands_mm": 42.5,
+   "feet_mm": 14.8,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": -0.04,
+    "spread": -0.08,
+    "shield_up_m": -0.04,
+    "shield_tilt_deg": -4.0,
+    "sword_up_m": 0.035,
+    "torso_deg": -4.0,
+    "glance_deg": 9.0,
+    "phase": -0.05,
+    "warp": -0.12,
+    "swing": 0.85,
+    "period": 0.94
+   },
+   "lint": {
+    "bones": 7,
+    "warnings": 8,
+    "bone_frames": 360
+   }
+  },
+  {
+   "clip": "gaul/guard_v3",
+   "ok": true,
+   "seconds": 2.0,
+   "of": "gaul_guard",
+   "hands_mm": 46.6,
+   "feet_mm": 9.3,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.06,
+    "spread": -0.05,
+    "shield_up_m": 0.02,
+    "shield_tilt_deg": -3.0,
+    "sword_up_m": 0.04,
+    "torso_deg": 2.5,
+    "glance_deg": 7.0,
+    "phase": 0.03,
+    "warp": -0.08,
+    "swing": 1.1,
+    "period": 1.0
+   },
+   "lint": {
+    "bones": 6,
+    "warnings": 7,
+    "bone_frames": 327
+   }
+  },
+  {
+   "clip": "hoplite/guard_v1",
+   "ok": true,
+   "seconds": 2.167,
+   "of": "hoplite_guard",
+   "hands_mm": 41.1,
+   "feet_mm": 11.6,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.045,
+    "spread": 0.08,
+    "shield_up_m": 0.04,
+    "shield_tilt_deg": 3.0,
+    "sword_up_m": -0.03,
+    "torso_deg": 4.0,
+    "glance_deg": -10.0,
+    "phase": 0.05,
+    "warp": 0.12,
+    "swing": 1.2,
+    "period": 1.08
+   },
+   "lint": {
+    "bones": 3,
+    "warnings": 3,
+    "bone_frames": 170
+   }
+  },
+  {
+   "clip": "hoplite/guard_v2",
+   "ok": true,
+   "seconds": 1.867,
+   "of": "hoplite_guard",
+   "hands_mm": 39.5,
+   "feet_mm": 11.6,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": -0.04,
+    "spread": -0.08,
+    "shield_up_m": -0.04,
+    "shield_tilt_deg": -4.0,
+    "sword_up_m": 0.035,
+    "torso_deg": -4.0,
+    "glance_deg": 9.0,
+    "phase": -0.05,
+    "warp": -0.12,
+    "swing": 0.85,
+    "period": 0.94
+   },
+   "lint": {
+    "bones": 3,
+    "warnings": 3,
+    "bone_frames": 171
+   }
+  },
+  {
+   "clip": "hoplite/guard_v3",
+   "ok": true,
+   "seconds": 2.0,
+   "of": "hoplite_guard",
+   "hands_mm": 47.0,
+   "feet_mm": 7.3,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.06,
+    "spread": -0.05,
+    "shield_up_m": 0.02,
+    "shield_tilt_deg": -3.0,
+    "sword_up_m": 0.04,
+    "torso_deg": 2.5,
+    "glance_deg": 7.0,
+    "phase": 0.03,
+    "warp": -0.08,
+    "swing": 1.1,
+    "period": 1.0
+   },
+   "lint": {
+    "bones": 4,
+    "warnings": 4,
+    "bone_frames": 206
+   }
+  },
+  {
+   "clip": "iberian/guard_v1",
+   "ok": true,
+   "seconds": 1.8,
+   "of": "iberian_guard",
+   "hands_mm": 32.5,
+   "feet_mm": 9.3,
+   "scale": 0.8,
+   "changes": {
+    "weight_m": 0.036,
+    "spread": 0.064,
+    "shield_up_m": 0.032,
+    "shield_tilt_deg": 2.4,
+    "sword_up_m": -0.024,
+    "torso_deg": 3.2,
+    "glance_deg": -10.0,
+    "phase": 0.05,
+    "warp": 0.12,
+    "swing": 1.16,
+    "period": 1.08
+   },
+   "lint": {
+    "bones": 7,
+    "warnings": 9,
+    "bone_frames": 367
+   }
+  },
+  {
+   "clip": "iberian/guard_v2",
+   "ok": true,
+   "seconds": 1.567,
+   "of": "iberian_guard",
+   "hands_mm": 42.3,
+   "feet_mm": 11.6,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": -0.04,
+    "spread": -0.08,
+    "shield_up_m": -0.04,
+    "shield_tilt_deg": -4.0,
+    "sword_up_m": 0.035,
+    "torso_deg": -4.0,
+    "glance_deg": 9.0,
+    "phase": -0.05,
+    "warp": -0.12,
+    "swing": 0.85,
+    "period": 0.94
+   },
+   "lint": {
+    "bones": 8,
+    "warnings": 9,
+    "bone_frames": 361
+   }
+  },
+  {
+   "clip": "iberian/guard_v3",
+   "ok": true,
+   "seconds": 1.667,
+   "of": "iberian_guard",
+   "hands_mm": 46.3,
+   "feet_mm": 7.3,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.06,
+    "spread": -0.05,
+    "shield_up_m": 0.02,
+    "shield_tilt_deg": -3.0,
+    "sword_up_m": 0.04,
+    "torso_deg": 2.5,
+    "glance_deg": 7.0,
+    "phase": 0.03,
+    "warp": -0.08,
+    "swing": 1.1,
+    "period": 1.0
+   },
+   "lint": {
+    "bones": 9,
+    "warnings": 12,
+    "bone_frames": 422
+   }
+  },
+  {
+   "clip": "slinger/guard_v1",
+   "ok": true,
+   "seconds": 2.167,
+   "of": "slinger_guard",
+   "hands_mm": 42.4,
+   "feet_mm": 19.6,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.045,
+    "spread": 0.08,
+    "shield_up_m": 0.04,
+    "shield_tilt_deg": 3.0,
+    "sword_up_m": -0.03,
+    "torso_deg": 4.0,
+    "glance_deg": -10.0,
+    "phase": 0.05,
+    "warp": 0.12,
+    "swing": 1.2,
+    "period": 1.08
+   },
+   "lint": {
+    "bones": 6,
+    "warnings": 7,
+    "bone_frames": 316
+   }
+  },
+  {
+   "clip": "slinger/guard_v2",
+   "ok": true,
+   "seconds": 1.867,
+   "of": "slinger_guard",
+   "hands_mm": 43.1,
+   "feet_mm": 19.6,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": -0.04,
+    "spread": -0.08,
+    "shield_up_m": -0.04,
+    "shield_tilt_deg": -4.0,
+    "sword_up_m": 0.035,
+    "torso_deg": -4.0,
+    "glance_deg": 9.0,
+    "phase": -0.05,
+    "warp": -0.12,
+    "swing": 0.85,
+    "period": 0.94
+   },
+   "lint": {
+    "bones": 8,
+    "warnings": 9,
+    "bone_frames": 414
+   }
+  },
+  {
+   "clip": "slinger/guard_v3",
+   "ok": true,
+   "seconds": 2.0,
+   "of": "slinger_guard",
+   "hands_mm": 46.1,
+   "feet_mm": 12.3,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.06,
+    "spread": -0.05,
+    "shield_up_m": 0.02,
+    "shield_tilt_deg": -3.0,
+    "sword_up_m": 0.04,
+    "torso_deg": 2.5,
+    "glance_deg": 7.0,
+    "phase": 0.03,
+    "warp": -0.08,
+    "swing": 1.1,
+    "period": 1.0
+   },
+   "lint": {
+    "bones": 9,
+    "warnings": 10,
+    "bone_frames": 459
+   }
+  },
+  {
+   "clip": "guard_tired100_v1",
+   "ok": true,
+   "seconds": 2.6,
+   "of": "reen_guard_tired100",
+   "hands_mm": 45.4,
+   "feet_mm": 14.6,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": -0.03,
+    "spread": 0.1,
+    "shield_up_m": -0.05,
+    "shield_tilt_deg": 4.0,
+    "sword_up_m": -0.04,
+    "torso_deg": -5.0,
+    "glance_deg": -8.0,
+    "phase": -0.03,
+    "warp": 0.1,
+    "swing": 0.9,
+    "period": 1.04
+   },
+   "lint": {
+    "bones": 5,
+    "warnings": 8,
+    "bone_frames": 271
+   }
+  },
+  {
+   "clip": "guard_tired100_v2",
+   "ok": true,
+   "seconds": 2.333,
+   "of": "reen_guard_tired100",
+   "hands_mm": 42.6,
+   "feet_mm": 11.7,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": -0.04,
+    "spread": -0.08,
+    "shield_up_m": -0.04,
+    "shield_tilt_deg": -4.0,
+    "sword_up_m": 0.035,
+    "torso_deg": -4.0,
+    "glance_deg": 9.0,
+    "phase": -0.05,
+    "warp": -0.12,
+    "swing": 0.85,
+    "period": 0.94
+   },
+   "lint": {
+    "bones": 5,
+    "warnings": 6,
+    "bone_frames": 230
+   }
+  },
+  {
+   "clip": "guard_tired100_v3",
+   "ok": true,
+   "seconds": 2.5,
+   "of": "reen_guard_tired100",
+   "hands_mm": 46.5,
+   "feet_mm": 7.3,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.06,
+    "spread": -0.05,
+    "shield_up_m": 0.02,
+    "shield_tilt_deg": -3.0,
+    "sword_up_m": 0.04,
+    "torso_deg": 2.5,
+    "glance_deg": 7.0,
+    "phase": 0.03,
+    "warp": -0.08,
+    "swing": 1.1,
+    "period": 1.0
+   },
+   "lint": {
+    "bones": 6,
+    "warnings": 6,
+    "bone_frames": 291
+   }
+  },
+  {
+   "clip": "guard_tired50_v1",
+   "ok": true,
+   "seconds": 2.7,
+   "of": "reen_guard_tired50",
+   "hands_mm": 47.6,
+   "feet_mm": 11.6,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.045,
+    "spread": 0.08,
+    "shield_up_m": 0.04,
+    "shield_tilt_deg": 3.0,
+    "sword_up_m": -0.03,
+    "torso_deg": 4.0,
+    "glance_deg": -10.0,
+    "phase": 0.05,
+    "warp": 0.12,
+    "swing": 1.2,
+    "period": 1.08
+   },
+   "lint": {
+    "bones": 5,
+    "warnings": 6,
+    "bone_frames": 281
+   }
+  },
+  {
+   "clip": "guard_tired50_v2",
+   "ok": true,
+   "seconds": 2.333,
+   "of": "reen_guard_tired50",
+   "hands_mm": 41.9,
+   "feet_mm": 11.7,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": -0.04,
+    "spread": -0.08,
+    "shield_up_m": -0.04,
+    "shield_tilt_deg": -4.0,
+    "sword_up_m": 0.035,
+    "torso_deg": -4.0,
+    "glance_deg": 9.0,
+    "phase": -0.05,
+    "warp": -0.12,
+    "swing": 0.85,
+    "period": 0.94
+   },
+   "lint": {
+    "bones": 5,
+    "warnings": 7,
+    "bone_frames": 230
+   }
+  },
+  {
+   "clip": "guard_tired50_v3",
+   "ok": true,
+   "seconds": 2.5,
+   "of": "reen_guard_tired50",
+   "hands_mm": 45.8,
+   "feet_mm": 7.3,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.06,
+    "spread": -0.05,
+    "shield_up_m": 0.02,
+    "shield_tilt_deg": -3.0,
+    "sword_up_m": 0.04,
+    "torso_deg": 2.5,
+    "glance_deg": 7.0,
+    "phase": 0.03,
+    "warp": -0.08,
+    "swing": 1.1,
+    "period": 1.0
+   },
+   "lint": {
+    "bones": 4,
+    "warnings": 4,
+    "bone_frames": 245
+   }
+  },
+  {
+   "clip": "guard_v1",
+   "ok": true,
+   "seconds": 2.7,
+   "of": "reen_guard_k",
+   "hands_mm": 47.6,
+   "feet_mm": 11.6,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.045,
+    "spread": 0.08,
+    "shield_up_m": 0.04,
+    "shield_tilt_deg": 3.0,
+    "sword_up_m": -0.03,
+    "torso_deg": 4.0,
+    "glance_deg": -10.0,
+    "phase": 0.05,
+    "warp": 0.12,
+    "swing": 1.2,
+    "period": 1.08
+   },
+   "lint": {
+    "bones": 4,
+    "warnings": 5,
+    "bone_frames": 269
+   }
+  },
+  {
+   "clip": "guard_v2",
+   "ok": true,
+   "seconds": 2.333,
+   "of": "reen_guard_k",
+   "hands_mm": 41.4,
+   "feet_mm": 11.7,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": -0.04,
+    "spread": -0.08,
+    "shield_up_m": -0.04,
+    "shield_tilt_deg": -4.0,
+    "sword_up_m": 0.035,
+    "torso_deg": -4.0,
+    "glance_deg": 9.0,
+    "phase": -0.05,
+    "warp": -0.12,
+    "swing": 0.85,
+    "period": 0.94
+   },
+   "lint": {
+    "bones": 5,
+    "warnings": 8,
+    "bone_frames": 283
+   }
+  },
+  {
+   "clip": "guard_v3",
+   "ok": true,
+   "seconds": 2.5,
+   "of": "reen_guard_k",
+   "hands_mm": 45.5,
+   "feet_mm": 7.3,
+   "scale": 1.0,
+   "changes": {
+    "weight_m": 0.06,
+    "spread": -0.05,
+    "shield_up_m": 0.02,
+    "shield_tilt_deg": -3.0,
+    "sword_up_m": 0.04,
+    "torso_deg": 2.5,
+    "glance_deg": 7.0,
+    "phase": 0.03,
+    "warp": -0.08,
+    "swing": 1.1,
+    "period": 1.0
+   },
+   "lint": {
+    "bones": 4,
+    "warnings": 4,
+    "bone_frames": 245
+   }
+  }
+ ],
+ "not_done": {
+  "libyan": "the Libyan guard itself has the aspis 11 mm into the head under the 0.53 check; its variants come with the Libyans' shield in the fist (0.59)"
+ }
+}

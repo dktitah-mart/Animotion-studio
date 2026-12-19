@@ -1,0 +1,208 @@
+{
+ "summary": {
+  "clip": "guard_tired100_v3.glb",
+  "seconds": 2.5,
+  "kind": "loop",
+  "extras": {
+   "state": "combat (3)",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   },
+   "frontage_m": 0.9,
+   "fatigue": 1.0,
+   "from": "guard.glb with fatigue 1.0 (0.51)",
+   "breaths_per_loop": 2,
+   "base_pose": "reen_guard_tired100_v3",
+   "events": {},
+   "variant": {
+    "of": "reen_guard_tired100",
+    "clip": "guard_tired100",
+    "index": 3,
+    "changes": {
+     "weight_m": 0.06,
+     "spread": -0.05,
+     "shield_up_m": 0.02,
+     "shield_tilt_deg": -3.0,
+     "sword_up_m": 0.04,
+     "torso_deg": 2.5,
+     "glance_deg": 7.0,
+     "phase": 0.03,
+     "warp": -0.08,
+     "swing": 1.1,
+     "period": 1.0
+    },
+    "first_frame_vs_base_mm": {
+     "hands": 46.5,
+     "feet": 7.3
+    }
+   }
+  },
+  "variant_build": {
+   "room_m": 0.002,
+   "scale": 1.0,
+   "hands_mm": 46.5,
+   "feet_mm": 7.3,
+   "row": 3
+  },
+  "accept": {
+   "seconds": 2.5,
+   "frames": 76,
+   "name": "male/guard_tired100_v3",
+   "extras": {
+    "seconds": 2.5,
+    "once": false,
+    "move": 0.0,
+    "release": null,
+    "label": "Guard, tired (1.0), variant 3",
+    "fps": 30,
+    "state": "combat (3)",
+    "props": {
+     "gladius": "RightHand",
+     "scutum": "LeftHand"
+    },
+    "frontage_m": 0.9,
+    "fatigue": 1.0,
+    "from": "guard.glb with fatigue 1.0 (0.51)",
+    "breaths_per_loop": 2,
+    "base_pose": "reen_guard_tired100_v3",
+    "events": {},
+    "variant": {
+     "of": "reen_guard_tired100",
+     "clip": "guard_tired100",
+     "index": 3,
+     "changes": {
+      "weight_m": 0.06,
+      "spread": -0.05,
+      "shield_up_m": 0.02,
+      "shield_tilt_deg": -3.0,
+      "sword_up_m": 0.04,
+      "torso_deg": 2.5,
+      "glance_deg": 7.0,
+      "phase": 0.03,
+      "warp": -0.08,
+      "swing": 1.1,
+      "period": 1.0
+     },
+     "first_frame_vs_base_mm": {
+      "hands": 46.5,
+      "feet": 7.3
+     }
+    }
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "Neck": 4.9,
+    "RightHand_d": 1.9,
+    "RightArm": 1.8,
+    "Head_d": 1.3
+   },
+   "max_accel_deg": {
+    "RightHand_d": [
+     1.6,
+     7
+    ],
+    "Neck": [
+     1.6,
+     49
+    ],
+    "RightArm": [
+     1.4,
+     7
+    ],
+    "RightForeArm": [
+     0.7,
+     7
+    ]
+   },
+   "accel_pops": {},
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.732,
+    "right": 0.542,
+    "left_limit": 0.733,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0151,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0151,
+   "feet_hang_max_m": 0.0035,
+   "joints_over": {
+    "LeftForeArm_d": {
+     "frames": 76,
+     "worst_deg": 44.7
+    },
+    "RightHand_d": {
+     "frames": 76,
+     "worst_deg": 12.0
+    },
+    "Spine1": {
+     "frames": 76,
+     "worst_deg": 18.4
+    },
+    "RightArm": {
+     "frames": 18,
+     "worst_deg": 3.7
+    },
+    "Head_d": {
+     "frames": 11,
+     "worst_deg": 1.3
+    },
+    "LeftLeg": {
+     "frames": 34,
+     "worst_deg": 1.2
+    }
+   },
+   "lint_proxy": {
+    "bones": 6,
+    "warnings": 6,
+    "bone_frames": 291
+   },
+   "gladius_in_body_mm": 0.0,
+   "gladius_in_body_frames": 0,
+   "gladius_in_body_where": [],
+   "gladius_in_body_at": [],
+   "gladius_skin_crossings": [],
+   "scutum_in_body_mm": 0.0,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "scutum_in_body_at": [],
+   "scutum_skin_crossings": [],
+   "gladius_scutum_gap_mm": 285.4,
+   "forearm_scutum_gap_mm": 520.7,
+   "gladius_over_scutum_cm": 0.0,
+   "gladius_over_scutum_frames": 0,
+   "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "reen_guard_tired100_v3",
+    "start_seam_mm": 0.01,
+    "end_pose": "reen_guard_tired100_v3",
+    "end_seam_mm": 0.01
+   },
+   "variant_vs_base_mm": {
+    "hands": 46.5,
+    "feet": 7.3
+   },
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 2.9,
+     "world": 4.7,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 2.9,
+     "world": 4.7,
+     "gated": true
+    }
+   },
+   "socket_turn_deg": {
+    "Head": 0.0,
+    "LeftForeArm": 0.0,
+    "LeftHand": 0.0,
+    "RightHand": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

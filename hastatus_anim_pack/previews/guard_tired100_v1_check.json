@@ -1,0 +1,204 @@
+{
+ "summary": {
+  "clip": "guard_tired100_v1.glb",
+  "seconds": 2.6,
+  "kind": "loop",
+  "extras": {
+   "state": "combat (3)",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   },
+   "frontage_m": 0.9,
+   "fatigue": 1.0,
+   "from": "guard.glb with fatigue 1.0 (0.51)",
+   "breaths_per_loop": 2,
+   "base_pose": "reen_guard_tired100_v1",
+   "events": {},
+   "variant": {
+    "of": "reen_guard_tired100",
+    "clip": "guard_tired100",
+    "index": 1,
+    "changes": {
+     "weight_m": -0.03,
+     "spread": 0.1,
+     "shield_up_m": -0.05,
+     "shield_tilt_deg": 4.0,
+     "sword_up_m": -0.04,
+     "torso_deg": -5.0,
+     "glance_deg": -8.0,
+     "phase": -0.03,
+     "warp": 0.1,
+     "swing": 0.9,
+     "period": 1.04
+    },
+    "first_frame_vs_base_mm": {
+     "hands": 45.4,
+     "feet": 14.5
+    }
+   }
+  },
+  "variant_build": {
+   "room_m": 0.014,
+   "scale": 1.0,
+   "hands_mm": 45.4,
+   "feet_mm": 14.5,
+   "row": 4
+  },
+  "accept": {
+   "seconds": 2.6,
+   "frames": 79,
+   "name": "male/guard_tired100_v1",
+   "extras": {
+    "seconds": 2.6,
+    "once": false,
+    "move": 0.0,
+    "release": null,
+    "label": "Guard, tired (1.0), variant 1",
+    "fps": 30,
+    "state": "combat (3)",
+    "props": {
+     "gladius": "RightHand",
+     "scutum": "LeftHand"
+    },
+    "frontage_m": 0.9,
+    "fatigue": 1.0,
+    "from": "guard.glb with fatigue 1.0 (0.51)",
+    "breaths_per_loop": 2,
+    "base_pose": "reen_guard_tired100_v1",
+    "events": {},
+    "variant": {
+     "of": "reen_guard_tired100",
+     "clip": "guard_tired100",
+     "index": 1,
+     "changes": {
+      "weight_m": -0.03,
+      "spread": 0.1,
+      "shield_up_m": -0.05,
+      "shield_tilt_deg": 4.0,
+      "sword_up_m": -0.04,
+      "torso_deg": -5.0,
+      "glance_deg": -8.0,
+      "phase": -0.03,
+      "warp": 0.1,
+      "swing": 0.9,
+      "period": 1.04
+     },
+     "first_frame_vs_base_mm": {
+      "hands": 45.4,
+      "feet": 14.5
+     }
+    }
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "Neck": 3.4,
+    "RightArm": 1.9,
+    "RightHand_d": 1.5,
+    "RightForeArm": 1.1
+   },
+   "max_accel_deg": {
+    "RightArm": [
+     1.9,
+     5
+    ],
+    "RightHand_d": [
+     1.3,
+     5
+    ],
+    "Neck": [
+     1.1,
+     21
+    ],
+    "RightForeArm": [
+     0.9,
+     11
+    ]
+   },
+   "accel_pops": {},
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.72,
+    "right": 0.542,
+    "left_limit": 0.733,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0149,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0149,
+   "feet_hang_max_m": 0.0036,
+   "joints_over": {
+    "RightArm": {
+     "frames": 35,
+     "worst_deg": 4.7
+    },
+    "RightForeArm": {
+     "frames": 79,
+     "worst_deg": 4.7
+    },
+    "LeftHand_d": {
+     "frames": 46,
+     "worst_deg": 2.2
+    },
+    "Spine1": {
+     "frames": 79,
+     "worst_deg": 18.4
+    },
+    "Head_d": {
+     "frames": 32,
+     "worst_deg": 1.5
+    }
+   },
+   "lint_proxy": {
+    "bones": 5,
+    "warnings": 8,
+    "bone_frames": 271
+   },
+   "gladius_in_body_mm": 0.0,
+   "gladius_in_body_frames": 0,
+   "gladius_in_body_where": [],
+   "gladius_in_body_at": [],
+   "gladius_skin_crossings": [],
+   "scutum_in_body_mm": 0.0,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "scutum_in_body_at": [],
+   "scutum_skin_crossings": [],
+   "gladius_scutum_gap_mm": 283.7,
+   "forearm_scutum_gap_mm": 501.3,
+   "gladius_over_scutum_cm": 0.0,
+   "gladius_over_scutum_frames": 0,
+   "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "reen_guard_tired100_v1",
+    "start_seam_mm": 0.01,
+    "end_pose": "reen_guard_tired100_v1",
+    "end_seam_mm": 0.01
+   },
+   "variant_vs_base_mm": {
+    "hands": 45.4,
+    "feet": 14.6
+   },
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 6.7,
+     "world": 0.9,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 6.7,
+     "world": 0.9,
+     "gated": true
+    }
+   },
+   "socket_turn_deg": {
+    "Head": 0.0,
+    "LeftForeArm": 0.0,
+    "LeftHand": 0.0,
+    "RightHand": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

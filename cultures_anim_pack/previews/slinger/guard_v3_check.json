@@ -1,0 +1,205 @@
+{
+ "summary": {
+  "clip": "guard_v3.glb",
+  "seconds": 2.0,
+  "kind": "loop",
+  "extras": {
+   "culture": "slinger",
+   "frontage_m": 0.9,
+   "props": {
+    "pugio": "RightHand"
+   },
+   "base_pose": "slinger_guard_v3",
+   "state": "combat (3), melee",
+   "events": {},
+   "variant": {
+    "of": "slinger_guard",
+    "clip": "guard",
+    "index": 3,
+    "changes": {
+     "weight_m": 0.06,
+     "spread": -0.05,
+     "shield_up_m": 0.02,
+     "shield_tilt_deg": -3.0,
+     "sword_up_m": 0.04,
+     "torso_deg": 2.5,
+     "glance_deg": 7.0,
+     "phase": 0.03,
+     "warp": -0.08,
+     "swing": 1.1,
+     "period": 1.0
+    },
+    "first_frame_vs_base_mm": {
+     "hands": 46.1,
+     "feet": 12.3
+    }
+   }
+  },
+  "variant_build": {
+   "room_m": 0.03,
+   "scale": 1.0,
+   "hands_mm": 46.1,
+   "feet_mm": 12.3,
+   "row": 3
+  },
+  "accept": {
+   "seconds": 2.0,
+   "frames": 61,
+   "name": "male/guard_v3",
+   "extras": {
+    "seconds": 2.0,
+    "once": false,
+    "move": 0.0,
+    "release": null,
+    "label": "melee guard, pugio, crouched, variant 3",
+    "fps": 30,
+    "culture": "slinger",
+    "frontage_m": 0.9,
+    "props": {
+     "pugio": "RightHand"
+    },
+    "base_pose": "slinger_guard_v3",
+    "state": "combat (3), melee",
+    "events": {},
+    "variant": {
+     "of": "slinger_guard",
+     "clip": "guard",
+     "index": 3,
+     "changes": {
+      "weight_m": 0.06,
+      "spread": -0.05,
+      "shield_up_m": 0.02,
+      "shield_tilt_deg": -3.0,
+      "sword_up_m": 0.04,
+      "torso_deg": 2.5,
+      "glance_deg": 7.0,
+      "phase": 0.03,
+      "warp": -0.08,
+      "swing": 1.1,
+      "period": 1.0
+     },
+     "first_frame_vs_base_mm": {
+      "hands": 46.1,
+      "feet": 12.3
+     }
+    }
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightLeg": 1.0,
+    "RightFoot": 0.5,
+    "RightUpLeg": 0.5,
+    "LeftLeg": 0.4
+   },
+   "max_accel_deg": {
+    "RightLeg": [
+     0.2,
+     27
+    ],
+    "RightFoot": [
+     0.1,
+     28
+    ],
+    "RightUpLeg": [
+     0.1,
+     27
+    ],
+    "LeftLeg": [
+     0.1,
+     16
+    ]
+   },
+   "accel_pops": {},
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.588,
+    "right": 0.67,
+    "left_limit": 0.618,
+    "right_limit": 0.7
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0036,
+   "joints_over": {
+    "LeftLeg": {
+     "frames": 61,
+     "worst_deg": 21.1
+    },
+    "RightLeg": {
+     "frames": 61,
+     "worst_deg": 5.8
+    },
+    "RightFoot": {
+     "frames": 61,
+     "worst_deg": 13.9
+    },
+    "RightForeArm": {
+     "frames": 61,
+     "worst_deg": 5.3
+    },
+    "RightHand_d": {
+     "frames": 61,
+     "worst_deg": 16.9
+    },
+    "Spine1": {
+     "frames": 61,
+     "worst_deg": 16.0
+    },
+    "Head_d": {
+     "frames": 61,
+     "worst_deg": 4.6
+    },
+    "Spine2": {
+     "frames": 26,
+     "worst_deg": 1.4
+    },
+    "LeftFoot": {
+     "frames": 6,
+     "worst_deg": 1.1
+    }
+   },
+   "lint_proxy": {
+    "bones": 9,
+    "warnings": 10,
+    "bone_frames": 459
+   },
+   "pugio_in_body_mm": 0.0,
+   "pugio_in_body_frames": 0,
+   "pugio_in_body_where": [],
+   "pugio_in_body_at": [],
+   "pugio_skin_crossings": [],
+   "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "slinger_guard_v3",
+    "start_seam_mm": 0.01,
+    "end_pose": "slinger_guard_v3",
+    "end_seam_mm": 0.01
+   },
+   "variant_vs_base_mm": {
+    "hands": 46.1,
+    "feet": 12.3
+   },
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 7.9,
+     "world": 1.9,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 7.9,
+     "world": 1.9,
+     "gated": true
+    }
+   },
+   "socket_turn_deg": {
+    "Head": 0.0,
+    "LeftForeArm": 0.0,
+    "LeftHand": 0.0,
+    "RightHand": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}
