@@ -1,0 +1,93 @@
+{
+ "summary": {
+  "clip": "relaxed_idle_b.glb",
+  "seconds": 4.0,
+  "kind": "loop",
+  "move": 0.0,
+  "extras": {
+   "culture": "iberian",
+   "frontage_m": 0.9,
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   },
+   "base_pose": "iberian_relaxed",
+   "state": "relaxed (1)"
+  },
+  "accept": {
+   "seconds": 4.0,
+   "frames": 121,
+   "name": "male/relaxed_idle_b",
+   "extras": {
+    "seconds": 4.0,
+    "once": false,
+    "move": 0.0,
+    "release": null,
+    "label": "rolls the shoulders, looks along the line",
+    "fps": 30,
+    "culture": "iberian",
+    "frontage_m": 0.9,
+    "props": {
+     "falcata": "RightHand",
+     "iber_scutum": "LeftHand"
+    },
+    "base_pose": "iberian_relaxed",
+    "state": "relaxed (1)"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "Head_d": 0.8,
+    "Neck": 0.5,
+    "LeftShoulder": 0.4,
+    "RightShoulder": 0.4
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.41,
+    "right": 0.413,
+    "left_limit": 0.639,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.015,
+   "floor_m": -0.0175,
+   "body_min_m": -0.015,
+   "feet_hang_max_m": 0.0025,
+   "joints_over": {
+    "LeftHand_d": {
+     "frames": 121,
+     "worst_deg": 11.7
+    },
+    "RightHand_d": {
+     "frames": 121,
+     "worst_deg": 13.1
+    },
+    "Spine1": {
+     "frames": 121,
+     "worst_deg": 14.9
+    }
+   },
+   "lint_proxy": {
+    "bones": 3,
+    "warnings": 3,
+    "bone_frames": 363
+   },
+   "falcata_in_body_mm": 0.0,
+   "falcata_in_body_frames": 0,
+   "falcata_in_body_where": [],
+   "falcata_in_body_at": [],
+   "iber_scutum_in_body_mm": 0.0,
+   "iber_scutum_in_body_frames": 0,
+   "iber_scutum_in_body_where": [],
+   "iber_scutum_in_body_at": [],
+   "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "iberian_relaxed",
+    "start_seam_mm": 0.0,
+    "end_pose": "iberian_relaxed",
+    "end_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

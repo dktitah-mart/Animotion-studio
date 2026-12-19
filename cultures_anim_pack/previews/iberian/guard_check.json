@@ -1,0 +1,102 @@
+{
+ "summary": {
+  "clip": "guard.glb",
+  "seconds": 1.6666666666666667,
+  "kind": "loop",
+  "move": 0.0,
+  "extras": {
+   "culture": "iberian",
+   "frontage_m": 0.9,
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   },
+   "base_pose": "iberian_guard",
+   "state": "combat (3)"
+  },
+  "accept": {
+   "seconds": 1.6667,
+   "frames": 51,
+   "name": "male/guard",
+   "extras": {
+    "seconds": 1.6667,
+    "once": false,
+    "move": 0.0,
+    "release": null,
+    "label": "guard, crouched, falcata up",
+    "fps": 30,
+    "culture": "iberian",
+    "frontage_m": 0.9,
+    "props": {
+     "falcata": "RightHand",
+     "iber_scutum": "LeftHand"
+    },
+    "base_pose": "iberian_guard",
+    "state": "combat (3)"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightLeg": 0.4,
+    "LeftLeg": 0.4,
+    "Neck": 0.4,
+    "RightFoot": 0.3
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0036,
+   "joints_over": {
+    "LeftLeg": {
+     "frames": 51,
+     "worst_deg": 4.5
+    },
+    "RightLeg": {
+     "frames": 51,
+     "worst_deg": 9.5
+    },
+    "RightFoot": {
+     "frames": 51,
+     "worst_deg": 9.9
+    },
+    "RightHand_d": {
+     "frames": 51,
+     "worst_deg": 3.3
+    },
+    "Spine1": {
+     "frames": 51,
+     "worst_deg": 15.7
+    },
+    "Head_d": {
+     "frames": 51,
+     "worst_deg": 4.9
+    },
+    "Spine2": {
+     "frames": 32,
+     "worst_deg": 1.7
+    }
+   },
+   "lint_proxy": {
+    "bones": 7,
+    "warnings": 8,
+    "bone_frames": 338
+   },
+   "falcata_in_body_mm": 0.0,
+   "falcata_in_body_frames": 0,
+   "falcata_in_body_where": [],
+   "falcata_in_body_at": [],
+   "iber_scutum_in_body_mm": 0.0,
+   "iber_scutum_in_body_frames": 0,
+   "iber_scutum_in_body_where": [],
+   "iber_scutum_in_body_at": [],
+   "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "iberian_guard",
+    "start_seam_mm": 0.0,
+    "end_pose": "iberian_guard",
+    "end_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

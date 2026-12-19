@@ -1,0 +1,94 @@
+{
+ "summary": {
+  "clip": "run.glb",
+  "seconds": 0.6,
+  "kind": "loop",
+  "move": 3.19,
+  "extras": {
+   "culture": "iberian",
+   "frontage_m": 0.9,
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   },
+   "state": "combat (3)",
+   "carry_pose": "iberian_guard"
+  },
+  "accept": {
+   "seconds": 0.6,
+   "frames": 19,
+   "name": "male/run",
+   "extras": {
+    "seconds": 0.6,
+    "once": false,
+    "move": 3.19,
+    "release": null,
+    "label": "low fast run, falcata up, board out",
+    "fps": 30,
+    "culture": "iberian",
+    "frontage_m": 0.9,
+    "props": {
+     "falcata": "RightHand",
+     "iber_scutum": "LeftHand"
+    },
+    "state": "combat (3)",
+    "carry_pose": "iberian_guard"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftUpLeg": 23.0,
+    "RightUpLeg": 22.9,
+    "LeftFoot": 20.9,
+    "RightFoot": 20.8
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.604,
+    "right": 0.452,
+    "left_limit": 0.639,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0066,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0066,
+   "joints_over": {
+    "RightFoot": {
+     "frames": 14,
+     "worst_deg": 46.3
+    },
+    "RightHand_d": {
+     "frames": 19,
+     "worst_deg": 3.3
+    },
+    "LeftFoot": {
+     "frames": 13,
+     "worst_deg": 45.3
+    },
+    "LeftLeg": {
+     "frames": 1,
+     "worst_deg": 1.8
+    }
+   },
+   "lint_proxy": {
+    "bones": 4,
+    "warnings": 5,
+    "bone_frames": 47
+   },
+   "falcata_in_body_mm": 0.0,
+   "falcata_in_body_frames": 0,
+   "falcata_in_body_where": [],
+   "falcata_in_body_at": [],
+   "iber_scutum_in_body_mm": 7.2,
+   "iber_scutum_in_body_frames": 0,
+   "iber_scutum_in_body_where": [],
+   "iber_scutum_in_body_at": [],
+   "falcata_iber_scutum_gap_mm": 63.5,
+   "forearm_iber_scutum_gap_mm": 186.1,
+   "falcata_over_iber_scutum_cm": 0.0,
+   "falcata_over_iber_scutum_frames": 0,
+   "seam_mm": 0.0,
+   "fails": [],
+   "ok": true
+  }
+ }
+}

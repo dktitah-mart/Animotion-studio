@@ -1,0 +1,141 @@
+{
+ "summary": {
+  "clip": "death.glb",
+  "seconds": 2.3,
+  "kind": "death",
+  "move": 0.0,
+  "extras": {
+   "culture": "iberian",
+   "frontage_m": 0.9,
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   },
+   "base_pose": {
+    "start": "iberian_guard",
+    "end": null
+   },
+   "events": {
+    "hit": {
+     "frame": 4,
+     "time_s": 0.1333
+    },
+    "fall": {
+     "frame": 20,
+     "time_s": 0.6667
+    },
+    "ground": {
+     "frame": 36,
+     "time_s": 1.2
+    }
+   },
+   "hit_place": "helmet",
+   "state": "combat (3), death",
+   "build": {
+    "floor": "{'lift_mm': [0.0, 0.0, 0.0, 170.3, 168.7, 153.5, 120.5, 111.1, 109.7, 109.7, 109.7, 109.7]}",
+    "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftLeg': 124.5, 'LeftFoot': 110.8, 'RightFoot': 77.5, 'RightLeg': 49.1, 'Spine1': 19.7, 'Head_d': 15.5, 'Spine2': 5.7, 'RightHand_d': 3.3}, 'right_arm_out': {22: [62.2, 6.0], 23: [61.3, 6.0], 24: [46.9, 6.0], 25: [75.0, 6.0], 26: [47.6, 6.0], 28: [40.7, 6.0], ",
+    "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -1.2, -0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}",
+    "floor3": "{'lift_mm_max': 0.0}"
+   }
+  },
+  "accept": {
+   "seconds": 2.3,
+   "frames": 70,
+   "name": "male/death",
+   "extras": {
+    "seconds": 2.3,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "Death: struck on the helmet, sits down hard, falls on his back",
+    "fps": 30,
+    "culture": "iberian",
+    "frontage_m": 0.9,
+    "props": {
+     "falcata": "RightHand",
+     "iber_scutum": "LeftHand"
+    },
+    "base_pose": {
+     "start": "iberian_guard",
+     "end": null
+    },
+    "events": {
+     "hit": {
+      "frame": 4,
+      "time_s": 0.1333
+     },
+     "fall": {
+      "frame": 20,
+      "time_s": 0.6667
+     },
+     "ground": {
+      "frame": 36,
+      "time_s": 1.2
+     }
+    },
+    "hit_place": "helmet",
+    "state": "combat (3), death",
+    "build": {
+     "floor": "{'lift_mm': [0.0, 0.0, 0.0, 170.3, 168.7, 153.5, 120.5, 111.1, 109.7, 109.7, 109.7, 109.7]}",
+     "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftLeg': 124.5, 'LeftFoot': 110.8, 'RightFoot': 77.5, 'RightLeg': 49.1, 'Spine1': 19.7, 'Head_d': 15.5, 'Spine2': 5.7, 'RightHand_d': 3.3}, 'right_arm_out': {22: [62.2, 6.0], 23: [61.3, 6.0], 24: [46.9, 6.0], 25: [75.0, 6.0], 26: [47.6, 6.0], 28: [40.7, 6.0], ",
+     "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -1.2, -0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}",
+     "floor3": "{'lift_mm_max': 0.0}"
+    }
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftUpLeg": 16.3,
+    "Neck": 15.3,
+    "RightArm": 12.3,
+    "RightLeg": 11.1
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.629,
+    "right": 0.542,
+    "left_limit": 0.9,
+    "right_limit": 0.9
+   },
+   "feet_min_m": -0.014,
+   "floor_m": -0.016,
+   "body_min_m": -0.0153,
+   "joints_over": {
+    "LeftLeg": {
+     "frames": 5,
+     "worst_deg": 2.9
+    },
+    "RightLeg": {
+     "frames": 6,
+     "worst_deg": 7.5
+    },
+    "RightFoot": {
+     "frames": 6,
+     "worst_deg": 7.7
+    },
+    "RightHand_d": {
+     "frames": 5,
+     "worst_deg": 3.3
+    },
+    "Spine1": {
+     "frames": 6,
+     "worst_deg": 15.5
+    },
+    "Head_d": {
+     "frames": 5,
+     "worst_deg": 4.9
+    }
+   },
+   "lint_proxy": {
+    "bones": 6,
+    "warnings": 6,
+    "bone_frames": 33
+   },
+   "base_pose": {
+    "start_pose": "iberian_guard",
+    "start_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

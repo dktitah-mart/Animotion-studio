@@ -1,0 +1,148 @@
+{
+ "summary": {
+  "clip": "chop.glb",
+  "seconds": 1.0,
+  "kind": "strike",
+  "move": 0.0,
+  "extras": {
+   "culture": "iberian",
+   "frontage_m": 0.9,
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   },
+   "base_pose": "iberian_guard",
+   "events": {
+    "contact": {
+     "frame": 16,
+     "time_s": 0.5333
+    }
+   },
+   "state": "combat (3)",
+   "aim_m": [
+    -0.151,
+    1.258,
+    1.313
+   ]
+  },
+  "accept": {
+   "seconds": 1.0,
+   "frames": 31,
+   "name": "male/chop",
+   "extras": {
+    "seconds": 1.0,
+    "once": true,
+    "move": 0.0,
+    "release": 0.5333,
+    "label": "chop: cocked back over the shoulder, hacked down at the head",
+    "fps": 30,
+    "culture": "iberian",
+    "frontage_m": 0.9,
+    "props": {
+     "falcata": "RightHand",
+     "iber_scutum": "LeftHand"
+    },
+    "base_pose": "iberian_guard",
+    "events": {
+     "contact": {
+      "frame": 16,
+      "time_s": 0.5333
+     }
+    },
+    "state": "combat (3)",
+    "aim_m": [
+     -0.151,
+     1.258,
+     1.313
+    ]
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightArm": 18.5,
+    "RightHand_d": 14.1,
+    "RightForeArm": 13.0,
+    "LeftLeg": 9.1
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.62,
+    "right": 0.542,
+    "left_limit": 0.639,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0036,
+   "joints_over": {
+    "LeftLeg": {
+     "frames": 31,
+     "worst_deg": 7.2
+    },
+    "RightLeg": {
+     "frames": 31,
+     "worst_deg": 8.4
+    },
+    "RightFoot": {
+     "frames": 31,
+     "worst_deg": 13.7
+    },
+    "RightHand_d": {
+     "frames": 31,
+     "worst_deg": 31.6
+    },
+    "Spine1": {
+     "frames": 31,
+     "worst_deg": 16.2
+    },
+    "Head_d": {
+     "frames": 31,
+     "worst_deg": 4.9
+    },
+    "RightArm": {
+     "frames": 8,
+     "worst_deg": 26.4
+    },
+    "LeftFoot": {
+     "frames": 2,
+     "worst_deg": 1.4
+    },
+    "Spine2": {
+     "frames": 17,
+     "worst_deg": 4.5
+    }
+   },
+   "lint_proxy": {
+    "bones": 9,
+    "warnings": 9,
+    "bone_frames": 213
+   },
+   "falcata_in_body_mm": 0.0,
+   "falcata_in_body_frames": 0,
+   "falcata_in_body_where": [],
+   "falcata_in_body_at": [],
+   "iber_scutum_in_body_mm": 0.0,
+   "iber_scutum_in_body_frames": 0,
+   "iber_scutum_in_body_where": [],
+   "iber_scutum_in_body_at": [],
+   "falcata_iber_scutum_gap_mm": 168.7,
+   "forearm_iber_scutum_gap_mm": 244.7,
+   "falcata_over_iber_scutum_cm": 0.0,
+   "falcata_over_iber_scutum_frames": 0,
+   "seam_guard_mm": [
+    0.0,
+    0.0
+   ],
+   "base_pose": {
+    "start_pose": "iberian_guard",
+    "start_seam_mm": 0.0,
+    "end_pose": "iberian_guard",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "on_screen_s": 1.072,
+   "fails": [],
+   "ok": true
+  }
+ }
+}
