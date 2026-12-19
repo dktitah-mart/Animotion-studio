@@ -1,0 +1,52 @@
+{
+ "format": "cascadeur-lite/carriage",
+ "version": 1,
+ "culture": "roman",
+ "units": [
+  "hastatus",
+  "princeps",
+  "triarius"
+ ],
+ "bases": {
+  "combat": "reen_guard_k",
+  "relaxed": "relaxed",
+  "march": "march_carry",
+  "march_pila": "pila_carry"
+ },
+ "stance": {
+  "combat_width_m": 0.845,
+  "combat_depth_m": 0.291,
+  "lead_foot": "L",
+  "relaxed_width_m": 0.157,
+  "lane_m": [
+   0.9,
+   1.0
+  ]
+ },
+ "lean_deg": {
+  "combat": 12.8,
+  "relaxed": 6.6,
+  "march": 3.0
+ },
+ "shield": {
+  "item": "scutum",
+  "mount": "fist",
+  "socket": "LeftHand",
+  "note": "the scutum is held by a horizontal grip behind the boss in the left fist (Polybius 6.23 gives about 2.5 x 4 ft); the arm is not strapped, so the fist sets the board"
+ },
+ "weapon": {
+  "item": "gladius",
+  "socket": "RightHand",
+  "sheath": "right hip (Scabbard / SheathedHilt bones)",
+  "missile": {
+   "item": "pilum",
+   "count": 2,
+   "socket": "RightHand",
+   "since": "0.48"
+  }
+ },
+ "mounts": {
+  "fist": "props.gd seat on the hand socket (scutum, Roman)",
+  "forearm": "porpax on the forearm + antilabe in the fist (cascadeur_lite.mount.forearm_entry): Punic/Libyan aspis, Greek hoplon (0.52)"
+ }
+}

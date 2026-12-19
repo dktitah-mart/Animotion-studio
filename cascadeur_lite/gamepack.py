@@ -114,6 +114,58 @@ def model_points(glb):
     return pos
 
 
+def model_mesh(glb):
+    """Vertices and triangles of a prop model (first mesh, first primitive)."""
+    j, b = read_glb(glb)
+    p = j["meshes"][0]["primitives"][0]
+    pos = accessor(j, b, p["attributes"]["POSITION"]).astype(float)
+    return pos, accessor(j, b, p["indices"]).astype(int).reshape(-1, 3)
+
+
+class Board:
+    """0.45: the scutum as a surface, for the sword-against-shield check. A low-poly board has few
+    vertices, so a blade or an arm can pass between them; this samples the triangles about every
+    cm and keeps, per 2 cm cell of the board's face (model x, y), the height of its front (model z)."""
+
+    def __init__(self, glb, step=0.01, cell=0.02, seed=0):
+        V, T = model_mesh(glb)
+        A, B, C = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]
+        ar = np.linalg.norm(np.cross(B - A, C - A), axis=1) / 2
+        n = np.maximum(1, (ar / step ** 2).astype(int))
+        idx = np.repeat(np.arange(len(T)), n)
+        rng = np.random.default_rng(seed)
+        u, v = rng.random(len(idx)), rng.random(len(idx))
+        m = u + v > 1
+        u[m], v[m] = 1 - u[m], 1 - v[m]
+        self.P = A[idx] + u[:, None] * (B[idx] - A[idx]) + v[:, None] * (C[idx] - A[idx])
+        self.cell = cell
+        self.lo = self.P[:, :2].min(0)
+        ij = np.floor((self.P[:, :2] - self.lo) / cell).astype(int)
+        self.shape = tuple(ij.max(0) + 1)
+        self.front = np.full(self.shape, -np.inf)
+        np.maximum.at(self.front, (ij[:, 0], ij[:, 1]), self.P[:, 2])
+        self.inside = np.isfinite(self.front)
+
+    def gap(self, G, a, b):
+        """Closest distance (m) of segment a-b (world) to the board seated by G."""
+        W = self.P @ G[:3, :3].T + G[:3, 3]
+        d = b - a
+        t = np.clip(((W - a) @ d) / max(float(d @ d), 1e-12), 0, 1)
+        return float(np.linalg.norm(W - (a + t[:, None] * d), axis=1).min())
+
+    def over(self, G, pts):
+        """How many of pts (world) hang in front of the board's face, inside its outline."""
+        Gi = np.linalg.inv(G)
+        L = pts @ Gi[:3, :3].T + Gi[:3, 3]
+        ij = np.floor((L[:, :2] - self.lo) / self.cell).astype(int)
+        ok = (ij >= 0).all(1) & (ij[:, 0] < self.shape[0]) & (ij[:, 1] < self.shape[1])
+        hit = np.zeros(len(L), bool)
+        k = np.where(ok)[0]
+        f = self.front[ij[k, 0], ij[k, 1]]
+        hit[k] = self.inside[ij[k, 0], ij[k, 1]] & (L[k, 2] > f)
+        return int(hit.sum())
+
+
 # --------------------------------------------------------------------------- glb io
 _CT = {5126: np.float32, 5123: np.uint16, 5125: np.uint32, 5121: np.uint8, 5122: np.int16, 5120: np.int8}
 _NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -509,8 +561,10 @@ def set_meta(glb_in, glb_out, clip_id, seconds, once, move=0.0, release=None, la
 
 # --------------------------------------------------------------------------- the acceptance check
 ACCEPT = {"lint_max": 15, "floor_tol": 0.001, "prop_depth": 0.015, "seam": 0.001, "death_s": 3.0,
-          "strike_s": (0.95, 1.2), "release": (0.28, 0.36), "limit_tol": 1.0, "pop_deg": 30.0,
-          "pop_deg_body": 45.0, "float_tol": 0.02}       # wrists/forearms (where pops show on a held prop) vs the rest
+          "strike_s": (0.95, 1.2), "release": (0.5, 0.6), "on_screen_s": 1.15, "limit_tol": 1.0, "pop_deg": 30.0,
+          "pop_deg_body": 45.0, "float_tol": 0.02,
+          "blade_board_gap": 0.01, "blade_over_board": 0.0}   # 0.45: gladius vs scutum (m)
+# wrists/forearms (where pops show on a held prop) vs the rest
 CHECK_VERSION = 1
 
 
@@ -573,6 +627,69 @@ def prop_depth(body, caps, g, P, skip=()):
     return best, where
 
 
+def vertex_normals(V, tris):
+    fn = np.cross(V[tris[:, 1]] - V[tris[:, 0]], V[tris[:, 2]] - V[tris[:, 0]])
+    N = np.zeros_like(V)
+    for k in range(3):
+        np.add.at(N, tris[:, k], fn)
+    return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+
+
+# 0.45 (their "After 0.44" 1): props against the skin, not capsules. What a held item may touch:
+# its own hand and forearm, and the scabbard/sheathed hilt
+SKIN_SKIP = {"RightHand": ("RightForeArm",), "LeftHand": ("LeftForeArm_d",), "LeftForeArm_d": ("LeftArm",),
+             "RightForeArm": ("RightArm",)}
+SKIN_SKIP_ALWAYS = ("Scabbard",)
+
+
+def skin_skip_mask(body, socket):
+    skip = set()
+    for root in SKIN_SKIP.get(socket, ()) + SKIN_SKIP_ALWAYS:
+        skip |= body.descendants(root)
+    return np.isin(body.dominant, sorted(skip))
+
+
+def skin_depth(V, N, P, keep=None, k=1, reach=0.15, vote=1):
+    """Deepest point of P under the skin V (vertex normals N): for each point the signed distance
+    along the normals of its k nearest skin vertices (mean), inside = negative. Returns (depth_m,
+    index of the deepest point, index of its nearest vertex)."""
+    idx = np.arange(len(V)) if keep is None else np.flatnonzero(keep)
+    lo, hi = P.min(0) - reach, P.max(0) + reach
+    near = idx[np.all((V[idx] >= lo) & (V[idx] <= hi), axis=1)]
+    if len(near) < k:
+        return 0.0, None, None
+    Vn, Nn = V[near], N[near]
+    best = (0.0, None, None)
+    for a in range(0, len(P), 256):
+        Q = P[a:a + 256]
+        d2 = ((Q[:, None, :] - Vn[None, :, :]) ** 2).sum(-1)
+        kk = max(k, vote)
+        nn = np.argpartition(d2, kk - 1, axis=1)[:, :kk]
+        dn = np.sqrt(np.take_along_axis(d2, nn, 1))
+        o = np.argsort(dn, axis=1)
+        nn, dn = np.take_along_axis(nn, o, 1), np.take_along_axis(dn, o, 1)
+        sds = np.einsum("pkc,pkc->pk", Q[:, None, :] - Vn[nn], Nn[nn])
+        sd = sds[:, :k].mean(1)
+        if vote > 1:    # 0.45: a thin shell (strap, rim, plume) flips one normal; inside only when most
+            agree = (sds < 0).mean(1) >= 0.8      # of the nearest normals say so, and never deeper than
+            sd = np.where(agree, np.maximum(sd, -dn[:, 0]), 0.0)   # the nearest skin point is far
+        close = dn[:, 0] < reach
+        sd = np.where(close, sd, 0.0)
+        i = int(np.argmin(sd))
+        if -sd[i] > best[0]:
+            best = (float(-sd[i]), a + i, int(near[nn[i, 0]]))
+    return best
+
+
+def on_screen_s(seconds, contact_frac, fps=FPS):
+    """How long a strike plays on screen: the game plays frames 3..contact in 0.5 s, rate never
+    below 0.5 (spec 042, After 0.44 item 3)."""
+    n = seconds * fps
+    cf = 1 + contact_frac * n
+    rate = max(0.5, (cf - 3) / 15.0)
+    return seconds / rate
+
+
 def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, accept=None, contact=None):
     """The pack's acceptance check on one exported clip.
     kind: "loop" (idle, guard, run), "strike" (once, ~1 s, contact at 30-33 %), "once" (impact...),
@@ -599,6 +716,10 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
         pts = model_points(model)
         prop_xfs[item] = (prop_xf(item, pts.min(0), pts.max(0)), pts[::max(1, len(pts) // 600)])
     depth = {k: [] for k in prop_xfs}
+    board = Board(props["scutum"]) if {"scutum", "gladius"} <= set(prop_xfs) and kind != "death" else None
+    blade_gap, arm_gap, over_n = [], [], []
+    skip_masks = {k: skin_skip_mask(body, ITEMS[k]["socket"]) for k in prop_xfs}
+    under = {}
     caps = capsules(body)
     first = last = None
     jump = {}
@@ -630,13 +751,26 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
             e = lim.excess(bn, loc[body.names[bn]][1])
             if e > A["limit_tol"]:
                 over.setdefault(bn, []).append((k_t, e))
-        if kind != "death":
+        if prop_xfs:
+            Nv = vertex_normals(V, body.tris)
             for item, (xf, pts) in prop_xfs.items():
                 sock = ITEMS[item]["socket"]
                 G = g[body.names[sock]] @ xf
                 P = pts @ G[:3, :3].T + G[:3, 3]
-                dp, where = prop_depth(body, caps, g, P)
-                depth[item].append((dp, where))
+                if kind != "death":       # a falling man: only the floor is checked
+                    dp, pi, vi = skin_depth(V, Nv, P, keep=~skip_masks[item])
+                    depth[item].append((dp, body.dominant[vi] if vi is not None else None))
+                if P[:, 1].min() < floor - A["floor_tol"]:
+                    under[item] = max(under.get(item, 0.0), floor - float(P[:, 1].min()))
+            if board is not None:
+                Gs = g[body.names[ITEMS["scutum"]["socket"]]] @ prop_xfs["scutum"][0]
+                Gg = g[body.names[ITEMS["gladius"]["socket"]]] @ prop_xfs["gladius"][0]
+                tip = Gg[:3, 3]
+                grd = Gg[:3, :3] @ np.array([0.0, 0.55, 0.0]) + Gg[:3, 3]
+                blade_gap.append(board.gap(Gs, tip, grd))
+                arm_gap.append(board.gap(Gs, g[body.names["RightForeArm"]][:3, 3], g[body.names["RightHand"]][:3, 3]))
+                bp = tip[None] + np.linspace(0, 1, 23)[:, None] * (grd - tip)[None]
+                over_n.append(board.over(Gs, bp))
     rep["feet_min_m"] = round(min(lows), 4)
     rep["floor_m"] = round(floor, 4)
     rep["body_min_m"] = round(min(body_low), 4)
@@ -670,6 +804,24 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
             rep[f"{item}_in_body_where"] = sorted({w for d, w in ds if d > A["prop_depth"]})
             if worst > A["prop_depth"]:
                 fails.append(f"{item} {1000 * worst:.0f} mm into the body ({rep[f'{item}_in_body_frames']} frames)")
+    if board is not None and blade_gap:
+        # 0.45: the gladius never touches or crosses its own scutum, and (strikes) never lies across
+        # the board's face: from the front a blade over the board reads as a blade through it
+        rep["gladius_scutum_gap_mm"] = round(1000 * min(blade_gap), 1)
+        rep["forearm_scutum_gap_mm"] = round(1000 * min(arm_gap), 1)
+        seg = 0.55 / 22
+        rep["gladius_over_scutum_cm"] = round(100 * seg * max(over_n), 1)
+        rep["gladius_over_scutum_frames"] = sum(1 for n in over_n if n)
+        if min(blade_gap) < A["blade_board_gap"]:
+            fails.append(f"gladius {1000 * min(blade_gap):.0f} mm from the scutum (touches or crosses it)")
+        if min(arm_gap) < A["blade_board_gap"]:
+            fails.append(f"sword arm {1000 * min(arm_gap):.0f} mm from the scutum")
+        if A.get("blade_over_board") is not None and rep["gladius_over_scutum_cm"] > 100 * A["blade_over_board"]:
+            fails.append(f"gladius lies {rep['gladius_over_scutum_cm']:.0f} cm across the scutum face "
+                         f"({rep['gladius_over_scutum_frames']} frames)")
+    for item, u in under.items():
+        rep[f"{item}_under_floor_mm"] = round(1000 * u, 1)
+        fails.append(f"{item} {1000 * u:.0f} mm under the floor")
     if kind == "loop":
         seam = float(np.linalg.norm(first - last, axis=1).max())
         rep["seam_mm"] = round(1000 * seam, 2)
@@ -683,6 +835,13 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
         rep["seam_guard_mm"] = [round(1000 * s0, 2), round(1000 * s1, 2)]
         if max(s0, s1) > A["seam"]:
             fails.append(f"start/end off the guard pose by {1000 * max(s0, s1):.1f} mm")
+    # 0.45: a clip names the library pose it starts and ends on (extras.base_pose); a once-clip
+    # without one, or with ends off it, is refused
+    if kind in ("strike", "once", "death") or (clip.extras or {}).get("base_pose"):
+        from . import poses as _poses
+        ends = _poses.check_ends(clip_glb, body, tol=A["seam"], culture=A.get("culture", "roman"))
+        rep["base_pose"] = {k: v for k, v in ends.items() if k not in ("ok", "fails")}
+        fails += ends["fails"]
     if kind == "death" and clip.seconds > A["death_s"] + 1e-6:
         fails.append(f"death {clip.seconds:.2f} s > {A['death_s']} s")
     if kind == "strike":
@@ -692,6 +851,12 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
         rel = clip.extras.get("release") if contact is None else contact
         if rel is None or not A["release"][0] <= rel <= A["release"][1]:
             fails.append(f"contact at {rel}, expected {A['release'][0]}-{A['release'][1]} of the clip")
+        if rel is not None:
+            rep["on_screen_s"] = round(on_screen_s(clip.seconds, rel), 3)
+            if rep["on_screen_s"] > A["on_screen_s"]:
+                fails.append(f"plays {rep['on_screen_s']:.2f} s on screen (frames 3..contact in 0.5 s), limit {A['on_screen_s']} s")
+    if A.get("once_s_max") and kind == "once" and clip.seconds > A["once_s_max"] + 1e-6:
+        fails.append(f"{clip.seconds:.2f} s, limit {A['once_s_max']} s")
     for k in ("seconds", "once", "move", "release", "label"):
         if k not in clip.extras:
             fails.append(f"extras: no {k}")
@@ -699,4 +864,105 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
         fails.append(f"animation name {clip.name!r} is not <gender>/<clip_id>")
     rep["fails"] = fails
     rep["ok"] = not fails
+    return rep
+
+
+# --------------------------------------------------------------------------- 0.45: wrist twist into the forearm
+TWIST_PAIRS = {"R": ("RightForeArm", "RightHand_d"), "L": ("LeftForeArm_d", "LeftHand_d")}
+
+
+def _write_accessor(j, b, i, v):
+    a = j["accessors"][i]
+    bv = j["bufferViews"][a["bufferView"]]
+    dt = np.dtype(_CT[a["componentType"]])
+    n = _NC[a["type"]]
+    assert bv.get("byteStride", dt.itemsize * n) == dt.itemsize * n, "strided accessor"
+    off = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
+    raw = np.asarray(v, dt).reshape(a["count"], n).tobytes()
+    b[off:off + len(raw)] = raw
+    if "min" in a:
+        a["min"] = [float(x) for x in np.asarray(v).reshape(a["count"], n).min(0)]
+        a["max"] = [float(x) for x in np.asarray(v).reshape(a["count"], n).max(0)]
+
+
+def twist_to_forearm(clip_glb, body_glb, out_glb=None, sides=("R", "L"), step_deg=2.0, smooth=2.0, keep=None, loop=False,
+                     ramp=5, max_step=7.0):
+    """Their After 0.44 item 7: the twist a wrist (hand_d) carries past its limit moves into its
+    forearm, about the forearm's own long axis, the hand's global turn unchanged (so the item in
+    it does not move). Per frame the split with the least over both limits, kept continuous and
+    smoothed; frames listed in `keep` (0-based, e.g. the shared guard's ends) are left as they are.
+    Returns {side: {"before": (fa, wr) worst excess deg, "after": ...}}."""
+    body = body_glb if isinstance(body_glb, Body) else Body(body_glb)
+    lim = Limits(body)
+    j, b = read_glb(clip_glb)
+    an = j["animations"][0]
+    by = {}
+    for ch in an["channels"]:
+        if ch["target"]["path"] == "rotation":
+            by[j["nodes"][ch["target"]["node"]].get("name", "")] = an["samplers"][ch["sampler"]]
+    rep = {}
+    keep = set(keep or ())
+    for side in sides:
+        fa, wr = TWIST_PAIRS[side]
+        if fa not in by or wr not in by or fa not in lim.J or wr not in lim.J:
+            continue
+        sf, sw = by[fa], by[wr]
+        tf, tw_ = accessor(j, b, sf["input"])[:, 0], accessor(j, b, sw["input"])[:, 0]
+        if len(tf) != len(tw_) or np.abs(tf - tw_).max() > 1e-4:
+            rep[side] = "skipped: forearm and wrist keyed at different times"
+            continue
+        Qf, Qw = accessor(j, b, sf["output"]).astype(float), accessor(j, b, sw["output"]).astype(float)
+        c = lim.J[fa]["c"]
+        exc = lambda qf, qw: (lim.excess(fa, qf), lim.excess(wr, qw))
+        cand = np.arange(-180.0, 180.0 + 1e-6, step_deg)
+        th, prev = [], 0.0
+        before = [exc(Qf[k], Qw[k]) for k in range(len(Qf))]
+        for k in range(len(Qf)):
+            if k in keep:
+                th.append(0.0)
+                prev = 0.0
+                continue
+            best = None
+            for a_ in cand:
+                T = q_axis(c, math.radians(a_))
+                ef, ew = exc(q_mul(Qf[k], T), q_mul(q_inv(T), Qw[k]))
+                cost = ef * ef + ew * ew + 0.01 * (a_ - prev) ** 2 + 0.0005 * a_ * a_
+                if best is None or cost < best[0]:
+                    best = (cost, a_)
+            th.append(best[1])
+            prev = best[1]
+        th = np.array(th)
+        if smooth:
+            sm = th.copy()
+            idx = np.arange(len(th))
+            for k in range(len(th)):
+                if k in keep:
+                    continue
+                w = np.exp(-0.5 * ((idx - k) / smooth) ** 2)
+                sm[k] = float((w * th).sum() / w.sum())
+            th = sm
+        if keep:            # eased into the kept frames, not snapped to 0 on them
+            for k in range(len(th)):
+                dk = min(abs(k - kk) for kk in keep)
+                u = min(1.0, dk / float(ramp))
+                th[k] *= u * u * (3 - 2 * u)
+        for _ in range(3):  # no more than max_step a frame (a forearm pop is worse than a little excess)
+            for k in range(1, len(th)):
+                th[k] = min(max(th[k], th[k - 1] - max_step), th[k - 1] + max_step)
+            for k in range(len(th) - 2, -1, -1):
+                th[k] = min(max(th[k], th[k + 1] - max_step), th[k + 1] + max_step)
+            for kk in keep:
+                th[kk] = 0.0
+        if loop:
+            th[-1] = th[0]
+        for k in range(len(Qf)):
+            T = q_axis(c, math.radians(th[k]))
+            Qf[k], Qw[k] = _n(q_mul(Qf[k], T)), _n(q_mul(q_inv(T), Qw[k]))
+        _write_accessor(j, b, sf["output"], Qf)
+        _write_accessor(j, b, sw["output"], Qw)
+        after = [exc(Qf[k], Qw[k]) for k in range(len(Qf))]
+        rep[side] = {"before_deg": [round(max(x[0] for x in before), 1), round(max(x[1] for x in before), 1)],
+                     "after_deg": [round(max(x[0] for x in after), 1), round(max(x[1] for x in after), 1)],
+                     "twist_moved_deg": [round(float(th.min()), 1), round(float(th.max()), 1)]}
+    write_glb(out_glb or clip_glb, j, b)
     return rep

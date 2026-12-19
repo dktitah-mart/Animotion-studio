@@ -7911,33 +7911,33 @@
  "phases": {
   "guard": [
    1.0,
-   2.4
+   3.5
   ],
   "anticipation": [
-   2.4,
-   6.8
+   3.5,
+   10.9
   ],
   "acceleration": [
-   6.3,
-   10.6
+   10.1,
+   17.5
   ],
-  "contact": 10.6,
+  "contact": 17.5,
   "follow_through": [
-   10.6,
-   13.5
+   17.5,
+   19.4
   ],
   "recovery": [
-   13.5,
-   22.8
+   19.4,
+   25.6
   ],
   "back_to_guard": [
-   15.8,
+   21.0,
    31.0
   ]
  },
  "events": [
   {
-   "frame": 10.6,
+   "frame": 17.5,
    "type": "impact",
    "point": "hand_R",
    "target": "enemy:belly",
@@ -7950,7 +7950,7 @@
   "seconds": 1.0,
   "once": true,
   "move": 0.0,
-  "release": 0.32,
+  "release": 0.55,
   "label": "Gladius thrust under the shield",
   "name": "male/thrust",
   "props": "scripts/props.gd ITEMS (gladius prop_01, scutum prop_02)"

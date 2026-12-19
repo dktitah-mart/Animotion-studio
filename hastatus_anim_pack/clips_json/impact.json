@@ -7,7 +7,7 @@
  "fps": 30,
  "frame_range": [
   1,
-  48
+  25
  ],
  "keys": [
   {
@@ -5558,16 +5558,32 @@
  "events": [
   {
    "type": "hit",
-   "frame": 4,
-   "direction": "front"
+   "frame": 2,
+   "name": "hit"
   }
  ],
+ "phases": {
+  "hit": 2,
+  "back": [
+   2,
+   10
+  ],
+  "hold": [
+   10,
+   13
+  ],
+  "return": [
+   13,
+   22
+  ]
+ },
+ "source": "procedural knock-back on reen_guard_k (0.45)",
  "vat_mode": "once",
  "game": {
-  "seconds": 1.5667,
+  "seconds": 0.8,
   "once": true,
   "move": 0.0,
-  "release": 0.0638,
+  "release": 0.0417,
   "label": "Hit, front",
   "name": "male/impact",
   "props": "scripts/props.gd ITEMS (gladius prop_01, scutum prop_02)"

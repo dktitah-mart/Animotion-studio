@@ -144,6 +144,18 @@ v0.43: game pack check (gamepack.py, after the 0.42 hastatus review): the game's
        lint proxy, seam, length, contact/release, extras and name; set_meta() writes the glTF
        extras (seconds, once, move, release, label; name male/<clip_id>). Panel "Game check"
        runs it on an exported clip and refuses (marks) a failing one.
+v0.44: walk(foot_strike="heel"|"mid"|"fore"): the run lands on the heel and rolls to the toes;
+       strikes, impact and bash step instead of sliding and end where they started; the check
+       refuses a clip where both feet hang more than 2 cm over the floor.
+v0.45: pose library as data (poses.py, poses/<culture>/*.json): named poses with their source
+       and a culture's carriage; clips start/end on a named pose (check_ends refuses a seam over
+       3 cm). mount.py seats a shield on the fist or the forearm (porpax). The game check measures
+       props against the skinned body.glb (not capsules). aim_item() points a held weapon at a
+       target on one frame and eases the arm around it; twist_to_forearm() moves a wrist twist
+       past its limit into the forearm. fallfix.py cleans a ragdoll death in game space (joint
+       limits without wrap flips, the arm out of the chest, the shield and blade lifted off the
+       ground by their arms, the body laid on the floor, the start on the guard); clear_props()
+       swings the holding arm until a prop is out of the body.
 v0.4: hit reaction from the impulse of an impact event (core/impact.py):
 lean, balance step or fall from the capture point, with hit-stop.
 """

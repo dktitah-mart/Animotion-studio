@@ -45,7 +45,7 @@ PACK = os.path.abspath(os.path.join(HERE, ".."))
 REPO = os.environ.get("CASCADEUR_LITE_REPO") or os.path.abspath(os.path.join(PACK, ".."))
 sys.path.insert(0, REPO)
 sys.path.insert(0, HERE)
-from cascadeur_lite import api, animio, grip as cgrip, gamepack as gp  # noqa: E402
+from cascadeur_lite import api, animio, grip as cgrip, gamepack as gp, poses, fallfix  # noqa: E402
 from cascadeur_lite.core import animjson as aj, strikes, defense    # noqa: E402
 import scabbard_bones as sbones                                     # noqa: E402
 
@@ -829,6 +829,44 @@ def stage():
 PASSES = [("side", Vector((-3.4, -0.25, 1.15)), 38.0), ("q34", Vector((-2.4, -2.7, 1.45)), 38.0)]
 
 
+def load_final(glb, a):
+    """0.45: the storyboard shows what the game gets: the exported clip (after every post-export pass
+    on the .glb: hold_hand, clear_props, depop, fix_fall) keyed back onto the scene rig from frame a.
+    Each bone takes the same world deformation as the game's skinning (gamepack, glTF space -> C4)."""
+    Bg = GBODY
+    clip = gp.Clip(glb, Bg)
+    c4i = C4.inverted()
+    ibm = {i: Bg.ibm[k] for k, i in enumerate(Bg.joints)}     # the game skins with G @ ibm
+    Wa = arm.matrix_world.copy()
+    Wai = Wa.inverted()
+    na = bpy.data.actions.new(os.path.basename(glb)[:-4] + "_final")
+    arm.animation_data.action = na
+    for f in range(clip.n_frames):
+        G = poses.globals_of(Bg, Bg.locals_at(clip, f / gp.FPS))
+        Pm = {}
+        for b_ in arm.data.bones:
+            k = Bg.names.get(b_.name)
+            if k is None or k not in ibm:
+                continue
+            D = c4i @ Matrix((np.asarray(G[k], float) @ ibm[k]).tolist()) @ C4   # glTF -> Blender world
+            Pm[b_.name] = Wai @ D @ Wa @ b_.matrix_local
+        for b_ in arm.data.bones:
+            if b_.name not in Pm:
+                continue
+            if b_.parent and b_.parent.name in Pm:
+                B = (b_.parent.matrix_local.inverted() @ b_.matrix_local).inverted() @ Pm[b_.parent.name].inverted() @ Pm[b_.name]
+            else:
+                B = b_.matrix_local.inverted() @ Pm[b_.name]
+            pb = arm.pose.bones[b_.name]
+            pb.rotation_mode = "QUATERNION"
+            pb.location, pb.rotation_quaternion, pb.scale = B.decompose()
+            for path in ("location", "rotation_quaternion", "scale"):
+                pb.keyframe_insert(path, frame=a + f)
+    sc.frame_set(a)
+    bpy.context.view_layer.update()
+    return clip.n_frames
+
+
 def render_clip(name, doc, frames=None, follow=False):
     st = stage()
     cam, target = st["cam"], st["target"]
@@ -876,7 +914,20 @@ def make_video(name, outs, loops=1):
     return mp4
 
 
-def make_sheet(name, outs, n_tiles=8):
+def make_sheet(name, outs, n_tiles=8, both=False):
+    if both:   # top row 3/4 front, bottom row side, every rendered frame
+        tmp = os.path.join("/tmp", "hastatus_frames", name, "sheet")
+        os.makedirs(tmp, exist_ok=True)
+        k = 0
+        for tag in ("q34", "side"):
+            for fn in sorted(os.listdir(outs[tag])):
+                k += 1
+                shutil.copyfile(os.path.join(outs[tag], fn), os.path.join(tmp, f"{k:04d}.png"))
+        cols = k // 2
+        png = os.path.join(OUT_PREV, f"hastatus_{name}_sheet.png")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "1", "-i", os.path.join(tmp, "%04d.png"),
+                        "-vf", f"scale=400:-1,tile={cols}x2", "-frames:v", "1", png], check=True)
+        return png
     d = outs["q34"]
     files = sorted(os.listdir(d))
     pick = [files[int(round(i * (len(files) - 1) / (n_tiles - 1)))] for i in range(n_tiles)]
@@ -1484,7 +1535,7 @@ def write_action(S, name):
     return act
 
 
-def warp_strike(S, contact, src_end, seconds=1.0, frac=0.32):
+def warp_strike(S, contact, src_end, seconds=1.0, frac=0.55):
     """One strike, once: the source's [first, contact] into [0, frac * seconds], [contact, src_end]
     into the rest; ends where the source is back in the guard."""
     n = int(round(seconds * FPS)) + 1
@@ -1539,24 +1590,26 @@ UP_BONE = {"L": "LeftArm", "R": "RightArm"}
 
 
 def cap_globals():
-    """Game globals (gl, numpy) of the capsule bones, by node index."""
-    g = {}
-    for bn in _CAP_BONES:
-        if bn in E_ALL:
-            g[GBODY.names[bn]] = np.array(game_global(bn))
-    return g
+    """0.45: game globals of every bone (numpy, by node index) and the skinned body.glb surface
+    with its vertex normals: props are checked against the skin, not capsules (their After 0.44, 1)."""
+    g = [None] * len(GBODY.j["nodes"])
+    for bn in E_ALL:
+        g[GBODY.names[bn]] = np.array(game_global(bn))
+    for i in range(len(g)):
+        if g[i] is None:
+            g[i] = GBODY.rest_g[i]
+    V = GBODY.skin(g)
+    return {"g": g, "V": V, "N": gp.vertex_normals(V, GBODY.tris)}
+
+
+SKIN_KEEP = {s_: ~gp.skin_skip_mask(GBODY, "RightHand" if s_ == "R" else "LeftHand") for s_ in "LR"}
 
 
 def cap_depth(g, P_gl, skip):
-    best = 0.0
-    for bn, cn, r in CAPS:
-        if bn in skip:
-            continue
-        a = g[GBODY.names[bn]][:3, 3]
-        b = g[GBODY.names[cn]][:3, 3] if cn else a + g[GBODY.names[bn]][:3, :3] @ np.array([0.0, 0.18, 0.0])
-        d = r - float(gp._seg_dist(P_gl, a, b).min())
-        best = max(best, d)
-    return best
+    """Deepest point of P_gl (gl, body space) under the skin; the holding hand/forearm (of the side
+    whose arm is in `skip`) and the scabbard do not count."""
+    side = "L" if "LeftArm" in skip else "R"
+    return gp.skin_depth(g["V"], g["N"], np.asarray(P_gl, float), keep=SKIN_KEEP[side])[0]
 
 
 def _hand_dir_local(side):
@@ -1666,7 +1719,7 @@ def arm_options(side, item, Wn, g):
     upv = Vector((0, 0, 1))
     lat = fwd.cross(upv).normalized()
     sgn = 1.0 if side == "L" else -1.0
-    torso = [g[GBODY.names[b]][:3, 3] for b in ("Hips", "Spine2")]
+    torso = [g["g"][GBODY.names[b]][:3, 3] for b in ("Hips", "Spine2")]
     out = []
     phis = np.linspace(-math.pi, math.pi, 36, endpoint=False)
     grid = OFFS["R_carry"] if (side == "R" and CUR_CLIP["name"] in CARRY) else OFFS[side]
@@ -1679,7 +1732,7 @@ def arm_options(side, item, Wn, g):
         Hr = Hw.to_3x3().normalized()
         hdir = (Hr @ HAND_DIR[side]).normalized()
         Xh = Hr @ Vector((1, 0, 0))
-        P = np.array([Wr @ Vector(p) for p in ITEM_PTS[item]])
+        P = np.array([Wr @ Vector(p) for p in ITEM_PTS[item][::4]])     # a quarter of the points to rank options
         P_gl = np.column_stack([P[:, 0], P[:, 2], -P[:, 1]])
         for f_, u_, l_ in grid:
             off = fwd * f_ + upv * u_ + lat * l_
@@ -2336,11 +2389,15 @@ STARTS_ON_GUARD = COMBAT + ("death", "bash")
 # where the feet step between the guard and the clip's own stance (0-based frames, the first foot
 # first): the window runs from the guard to the first frame the clip's own feet stand still (the
 # strike's lunge step is taken in the same step), and back from the last such frame. Vladimir 18 Dec.
-STEP_WINS = {"slash": [(0, 10, ("R", "L")), (17, 30, ("L", "R"))],
-             "thrust": [(0, 10, ("R", "L")), (16, 30, ("L", "R"))],
-             "impact": [(0, 13, ("L", "R")), (23, 47, ("R", "L"))],
+# 0.45: contact at 0.55 of the clip (their After 0.44 item 3), the windows moved with it
+STEP_WINS = {"slash": [(0, 16, ("R", "L")), (21, 30, ("L", "R"))],
+             "thrust": [(0, 16, ("R", "L")), (20, 30, ("L", "R"))],
+             # 0.45 impact: knocked back half a step (rear foot first) and back (front foot first)
+             "impact": [(1, 10, ("R", "L")), (13, 22, ("L", "R"))],
              # bash: in from the guard, its own lunge step with the left foot and back, out to the guard
-             "bash": [(0, 10, ("R", "L")), (11, 18, ("L",)), (30, 44, ("L",)), (44, 61, ("L", "R"))]}
+             # 0.45: the tail after the contact shortened to BASH_TAIL frames (After 0.44 item 3)
+             "bash": [(0, 10, ("R", "L")), (11, 18, ("L",)), (22, 27, ("L",)), (27, 34, ("L", "R"))]}
+BASH_TAIL = 17
 GUARD_ENDS = COMBAT + KEEP_MOTION         # first and last frame = the shared guard (bash: its timing kept, only the ends eased in)
 DEATH_FRAMES = 59
 
@@ -2442,15 +2499,24 @@ def clear_props_pose(S, pairs=(("scutum", "L"), ("gladius", "R")), over=0.008):
             if dep > over:
                 R = Wn.to_3x3()
                 fwd = (R @ (C4.inverted().to_3x3() @ Vector((0, 0, 1)))).normalized() if item == "scutum" else Vector((0, -1, 0))
-                best = None
-                for d in (fwd, Vector((sgn, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((0, 0, -1))):
-                    for k in range(1, 9):
+                # 0.45 (their After 0.44 item 1): first the wrist straight away from the spine, level
+                sp = W @ arm.pose.bones["Spine1"].head
+                away = (W @ hd.head) - sp
+                away.z = 0.0
+                away = away.normalized() if away.length > 1e-4 else Vector((sgn, 0, 0))
+                best, least = None, (dep, Vector())
+                for d in (away, (away + Vector((0, -1, 0))).normalized(), fwd, Vector((sgn, 0, 0)),
+                          Vector((0, -1, 0)), Vector((0, 0, 1)), Vector((0, 0, -1))):
+                    for k in range(1, 15):
                         v = d * (0.01 * k)
-                        if prop_depth_at(item, side, Wn, v, g) <= 0.003:
+                        dv = prop_depth_at(item, side, Wn, v, g)
+                        if dv <= 0.003:
                             if best is None or v.length < best.length:
                                 best = v
                             break
-                best = best if best is not None else Vector()
+                        if dv < least[0] - 0.002:
+                            least = (dv, v)
+                best = best if best is not None else least[1]
             bumps.append(best)
         rep[item] = round(worst * 1000, 1)
         if all(b.length == 0 for b in bumps):
@@ -2476,6 +2542,107 @@ def clear_props_pose(S, pairs=(("scutum", "L"), ("gladius", "R")), over=0.008):
             out.append(read_pose())
         S = out
     return S, rep
+
+
+def thrust_aim(S, ci, tip_h=1.05, tip_fwd=1.5, tip_side=-0.05, hips_up=0.07, n_in=8, n_out=6):
+    """0.45 (their After 0.44 item 4): the thrust goes to the belly. Around the contact (0-based
+    index ci) the hips sink less and the sword hand reaches so the gladius tip (the game's prop) is
+    tip_h high, tip_fwd ahead of the start's hips and tip_side to the side (- = his right), the
+    blade along the line from the shoulder; eased in over n_in frames, out over n_out."""
+    W = arm.matrix_world
+    hb = arm.pose.bones[M["hips"]]
+    apply_pose(S[0])
+    h0 = W @ hb.head
+    Tt = Vector((h0.x + tip_side, h0.y - tip_fwd, tip_h))
+    up_, lo_, hd_ = (arm.pose.bones[n_] for n_ in ARM_B["R"])
+    out, rep = list(S), {"tip_before": None, "tip_after": None}
+
+    def tip_now():
+        seat_game_props()
+        ob = GAME_PROPS["gladius"]
+        a = W @ hd_.head
+        co = [ob.matrix_world @ v.co for v in list(ob.data.vertices)[::7]]
+        return max(co, key=lambda c: (c - a).length), a
+
+    for i in range(max(1, ci - n_in), min(len(S) - 1, ci + n_out + 1)):
+        if i <= ci:
+            w = 0.5 * (1 - math.cos(math.pi * (i - (ci - n_in)) / n_in))
+        else:
+            w = 0.5 * (1 + math.cos(math.pi * (i - ci) / n_out))
+        if w < 1e-3:
+            continue
+        P = lift_hips([S[i]], [hips_up * w])[0]
+        apply_pose(P)
+        T, a = tip_now()
+        if i == ci:
+            rep["tip_before"] = [round(T.x - h0.x, 3), round(T.y - h0.y, 3), round(T.z, 3)]
+        s_ = W @ up_.head
+        b = (T - a).normalized()
+        u = (Tt - s_).normalized()
+        q = b.rotation_difference(b.slerp(u, w) if b.dot(u) < 0.9999 else u)
+        Rh = (W @ hd_.matrix).to_3x3().normalized()
+        Rn = q.to_matrix() @ Rh
+        Tg = T.lerp(Tt, w)
+        goal = Tg - q @ (T - a)
+        for _ in range(4):
+            arm_reach("R", goal, Rn)
+            T2, _a2 = tip_now()
+            if (T2 - Tg).length < 0.008:
+                break
+            goal = goal + (Tg - T2)
+        if i == ci:
+            T3, _ = tip_now()
+            rep["tip_after"] = [round(T3.x - h0.x, 3), round(T3.y - h0.y, 3), round(T3.z, 3)]
+        out[i] = read_pose()
+    return out, rep
+
+
+IMPACT_N = 25            # 0.8 s (their After 0.44 item 5)
+
+
+def _ease(t):
+    t = min(max(t, 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def turn_bone_world(name, ang, axis):
+    """Turn a pose bone by `ang` (rad) about a world axis through its head (children follow)."""
+    pb = arm.pose.bones[name]
+    W = arm.matrix_world
+    Mw = W @ pb.matrix
+    h = Mw.translation.copy()
+    R = Matrix.Translation(h) @ Matrix.Rotation(ang, 4, axis) @ Matrix.Translation(-h)
+    pb.matrix = W.inverted() @ (R @ Mw)
+    bpy.context.view_layer.update()
+
+
+def impact_knockback(P0, n=IMPACT_N, back=0.17, lean=11.0, head=7.0):
+    """0.45 impact (their After 0.44 item 5: it must not read as an attack): a blow on the shield
+    from the front. The trunk and head jolt back at once (frames 1-4), the body is driven back half
+    a step (hips +back m, the feet step after it: STEP_WINS["impact"]), holds, and comes back to the
+    guard by frame n-3; the scutum stays up in front (the arms follow the trunk). Returns S."""
+    W = arm.matrix_world
+    hb = arm.data.bones[M["hips"]]
+    Rh = (W @ hb.matrix_local).to_3x3().normalized()
+    X = Vector((1.0, 0.0, 0.0))
+    S = []
+    for i in range(n):
+        d = back * (_ease(i / 9.0) if i <= 11 else 1.0 - _ease((i - 11) / float(n - 4 - 11)))
+        jolt = _ease(i / 3.0) if i <= 3 else max(0.0, 1.0 - 0.75 * _ease((i - 3) / 6.0)) if i <= 9 else \
+            0.25 * (1.0 - _ease((i - 9) / float(n - 4 - 9)))
+        P = dict(P0)
+        t, q, s_ = P[hb.name]
+        P[hb.name] = (t + Rh.inverted() @ Vector((0.0, d, 0.0)), q, s_)
+        apply_pose(P)
+        a = math.radians(lean) * jolt
+        for bn, k in (("Spine", 0.3), ("Spine1", 0.35), ("Spine2", 0.35)):
+            turn_bone_world(bn, -a * k, X)
+        turn_bone_world("Neck", -math.radians(head) * jolt * 0.5, X)
+        turn_bone_world("Head_d", -math.radians(head) * jolt * 0.5, X)
+        S.append(read_pose())
+    S[-1] = dict(P0)
+    S[0] = dict(P0)
+    return S
 
 
 def death_fix(S):
@@ -2585,14 +2752,44 @@ def ref_frames(path):
     return S
 
 
+def library_pose(name, culture="roman"):
+    """0.45: a named pose of the library (cascadeur_lite/poses/<culture>/<name>.json, game space)
+    on the rig, as {bone: (t, q, s)} of matrix_basis."""
+    P = poses.load(culture, name)
+    g = poses.globals_of(GBODY, poses.locals_of(GBODY, P))
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        pb.matrix_basis = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+    by_idx = {GBODY.names[b_.name]: b_.name for b_ in arm.data.bones if b_.name in E_ALL}
+    for i in GBODY.order:
+        bn = by_idx.get(i)
+        if bn is None:
+            continue
+        G = Matrix(np.asarray(g[i], float).tolist())
+        t, q, _s = G.decompose()
+        W = C4.inverted() @ Matrix.LocRotScale(t, q, None) @ E_ALL[bn].inverted()
+        arm.pose.bones[bn].matrix = arm.matrix_world.inverted() @ W
+        bpy.context.view_layer.update()
+    return read_pose()
+
+
+BASE_POSE = {n_: "reen_guard_k" for n_ in ("slash", "thrust", "impact", "bash", "guard")}
+BASE_POSE["death"] = {"start": "reen_guard_k", "end": None}
+
+
 def guard_first_frame():
+    """Where every combat clip starts and ends: the library's reen_guard_k (0.45; it is frame 0 of
+    Vladimir's reco_guard_ref/reen_guard_k.glb, taken over by the guard loop)."""
     global G0
     if G0 is None:
-        G0 = ref_frames(REF_GUARD_GLB)[0]
+        G0 = library_pose("reen_guard_k")
     return G0
 
 
 STILLS = [int(x) for x in ARGS[ARGS.index("--stills") + 1].split(",")] if "--stills" in ARGS else None
+SHEET = "--sheet" in ARGS          # 0.45: PNG storyboard only, 8 frames x (3/4 front, side), no video
+CHEST_Y = 1.25          # the opponent's chest (guard: Spine2 at 1.20 m, neck 1.38 m)
 NO_EXPORT = "--no-export" in ARGS
 REPORT = {}
 os.makedirs(os.path.join(PACK, "previews"), exist_ok=True)
@@ -2613,11 +2810,22 @@ for name in CLIPS:
         doc["source"] = "reen_guard_k (reco_guard_ref, Vladimir 18 Dec)"
         prep = {"reference": "reen_guard_k", "frames": len(S)}
     if name in KEEP_MOTION:
-        g["kind"] = "once"
         ph = doc.get("phases", {})
         hit = ph.get("contact")
         contact = None if hit is None else float((hit[0] if isinstance(hit, list) else hit) - a + 1)
         CUR_CLIP["name"] = name
+        # 0.45 (their After 0.44 item 3): the game plays frames 3..contact in 0.5 s; the strike up to
+        # the contact keeps its own timing, the tail after it is played faster into BASH_TAIL frames
+        c0 = int(round(contact - 1))
+        tail_src = len(S) - 1 - c0
+        S = S[:c0 + 1] + [sample_S(S, c0 + tail_src * k / BASH_TAIL) for k in range(1, BASH_TAIL + 1)]
+        _rm = lambda f: f if f - 1 <= c0 else 1 + c0 + (f - 1 - c0) * BASH_TAIL / tail_src
+        doc["events"] = [dict(e, frame=round(_rm(e["frame"] - a + 1), 2)) for e in doc.get("events", [])]
+        doc["phases"] = {k: ([round(_rm(x - a + 1), 1) for x in v] if isinstance(v, list) else round(_rm(v - a + 1), 1))
+                         for k, v in ph.items()}
+        doc["frame_range"] = [1, len(S)]
+        a, b = 1, len(S)
+        prep_tail = {"bash_tail_frames": [tail_src, BASH_TAIL]}
     elif g["kind"] == "strike":
         c_src = doc["phases"]["contact"]
         S, remap = warp_strike(S, c_src, doc["phases"]["back_to_guard"][1])
@@ -2626,12 +2834,20 @@ for name in CLIPS:
         doc["loop"] = False
         doc["phases"] = {k: ([round(remap(x), 1) for x in v] if isinstance(v, list) else round(remap(v), 1))
                          for k, v in doc["phases"].items() if (v[0] if isinstance(v, list) else v) <= doc["phases"]["back_to_guard"][1]}
+    if name == "impact":                    # 0.45: procedural knock-back from the library guard
+        S = impact_knockback(P0)
+        doc["frame_range"] = [1, len(S)]
+        doc["events"] = [{"type": "hit", "frame": 2, "name": "hit"}]
+        doc["phases"] = {"hit": 2, "back": [2, 10], "hold": [10, 13], "return": [13, 22]}
+        doc["source"] = "procedural knock-back on reen_guard_k (0.45)"
+        a, b = 1, len(S)
     if name == "death":
         S = death_fix(S)
         S = blend_ends(S, P0, n_in=6, start=True, end=False)
     if name in KEEP_MOTION:
-        doc["loop"] = False                 # the 0.42 timing (strike and return); props seated by the game's rule
+        doc["loop"] = False                 # the 0.42 timing up to the contact; props seated by the game's rule
         S, prep = game_pass(name, doc, S)
+        prep.update(prep_tail)
     elif name != "guard":
         S, prep = game_pass(name, doc, S)
     if name not in ("guard", "death"):
@@ -2659,8 +2875,6 @@ for name in CLIPS:
         _T = depop(S[:-1] * 3, thresh=28.0, skip=tuple(b_ for b_ in S[0] if b_ not in _legs))
         S = _T[_n:2 * _n] + [_T[_n]]
         S, prep["post_plant"] = plant_pass(S, cap=False, loop=False, lift=False)
-    if name not in ("guard", "death"):
-        S, prep["props_cleared_mm"] = clear_props_pose(S)
     if name == "death":
         S = depop(shield_flat(S), skip=(M["hips"],))
     finish(name, doc, S)
@@ -2694,19 +2908,77 @@ for name in CLIPS:
         with open(os.path.join(PACK, "clips_json", f"{name}.json"), "w", encoding="utf-8") as fh:
             json.dump(doc_out, fh, indent=1)
         glb, turned = export_clip(name)
-        gp.set_meta(glb, glb, name, seconds, g["kind"] != "loop", move=move, release=release, label=g["label"])
+        if name == "death":
+            shutil.copy(glb, "/tmp/death_prefix.glb")      # the ragdoll's export, kept to re-run the fix on
+        if name == "death":                 # their After 0.44 item 6: limits, arm out of the chest, scutum above the ground, start on reen_guard_k
+            rep["fall_fix"] = fallfix.fix_fall(glb, GBODY, ("roman", "reen_guard_k"),
+                                               {"gladius": GLADIUS_GLB, "scutum": SCUTUM_GLB})
+            print("FALL FIX:", json.dumps(rep["fall_fix"], default=str))
+        if os.environ.get("CL_STAGES"):
+            shutil.copy(glb, f"/tmp/stage_{name}_0export.glb")
+        if name in ("thrust", "slash"):     # their After 0.44 item 4, and his 18 Dec note: the point into the
+            _p0 = poses.globals_of(GBODY, poses.locals_of(GBODY, poses.from_clip(GBODY, glb, 0)))  # opponent's
+            _h0 = np.asarray(_p0[GBODY.names["Hips"]])[:3, 3]          # chest (1.25 m; 1.05 was the belly), to the
+            _c0 = int(round(contact - 1))                                # right of the scutum's edge; hinge-elbow IK
+            rep["thrust_aim"] = poses.aim_item(glb, GBODY, "gladius", GLADIUS_GLB, _c0,
+                                               [_h0[0] - 0.12, CHEST_Y, _h0[2] + 1.55], cone=40, cone_step=20,
+                                               n_out=3 if name == "slash" else 8)
+            print("THRUST AIM:", json.dumps({k: rep["thrust_aim"][k] for k in ("tip_before", "tip_after")}))
+            if name == "slash":             # the overhead stab: no follow-through down across the scutum to
+                rep["retract"] = poses.retract_arm(glb, GBODY, "R", _c0, _c0 + 9, back=0.15, out_side=0.12)   # the
+                print("RETRACT:", json.dumps({k: v["wrist_error_mm"] for k, v in rep["retract"]["frames"].items()}))  # ground
+            if os.environ.get("CL_STAGES"):
+                shutil.copy(glb, f"/tmp/stage_{name}_1aimed.glb")
+        if name == "impact":                # the scutum takes the blow and stays where it was in front (it
+            rep["shield_held"] = fallfix.hold_hand(glb, GBODY, "L", range(1, n - 1), ref=0)   # came into the face)
+        if name not in ("guard", "death"):   # their After 0.44 items 1-2: props out of the skin, the arm swung at the shoulder
+            _keep = {0, n - 1} if (name in GUARD_ENDS or g["kind"] == "loop") else ({0} if name in STARTS_ON_GUARD else set())
+            rep["props_cleared"] = fallfix.clear_props(glb, GBODY, {"gladius": GLADIUS_GLB, "scutum": SCUTUM_GLB},
+                                                       keep=_keep, max_deg=45)
+            print("PROPS CLEARED:", name, json.dumps(rep["props_cleared"]))
+            if os.environ.get("CL_STAGES"):
+                shutil.copy(glb, f"/tmp/stage_{name}_2cleared.glb")
+        if True:                            # their After 0.44 item 7: the wrist's twist into the forearm (guard too: its pose feeds the library)
+            ends = {0, n - 1} if name in GUARD_ENDS else ({0} if name in STARTS_ON_GUARD else set())
+            rep["twist_to_forearm"] = gp.twist_to_forearm(glb, GBODY, keep=ends, loop=(g["kind"] == "loop"))
+            print("TWIST:", name, json.dumps(rep["twist_to_forearm"]))
+        if name not in ("guard", "death"):   # a pop left by the passes above eased over the frames around
+            _ends = {0, n - 1} if (name in GUARD_ENDS or g["kind"] == "loop") else ({0} if name in STARTS_ON_GUARD else set())
+            rep["depop"] = [fallfix.depop_glb(glb, GBODY, keep=_ends)]
+            for _r in range(3):             # the easing can put a prop back in the skin, or the blade on the
+                _c = fallfix.clear_props(glb, GBODY, {"gladius": GLADIUS_GLB, "scutum": SCUTUM_GLB}, keep=_ends, max_deg=45)
+                _b = fallfix.clear_board(glb, GBODY, GLADIUS_GLB, SCUTUM_GLB, keep=_ends)    # scutum: out again,
+                rep.setdefault("board_cleared", []).append(_b)                              # eased again
+                print("BOARD CLEARED:", name, json.dumps(_b))
+                if not (_c.get("gladius") or _c.get("scutum") or _b["frames"]):
+                    break
+                rep["depop"].append(fallfix.depop_glb(glb, GBODY, keep=_ends))
+            print("DEPOP:", name, json.dumps(rep["depop"]))
+        gp.set_meta(glb, glb, name, seconds, g["kind"] != "loop", move=move, release=release, label=g["label"],
+                    extra={"base_pose": BASE_POSE[name]} if name in BASE_POSE else None)
         gc = game_check(name, glb, sorted(set([1, n // 4, n // 2, 3 * n // 4, n])))
         gc["axes_fixed_deg"] = round(turned, 1)
         print("GAME CHECK:", json.dumps(gc))
         rep["game"] = gc
         acc = gp.check_clip(glb, BODY_GLB, g["kind"], props={"gladius": GLADIUS_GLB, "scutum": SCUTUM_GLB},
+                            accept={"once_s_max": 0.8} if name == "impact" else None,
                             guard_glb=(GUARD_GLB if os.path.exists(GUARD_GLB) else GUARD_GLB[:-4] + ".FAILED.glb") if name in GUARD_ENDS else None, step=1,
                             contact=None if contact is None else (contact - 1) / (n - 1))
         print("ACCEPT:", name, "OK" if acc["ok"] else "FAIL", acc["fails"])
         rep["accept"] = acc
         if not acc["ok"]:          # 9.6: nothing broken reaches the pack unmarked
             os.replace(glb, glb[:-4] + ".FAILED.glb")
-    if STILLS or RENDER:
+    if SHEET:
+        a_, b_ = doc["frame_range"]
+        _fin = os.path.join(PACK, "clips_glb", f"{name}.glb")
+        _fin = _fin if os.path.exists(_fin) and (rep.get("accept") or {}).get("ok", True) else _fin[:-4] + ".FAILED.glb"
+        if os.path.exists(_fin):
+            rep["sheet_from"] = os.path.basename(_fin)
+            print("SHEET FROM", _fin, load_final(_fin, a_), "frames")
+        pick_ = sorted({int(round(a_ + i * (b_ - a_) / 7)) for i in range(8)})
+        rep["sheet"] = make_sheet(name, render_clip(name, doc, frames=pick_, follow=(name == "death")),
+                                  n_tiles=len(pick_), both=True)
+    elif STILLS or RENDER:
         outs = render_clip(name, doc, frames=STILLS, follow=(name == "death"))
         rep["frames_dir"] = outs
         if RENDER and not STILLS:

@@ -4084,7 +4084,7 @@
      1.02336
     ],
     "hand_L": [
-     0.38818,
+     0.38819,
      -0.6198,
      0.94226
     ],
@@ -4131,7 +4131,7 @@
      0.36753
     ],
     "arm_L": [
-     0.58115,
+     0.58116,
      -0.27959,
      1.34872
     ],
@@ -8157,33 +8157,33 @@
  "phases": {
   "guard": [
    1.0,
-   2.4
+   3.5
   ],
   "anticipation": [
-   2.4,
-   7.2
+   3.5,
+   11.7
   ],
   "acceleration": [
-   6.8,
-   10.6
+   10.9,
+   17.5
   ],
-  "contact": 10.6,
+  "contact": 17.5,
   "follow_through": [
-   10.6,
-   14.5
+   17.5,
+   20.1
   ],
   "recovery": [
-   14.5,
-   23.3
+   20.1,
+   25.9
   ],
   "back_to_guard": [
-   16.7,
+   21.5,
    31.0
   ]
  },
  "events": [
   {
-   "frame": 10.6,
+   "frame": 17.5,
    "type": "impact",
    "point": "hand_R",
    "target": "enemy:chest",
@@ -8196,7 +8196,7 @@
   "seconds": 1.0,
   "once": true,
   "move": 0.0,
-  "release": 0.32,
+  "release": 0.55,
   "label": "Gladius cut",
   "name": "male/slash",
   "props": "scripts/props.gd ITEMS (gladius prop_01, scutum prop_02)"

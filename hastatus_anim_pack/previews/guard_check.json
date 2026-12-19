@@ -26,13 +26,43 @@
     "frames": 76
    }
   },
+  "twist_to_forearm": {
+   "R": {
+    "before_deg": [
+     0.0,
+     30.5
+    ],
+    "after_deg": [
+     0.0,
+     2.0
+    ],
+    "twist_moved_deg": [
+     26.9,
+     30.0
+    ]
+   },
+   "L": {
+    "before_deg": [
+     25.9,
+     0.0
+    ],
+    "after_deg": [
+     25.9,
+     0.0
+    ],
+    "twist_moved_deg": [
+     0.0,
+     0.0
+    ]
+   }
+  },
   "game": {
    "body_mm": {
-    "1": 0.0,
-    "19": 0.0,
-    "38": 0.0,
-    "57": 0.0,
-    "76": 0.0
+    "1": 21.21,
+    "19": 21.21,
+    "38": 21.54,
+    "57": 21.21,
+    "76": 21.21
    },
    "grip_mm": {
     "gladius": 0.0,
@@ -42,7 +72,7 @@
     "gladius": 0.0,
     "scutum": 0.0
    },
-   "body_mm_max": 0.0,
+   "body_mm_max": 21.54,
    "axes_fixed_deg": 137.0
   },
   "accept": {
@@ -55,14 +85,15 @@
     "move": 0.0,
     "release": null,
     "label": "Guard, scutum forward",
-    "fps": 30
+    "fps": 30,
+    "base_pose": "reen_guard_k"
    },
    "rest_sole_m": -0.0175,
    "max_jump_deg": {
     "RightHand_d": 1.9,
     "RightArm": 1.9,
     "LeftArm": 1.2,
-    "RightForeArm": 1.0
+    "RightForeArm": 1.1
    },
    "feet_min_m": -0.015,
    "floor_m": -0.0175,
@@ -73,13 +104,13 @@
      "frames": 76,
      "worst_deg": 25.9
     },
-    "RightHand_d": {
-     "frames": 76,
-     "worst_deg": 30.5
-    },
     "Spine1": {
      "frames": 76,
      "worst_deg": 18.4
+    },
+    "RightHand_d": {
+     "frames": 12,
+     "worst_deg": 2.0
     },
     "RightArm": {
      "frames": 20,
@@ -88,23 +119,27 @@
    },
    "lint_proxy": {
     "bones": 4,
-    "warnings": 5,
-    "bone_frames": 248
+    "warnings": 6,
+    "bone_frames": 184
    },
-   "gladius_in_body_mm": 0.0,
+   "gladius_in_body_mm": 4.8,
    "gladius_in_body_frames": 0,
    "gladius_in_body_where": [],
    "scutum_in_body_mm": 0.0,
    "scutum_in_body_frames": 0,
    "scutum_in_body_where": [],
    "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "reen_guard_k",
+    "start_seam_mm": 0.01,
+    "end_pose": "reen_guard_k",
+    "end_seam_mm": 0.01
+   },
    "fails": [],
    "ok": true
   },
-  "frames_dir": {
-   "side": "/tmp/hastatus_frames/guard/side",
-   "q34": "/tmp/hastatus_frames/guard/q34"
-  }
+  "sheet_from": "guard.glb",
+  "sheet": "/home/claude/cascader-lite/hastatus_anim_pack/previews/hastatus_guard_sheet.png"
  },
  "frames": [
   {

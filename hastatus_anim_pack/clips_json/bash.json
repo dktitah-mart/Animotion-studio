@@ -7,7 +7,7 @@
  "fps": 30,
  "frame_range": [
   1,
-  62
+  36
  ],
  "keys": [
   {
@@ -7678,15 +7678,15 @@
   "contact": 19,
   "follow_through": [
    19,
-   24
+   21.0
   ],
   "recovery": [
-   24,
-   40
+   21.0,
+   27.3
   ],
   "back_to_guard": [
-   28,
-   54
+   22.6,
+   32.8
   ]
  },
  "events": [
@@ -7701,10 +7701,10 @@
  ],
  "vat_mode": "once",
  "game": {
-  "seconds": 2.0333,
+  "seconds": 1.1667,
   "once": true,
   "move": 0.0,
-  "release": 0.2951,
+  "release": 0.5143,
   "label": "Scutum umbo punch",
   "name": "male/bash",
   "props": "scripts/props.gd ITEMS (gladius prop_01, scutum prop_02)"
