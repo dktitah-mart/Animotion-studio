@@ -254,7 +254,7 @@ def shot(var):
                   (k_full, hand(JAW, JAW_POLE)), (rel, hand((JAW[0] - 0.01, JAW[1], JAW[2] - 0.01), JAW_POLE)),
                   (k_after, hand(after, JAW_POLE)), (k_down, hand(along(READ_R, after, 0.4))), (n, None)]}
     fr, rep = K.keyed_frames(n, body, keys, base)
-    print(var, {k: {b: d for b, d in v.get("over_deg", {}).items() if d} for k, v in rep.items()}, flush=True)
+
     return K.write(CULT, var, fr, "once", label, RANGED, base="archer_ready", release=round(rel / n, 4),
                    events={"full_draw": k_full, "release": rel}, extra={"state": "combat (3), ranged"})
 
@@ -286,10 +286,10 @@ def run():
 
 
 # --------------------------------------------------------------------------- melee
-def guard():
-    base = P("archer_guard")
+def guard(cult=CULT, pose="archer_guard"):
+    base = K.load_pose(cult, pose)
     fr = K.breath(base, n=60, bob=0.010, pitch=1.2, sway=0.012, head=3.0, arms=1.2)
-    return K.write(CULT, "guard", fr, "loop", "melee guard, pugio, crouched", MELEE, base="archer_guard",
+    return K.write(cult, "guard", fr, "loop", "melee guard, pugio, crouched", MELEE, base=pose,
                    extra={"state": "combat (3), melee"})
 
 
@@ -300,8 +300,9 @@ def _off(base, dx, dy, dz, d, pole=(-0.22, -0.18, -0.20)):
     return f
 
 
-def stab(var):
-    base = P("archer_guard")
+def stab(var, cult=CULT, pose="archer_guard"):
+    """Melee with the pugio (the archer's and the slinger's)."""
+    base = K.load_pose(cult, pose)
     body = strike_body(base, step=0.16, lunge=0.06, yaw=12.0 if var == "thrust" else 16.0, pitch=6.0, wind_yaw=-6.0)
     lh = lambda d: (lambda L: {"kind": "free", "wrist": K.offset(L, base, "L", d),  # noqa: E731
                                "pole": K.offset(L, base, "L", (0.18, -0.16, -0.10))})
@@ -320,14 +321,14 @@ def stab(var):
     fr, rep = K.keyed_frames(N_STRIKE, body, keys, base, dense=DAG)
     tip = K.ends(G(fr[K_HIT]), DAG)[1]
     print(var, "tip at contact", np.round(tip, 3), flush=True)
-    return K.write(CULT, var, fr, "strike", label, MELEE, base="archer_guard",
+    return K.write(cult, var, fr, "strike", label, MELEE, base=pose,
                    release=round(K_HIT / N_STRIKE, 4), events={"contact": K_HIT},
                    extra={"state": "combat (3), melee", "aim_m": [round(float(x), 3) for x in tip]})
 
 
-def impact():
+def impact(cult=CULT, pose="archer_guard"):
     """Struck: a jolt back onto the right foot, the free left arm flung up, then back into the guard."""
-    base = P("archer_guard")
+    base = K.load_pose(cult, pose)
     ft = feet_of(base)
     n = 30
     fR1 = K.moved(ft["R"], (0.0, 0.0, -0.12))
@@ -356,14 +357,14 @@ def impact():
                                              "pole": K.offset(L, base, "L", (0.25, -0.05, -0.15))}), (16, None), (n, None)],
             "R": [(0, None), (5, _off(base, -0.06, -0.06, -0.08, (-0.2, 0.5, 0.8))), (16, None), (n, None)]}
     fr, rep = K.keyed_frames(n, body, keys, base)
-    return K.write(CULT, "impact", fr, "once", "struck, jolted back", MELEE, base="archer_guard",
+    return K.write(cult, "impact", fr, "once", "struck, jolted back", MELEE, base=pose,
                    extra={"state": "combat (3), melee"}, events={"hit": 2})
 
 
-def death():
+def death(cult=CULT, pose="archer_guard"):
     """Hit: he sits down hard and goes over onto his back (death_c), the pugio falling with the arm."""
     keys = {"R": [(0, None), (20, None)], "L": [(0, None), (20, None)]}
-    return K.death(CULT, "archer_guard", MELEE, keys, spec="death_c",
+    return K.death(cult, pose, MELEE, keys, spec="death_c",
                    label="Death: sits down hard, falls on his back")
 
 

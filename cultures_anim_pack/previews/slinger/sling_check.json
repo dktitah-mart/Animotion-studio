@@ -1,0 +1,113 @@
+{
+ "summary": {
+  "clip": "sling.glb",
+  "seconds": 1.2666666666666666,
+  "kind": "once",
+  "move": 0.0,
+  "extras": {
+   "culture": "slinger",
+   "frontage_m": 0.9,
+   "props": {
+    "sling": "RightHand"
+   },
+   "base_pose": "slinger_ready",
+   "events": {
+    "release": {
+     "frame": 22,
+     "time_s": 0.7333
+    }
+   },
+   "state": "combat (3), ranged",
+   "pouch_at_release_m": [
+    -0.43,
+    2.102,
+    0.768
+   ]
+  },
+  "accept": {
+   "seconds": 1.2667,
+   "frames": 39,
+   "name": "male/sling",
+   "extras": {
+    "seconds": 1.2667,
+    "once": true,
+    "move": 0.0,
+    "release": 0.5789,
+    "label": "overhand whirl, the stone loosed at frame 22",
+    "fps": 30,
+    "culture": "slinger",
+    "frontage_m": 0.9,
+    "props": {
+     "sling": "RightHand"
+    },
+    "base_pose": "slinger_ready",
+    "events": {
+     "release": {
+      "frame": 22,
+      "time_s": 0.7333
+     }
+    },
+    "state": "combat (3), ranged",
+    "pouch_at_release_m": [
+     -0.43,
+     2.102,
+     0.768
+    ]
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightArm": 30.0,
+    "RightHand_d": 23.7,
+    "RightForeArm": 19.3,
+    "LeftArm": 11.7
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.409,
+    "right": 0.554,
+    "left_limit": 0.618,
+    "right_limit": 0.7
+   },
+   "feet_min_m": -0.0136,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0136,
+   "feet_hang_max_m": 0.004,
+   "joints_over": {
+    "RightFoot": {
+     "frames": 39,
+     "worst_deg": 8.4
+    },
+    "RightHand_d": {
+     "frames": 39,
+     "worst_deg": 90.0
+    },
+    "Spine1": {
+     "frames": 39,
+     "worst_deg": 15.1
+    },
+    "RightArm": {
+     "frames": 25,
+     "worst_deg": 86.4
+    }
+   },
+   "lint_proxy": {
+    "bones": 4,
+    "warnings": 4,
+    "bone_frames": 142
+   },
+   "sling_in_body_mm": 0.0,
+   "sling_in_body_frames": 0,
+   "sling_in_body_where": [],
+   "sling_in_body_at": [],
+   "base_pose": {
+    "start_pose": "slinger_ready",
+    "start_seam_mm": 0.0,
+    "end_pose": "slinger_ready",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

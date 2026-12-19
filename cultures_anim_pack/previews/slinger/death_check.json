@@ -1,0 +1,139 @@
+{
+ "summary": {
+  "clip": "death.glb",
+  "seconds": 2.3,
+  "kind": "death",
+  "move": 0.0,
+  "extras": {
+   "culture": "slinger",
+   "frontage_m": 0.9,
+   "props": {
+    "pugio": "RightHand"
+   },
+   "base_pose": {
+    "start": "slinger_guard",
+    "end": null
+   },
+   "events": {
+    "hit": {
+     "frame": 4,
+     "time_s": 0.1333
+    },
+    "fall": {
+     "frame": 20,
+     "time_s": 0.6667
+    },
+    "ground": {
+     "frame": 36,
+     "time_s": 1.2
+    }
+   },
+   "hit_place": "helmet",
+   "state": "combat (3), death",
+   "build": {
+    "floor": "{'lift_mm': [0.0, 0.0, 47.8, 189.2, 198.9, 188.9, 182.3, 179.3, 179.3, 179.3, 179.3, 179.3]}",
+    "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftLeg': 105.6, 'RightFoot': 97.3, 'LeftFoot': 95.0, 'RightLeg': 64.7, 'Spine1': 20.1, 'Head_d': 15.4, 'RightHand_d': 8.9, 'Spine2': 5.4}, 'right_arm_out': {39: [142.4, 6.0], 35: [131.7, 6.0]}, 'shield_up': {}, 'hips_moved_mm': [-6.3, 247.4], 'lowest_mm': 2.0}",
+    "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -0.1, -0.0, -0.1, -0.4, -0.5, -0.5, -0.5, -0.5]}",
+    "floor3": "{'lift_mm_max': 0.0}"
+   }
+  },
+  "accept": {
+   "seconds": 2.3,
+   "frames": 70,
+   "name": "male/death",
+   "extras": {
+    "seconds": 2.3,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "Death: sits down hard, falls on his back",
+    "fps": 30,
+    "culture": "slinger",
+    "frontage_m": 0.9,
+    "props": {
+     "pugio": "RightHand"
+    },
+    "base_pose": {
+     "start": "slinger_guard",
+     "end": null
+    },
+    "events": {
+     "hit": {
+      "frame": 4,
+      "time_s": 0.1333
+     },
+     "fall": {
+      "frame": 20,
+      "time_s": 0.6667
+     },
+     "ground": {
+      "frame": 36,
+      "time_s": 1.2
+     }
+    },
+    "hit_place": "helmet",
+    "state": "combat (3), death",
+    "build": {
+     "floor": "{'lift_mm': [0.0, 0.0, 47.8, 189.2, 198.9, 188.9, 182.3, 179.3, 179.3, 179.3, 179.3, 179.3]}",
+     "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftLeg': 105.6, 'RightFoot': 97.3, 'LeftFoot': 95.0, 'RightLeg': 64.7, 'Spine1': 20.1, 'Head_d': 15.4, 'RightHand_d': 8.9, 'Spine2': 5.4}, 'right_arm_out': {39: [142.4, 6.0], 35: [131.7, 6.0]}, 'shield_up': {}, 'hips_moved_mm': [-6.3, 247.4], 'lowest_mm': 2.0}",
+     "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -0.1, -0.0, -0.1, -0.4, -0.5, -0.5, -0.5, -0.5]}",
+     "floor3": "{'lift_mm_max': 0.0}"
+    }
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightLeg": 17.0,
+    "LeftLeg": 16.4,
+    "Neck": 15.3,
+    "LeftUpLeg": 8.4
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.588,
+    "right": 0.67,
+    "left_limit": 0.9,
+    "right_limit": 0.9
+   },
+   "feet_min_m": -0.0145,
+   "floor_m": -0.016,
+   "body_min_m": -0.0145,
+   "joints_over": {
+    "LeftLeg": {
+     "frames": 6,
+     "worst_deg": 18.5
+    },
+    "RightLeg": {
+     "frames": 6,
+     "worst_deg": 8.8
+    },
+    "RightFoot": {
+     "frames": 6,
+     "worst_deg": 14.8
+    },
+    "RightHand_d": {
+     "frames": 6,
+     "worst_deg": 8.9
+    },
+    "Spine1": {
+     "frames": 6,
+     "worst_deg": 15.9
+    },
+    "Head_d": {
+     "frames": 5,
+     "worst_deg": 4.6
+    }
+   },
+   "lint_proxy": {
+    "bones": 6,
+    "warnings": 6,
+    "bone_frames": 35
+   },
+   "base_pose": {
+    "start_pose": "slinger_guard",
+    "start_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

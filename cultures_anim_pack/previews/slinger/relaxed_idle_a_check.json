@@ -1,0 +1,83 @@
+{
+ "summary": {
+  "clip": "relaxed_idle_a.glb",
+  "seconds": 3.3333333333333335,
+  "kind": "loop",
+  "move": 0.0,
+  "extras": {
+   "culture": "slinger",
+   "frontage_m": 0.9,
+   "props": {
+    "sling": "RightHand"
+   },
+   "base_pose": "slinger_relaxed",
+   "state": "relaxed (1)"
+  },
+  "accept": {
+   "seconds": 3.3333,
+   "frames": 101,
+   "name": "male/relaxed_idle_a",
+   "extras": {
+    "seconds": 3.3333,
+    "once": false,
+    "move": 0.0,
+    "release": null,
+    "label": "swings the sling idly from the hand",
+    "fps": 30,
+    "culture": "slinger",
+    "frontage_m": 0.9,
+    "props": {
+     "sling": "RightHand"
+    },
+    "base_pose": "slinger_relaxed",
+    "state": "relaxed (1)"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightHand_d": 3.8,
+    "RightArm": 3.2,
+    "LeftLeg": 3.0,
+    "RightLeg": 3.0
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.471,
+    "right": 0.405,
+    "left_limit": 0.48,
+    "right_limit": 0.48
+   },
+   "feet_min_m": -0.015,
+   "floor_m": -0.0175,
+   "body_min_m": -0.015,
+   "feet_hang_max_m": 0.0025,
+   "joints_over": {
+    "RightHand_d": {
+     "frames": 101,
+     "worst_deg": 18.7
+    },
+    "Spine1": {
+     "frames": 101,
+     "worst_deg": 15.0
+    }
+   },
+   "lint_proxy": {
+    "bones": 2,
+    "warnings": 2,
+    "bone_frames": 202
+   },
+   "sling_in_body_mm": 0.0,
+   "sling_in_body_frames": 0,
+   "sling_in_body_where": [],
+   "sling_in_body_at": [],
+   "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "slinger_relaxed",
+    "start_seam_mm": 0.0,
+    "end_pose": "slinger_relaxed",
+    "end_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "summary": {
+  "clip": "ready.glb",
+  "seconds": 2.0,
+  "kind": "loop",
+  "move": 0.0,
+  "extras": {
+   "culture": "slinger",
+   "frontage_m": 0.9,
+   "props": {
+    "sling": "RightHand"
+   },
+   "base_pose": "slinger_ready",
+   "state": "combat (3), ranged"
+  },
+  "accept": {
+   "seconds": 2.0,
+   "frames": 61,
+   "name": "male/ready",
+   "extras": {
+    "seconds": 2.0,
+    "once": false,
+    "move": 0.0,
+    "release": null,
+    "label": "ready, side-on, sling hanging loaded",
+    "fps": 30,
+    "culture": "slinger",
+    "frontage_m": 0.9,
+    "props": {
+     "sling": "RightHand"
+    },
+    "base_pose": "slinger_ready",
+    "state": "combat (3), ranged"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightLeg": 1.9,
+    "LeftLeg": 1.9,
+    "LeftUpLeg": 1.0,
+    "RightFoot": 1.0
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.298,
+    "right": 0.419,
+    "left_limit": 0.618,
+    "right_limit": 0.7
+   },
+   "feet_min_m": -0.0136,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0136,
+   "feet_hang_max_m": 0.004,
+   "joints_over": {
+    "RightFoot": {
+     "frames": 61,
+     "worst_deg": 8.4
+    },
+    "RightHand_d": {
+     "frames": 61,
+     "worst_deg": 11.2
+    },
+    "Spine1": {
+     "frames": 61,
+     "worst_deg": 14.3
+    }
+   },
+   "lint_proxy": {
+    "bones": 3,
+    "warnings": 3,
+    "bone_frames": 183
+   },
+   "sling_in_body_mm": 0.0,
+   "sling_in_body_frames": 0,
+   "sling_in_body_where": [],
+   "sling_in_body_at": [],
+   "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "slinger_ready",
+    "start_seam_mm": 0.0,
+    "end_pose": "slinger_ready",
+    "end_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}
