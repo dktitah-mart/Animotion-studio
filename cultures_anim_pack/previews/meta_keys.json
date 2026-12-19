@@ -1,0 +1,858 @@
+{
+ "keys": [
+  "seconds",
+  "once",
+  "move",
+  "release",
+  "label",
+  "fps",
+  "base_pose",
+  "events",
+  "state",
+  "props",
+  "frontage_m"
+ ],
+ "clips": {
+  "cultures_anim_pack/clips_glb/archer/death.glb": {
+   "missing": [],
+   "events": [
+    "fall",
+    "ground",
+    "hit"
+   ],
+   "state": "combat (3), death",
+   "base_pose": {
+    "start": "archer_guard",
+    "end": null
+   },
+   "props": {
+    "pugio": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/guard.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3), melee",
+   "base_pose": "archer_guard",
+   "props": {
+    "pugio": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/impact.glb": {
+   "missing": [],
+   "events": [
+    "hit"
+   ],
+   "state": "combat (3), melee",
+   "base_pose": "archer_guard",
+   "props": {
+    "pugio": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/march_run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "march (2)",
+   "base_pose": null,
+   "props": {
+    "bow": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/march_walk.glb": {
+   "missing": [],
+   "events": [],
+   "state": "march (2)",
+   "base_pose": null,
+   "props": {
+    "bow": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/nock.glb": {
+   "missing": [],
+   "events": [
+    "arrow_out",
+    "nocked"
+   ],
+   "state": "combat (3), ranged",
+   "base_pose": "archer_ready",
+   "props": {
+    "bow": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/ready.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3), ranged",
+   "base_pose": "archer_ready",
+   "props": {
+    "bow": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/relaxed_idle_a.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed (1)",
+   "base_pose": "archer_relaxed",
+   "props": {
+    "bow": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/relaxed_idle_b.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed (1)",
+   "base_pose": "archer_relaxed",
+   "props": {
+    "bow": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/relaxed_shout.glb": {
+   "missing": [],
+   "events": [
+    "shout"
+   ],
+   "state": "relaxed (1)",
+   "base_pose": "archer_relaxed",
+   "props": {
+    "bow": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3)",
+   "base_pose": null,
+   "props": {
+    "bow": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/shoot.glb": {
+   "missing": [],
+   "events": [
+    "full_draw",
+    "release"
+   ],
+   "state": "combat (3), ranged",
+   "base_pose": "archer_ready",
+   "props": {
+    "bow": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/slash.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3), melee",
+   "base_pose": "archer_guard",
+   "props": {
+    "pugio": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/thrust.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3), melee",
+   "base_pose": "archer_guard",
+   "props": {
+    "pugio": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/archer/volley.glb": {
+   "missing": [],
+   "events": [
+    "full_draw",
+    "release"
+   ],
+   "state": "combat (3), ranged",
+   "base_pose": "archer_ready",
+   "props": {
+    "bow": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/gaul/cut_fore.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "gaul_guard",
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/gaul/cut_over.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "gaul_guard",
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/gaul/death.glb": {
+   "missing": [],
+   "events": [
+    "fall",
+    "ground",
+    "hit"
+   ],
+   "state": "combat (3), death",
+   "base_pose": {
+    "start": "gaul_guard",
+    "end": null
+   },
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/gaul/guard.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3)",
+   "base_pose": "gaul_guard",
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/gaul/impact.glb": {
+   "missing": [],
+   "events": [
+    "hit"
+   ],
+   "state": "combat (3)",
+   "base_pose": "gaul_guard",
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/gaul/march_run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "march (2)",
+   "base_pose": null,
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/gaul/march_walk.glb": {
+   "missing": [],
+   "events": [],
+   "state": "march (2)",
+   "base_pose": null,
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/gaul/relaxed_idle_a.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed (1)",
+   "base_pose": "gaul_relaxed",
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/gaul/relaxed_idle_b.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed (1)",
+   "base_pose": "gaul_relaxed",
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/gaul/relaxed_shout.glb": {
+   "missing": [],
+   "events": [
+    "shout"
+   ],
+   "state": "relaxed (1)",
+   "base_pose": "gaul_relaxed",
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/gaul/run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3)",
+   "base_pose": null,
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/gaul/shield_bash.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "gaul_guard",
+   "props": {
+    "longsword": "RightHand",
+    "thureos": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/hoplite/death.glb": {
+   "missing": [],
+   "events": [
+    "fall",
+    "ground",
+    "hit"
+   ],
+   "state": "combat (3), death",
+   "base_pose": {
+    "start": "hoplite_guard",
+    "end": null
+   },
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/hoplite/guard.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3)",
+   "base_pose": "hoplite_guard",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/hoplite/impact.glb": {
+   "missing": [],
+   "events": [
+    "hit"
+   ],
+   "state": "combat (3)",
+   "base_pose": "hoplite_guard",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/hoplite/march_run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "march (2)",
+   "base_pose": null,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/hoplite/march_walk.glb": {
+   "missing": [],
+   "events": [],
+   "state": "march (2)",
+   "base_pose": null,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/hoplite/relaxed_idle_a.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed (1)",
+   "base_pose": "hoplite_relaxed",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/hoplite/relaxed_idle_b.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed (1)",
+   "base_pose": "hoplite_relaxed",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/hoplite/relaxed_shout.glb": {
+   "missing": [],
+   "events": [
+    "shout"
+   ],
+   "state": "relaxed (1)",
+   "base_pose": "hoplite_relaxed",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/hoplite/run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3)",
+   "base_pose": null,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/hoplite/shield_push.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "hoplite_guard",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/hoplite/thrust_over.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "hoplite_guard",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/hoplite/thrust_under.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "hoplite_guard",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/iberian/chop.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "iberian_guard",
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/iberian/death.glb": {
+   "missing": [],
+   "events": [
+    "fall",
+    "ground",
+    "hit"
+   ],
+   "state": "combat (3), death",
+   "base_pose": {
+    "start": "iberian_guard",
+    "end": null
+   },
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/iberian/guard.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3)",
+   "base_pose": "iberian_guard",
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/iberian/impact.glb": {
+   "missing": [],
+   "events": [
+    "hit"
+   ],
+   "state": "combat (3)",
+   "base_pose": "iberian_guard",
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/iberian/march_run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "march (2)",
+   "base_pose": null,
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/iberian/march_walk.glb": {
+   "missing": [],
+   "events": [],
+   "state": "march (2)",
+   "base_pose": null,
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/iberian/relaxed_idle_a.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed (1)",
+   "base_pose": "iberian_relaxed",
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/iberian/relaxed_idle_b.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed (1)",
+   "base_pose": "iberian_relaxed",
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/iberian/relaxed_shout.glb": {
+   "missing": [],
+   "events": [
+    "shout"
+   ],
+   "state": "relaxed (1)",
+   "base_pose": "iberian_relaxed",
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/iberian/run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3)",
+   "base_pose": null,
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/iberian/shield_bash.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "iberian_guard",
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/iberian/thrust.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "iberian_guard",
+   "props": {
+    "falcata": "RightHand",
+    "iber_scutum": "LeftHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/libyan/death.glb": {
+   "missing": [],
+   "events": [
+    "fall",
+    "ground",
+    "hit"
+   ],
+   "state": "combat (3), death",
+   "base_pose": {
+    "start": "libyan_guard",
+    "end": null
+   },
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/libyan/guard.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3)",
+   "base_pose": "libyan_guard",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/libyan/impact.glb": {
+   "missing": [],
+   "events": [
+    "hit"
+   ],
+   "state": "combat (3)",
+   "base_pose": "libyan_guard",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/libyan/march_run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "march (2)",
+   "base_pose": null,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/libyan/march_walk.glb": {
+   "missing": [],
+   "events": [],
+   "state": "march (2)",
+   "base_pose": null,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/libyan/relaxed_idle_a.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed (1)",
+   "base_pose": "libyan_relaxed",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/libyan/relaxed_idle_b.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed (1)",
+   "base_pose": "libyan_relaxed",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/libyan/relaxed_shout.glb": {
+   "missing": [],
+   "events": [
+    "shout"
+   ],
+   "state": "relaxed (1)",
+   "base_pose": "libyan_relaxed",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/libyan/run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3)",
+   "base_pose": null,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/libyan/shield_push.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "libyan_guard",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/libyan/thrust_a.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "libyan_guard",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/libyan/thrust_b.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "libyan_guard",
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   }
+  },
+  "cultures_anim_pack/clips_glb/slinger/death.glb": {
+   "missing": [],
+   "events": [
+    "fall",
+    "ground",
+    "hit"
+   ],
+   "state": "combat (3), death",
+   "base_pose": {
+    "start": "slinger_guard",
+    "end": null
+   },
+   "props": {
+    "pugio": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/slinger/guard.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3), melee",
+   "base_pose": "slinger_guard",
+   "props": {
+    "pugio": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/slinger/impact.glb": {
+   "missing": [],
+   "events": [
+    "hit"
+   ],
+   "state": "combat (3), melee",
+   "base_pose": "slinger_guard",
+   "props": {
+    "pugio": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/slinger/march_run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "march (2)",
+   "base_pose": null,
+   "props": {
+    "sling": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/slinger/march_walk.glb": {
+   "missing": [],
+   "events": [],
+   "state": "march (2)",
+   "base_pose": null,
+   "props": {
+    "sling": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/slinger/ready.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3), ranged",
+   "base_pose": "slinger_ready",
+   "props": {
+    "sling": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/slinger/relaxed_idle_a.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed (1)",
+   "base_pose": "slinger_relaxed",
+   "props": {
+    "sling": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/slinger/relaxed_idle_b.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed (1)",
+   "base_pose": "slinger_relaxed",
+   "props": {
+    "sling": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/slinger/relaxed_shout.glb": {
+   "missing": [],
+   "events": [
+    "shout"
+   ],
+   "state": "relaxed (1)",
+   "base_pose": "slinger_relaxed",
+   "props": {
+    "sling": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/slinger/run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3)",
+   "base_pose": null,
+   "props": {
+    "sling": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/slinger/slash.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3), melee",
+   "base_pose": "slinger_guard",
+   "props": {
+    "pugio": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/slinger/sling.glb": {
+   "missing": [],
+   "events": [
+    "release"
+   ],
+   "state": "combat (3), ranged",
+   "base_pose": "slinger_ready",
+   "props": {
+    "sling": "RightHand"
+   }
+  },
+  "cultures_anim_pack/clips_glb/slinger/thrust.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3), melee",
+   "base_pose": "slinger_guard",
+   "props": {
+    "pugio": "RightHand"
+   }
+  }
+ }
+}

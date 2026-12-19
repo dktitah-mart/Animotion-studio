@@ -44,7 +44,7 @@
    "hit_place": "helmet",
    "build": {
     "floor": "{'lift_mm': [0.0, 0.0, 0.0, 189.7, 179.0, 99.4, 112.6, 110.7, 110.3, 110.3, 110.3, 110.3]}",
-    "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftFoot': 98.6, 'LeftLeg': 95.3, 'RightFoot': 81.5, 'RightLeg': 59.1, 'LeftForeArm_d': 25.7, 'Spine1': 22.5, 'Spine2': 3.1, 'Spine': 1.6, 'RightArm': 0.9, 'RightHand_d': 0.9}, 'right_arm_out': {30: [13.6, 6.0], 31: [17.8, 6.0], 32: [20.1, 6.0], 33: [19.1, 6.0], 34: [14.0, 6.0]}, 'shield_up': {14: [8.5, 0.0, 15.0, 28.3], 15: [22.4, 0.0, 15.0, 14.5], 16: [22.1",
+    "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftFoot': 98.6, 'LeftLeg': 95.3, 'RightFoot': 81.5, 'RightLeg': 59.1, 'LeftForeArm_d': 25.7, 'Spine1': 22.5, 'Head_d': 10.5, 'Spine2': 3.1, 'Spine': 1.6, 'RightArm': 0.9, 'RightHand_d': 0.9}, 'right_arm_out': {30: [13.6, 6.0], 31: [17.8, 6.0], 32: [20.1, 6.0], 33: [19.1, 6.0], 34: [14.0, 6.0]}, 'shield_up': {14: [8.5, 0.0, 15.0, 28.3], 15: [22.4, 0.0, 15.0, ",
     "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -3.1, 0.0, -0.6, -1.2, -1.2, -1.2, -1.2, -1.2]}"
    }
   },
@@ -86,7 +86,7 @@
     "hit_place": "helmet",
     "build": {
      "floor": "{'lift_mm': [0.0, 0.0, 0.0, 189.7, 179.0, 99.4, 112.6, 110.7, 110.3, 110.3, 110.3, 110.3]}",
-     "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftFoot': 98.6, 'LeftLeg': 95.3, 'RightFoot': 81.5, 'RightLeg': 59.1, 'LeftForeArm_d': 25.7, 'Spine1': 22.5, 'Spine2': 3.1, 'Spine': 1.6, 'RightArm': 0.9, 'RightHand_d': 0.9}, 'right_arm_out': {30: [13.6, 6.0], 31: [17.8, 6.0], 32: [20.1, 6.0], 33: [19.1, 6.0], 34: [14.0, 6.0]}, 'shield_up': {14: [8.5, 0.0, 15.0, 28.3], 15: [22.4, 0.0, 15.0, 14.5], 16: [22.1",
+     "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftFoot': 98.6, 'LeftLeg': 95.3, 'RightFoot': 81.5, 'RightLeg': 59.1, 'LeftForeArm_d': 25.7, 'Spine1': 22.5, 'Head_d': 10.5, 'Spine2': 3.1, 'Spine': 1.6, 'RightArm': 0.9, 'RightHand_d': 0.9}, 'right_arm_out': {30: [13.6, 6.0], 31: [17.8, 6.0], 32: [20.1, 6.0], 33: [19.1, 6.0], 34: [14.0, 6.0]}, 'shield_up': {14: [8.5, 0.0, 15.0, 28.3], 15: [22.4, 0.0, 15.0, ",
      "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -3.1, 0.0, -0.6, -1.2, -1.2, -1.2, -1.2, -1.2]}"
     }
    },
@@ -125,6 +125,12 @@
    "base_pose": {
     "start_pose": "reen_guard_k",
     "start_seam_mm": 0.0
+   },
+   "socket_turn_deg": {
+    "Head": 0.0,
+    "LeftForeArm": 0.0,
+    "LeftHand": 0.0,
+    "RightHand": 0.0
    },
    "fails": [],
    "ok": true

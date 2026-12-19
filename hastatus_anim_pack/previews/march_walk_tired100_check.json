@@ -39,7 +39,10 @@
     "stride_scale": 0.7,
     "lift_scale": 0.6,
     "period_scale": 1.2,
-    "base_upper": "march_carry"
+    "base_upper": "march_carry",
+    "base_pose": null,
+    "events": {},
+    "frontage_m": null
    },
    "rest_sole_m": -0.0175,
    "max_jump_deg": {
@@ -92,6 +95,12 @@
    "scutum_in_body_at": [],
    "scutum_skin_crossings": [],
    "seam_mm": 0.0,
+   "socket_turn_deg": {
+    "Head": 0.0,
+    "LeftForeArm": 0.0,
+    "LeftHand": 0.0,
+    "RightHand": 0.0
+   },
    "fails": [],
    "ok": true
   }

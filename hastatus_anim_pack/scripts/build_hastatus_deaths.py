@@ -49,7 +49,7 @@ SPEC = {
         n=70, label="Death: struck on the helmet, sits down hard, falls back", place="helmet",
         hip=[(0, (0, 0, 0)), (HIT, (0, 0, 0)), (8, (0, -0.16, -0.06)), (14, (0, -0.42, -0.14)), (19, (0, -0.52, -0.18))],
         pitch=[(0, 0), (HIT, 0), (8, -12), (14, 8), (19, 14)], yaw=[(0, 0), (8, -10), (19, -6)],
-        bumps=[("Neck", X, -30.0, HIT - 1, 14), ("Neck", Y, -18.0, HIT - 1, 16), ("Head", X, -12.0, HIT - 1, 12)],
+        bumps=[("Neck", X, -30.0, HIT - 1, 14), ("Neck", Y, -18.0, HIT - 1, 16), ("Head_d", X, -12.0, HIT - 1, 12)],
         k_fall=20, k_land=36, axis=X, angle=-80.0, pivot="seat",
         slack={"RightArm": (Z, 20.0), "LeftArm": (Z, -20.0), "Neck": (X, 12.0)}),
 }

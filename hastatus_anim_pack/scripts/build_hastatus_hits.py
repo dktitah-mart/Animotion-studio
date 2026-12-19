@@ -50,7 +50,7 @@ SPEC = {
         n=26, back=0.0, label="Takes a light blow on the helmet",
         hip=[(0, (0, 0, 0)), (HIT, (0, 0, 0)), (7, (0, -0.04, -0.03)), (13, (0, -0.02, -0.01)), (20, (0, 0, 0))],
         pitch=[(0, 0), (HIT, 0), (7, -6), (13, 2), (20, 0)], yaw=[(0, 0), (HIT, 0), (7, 6), (16, 0)],
-        bumps=[("Neck", X, -22.0, HIT - 1, 14), ("Head", X, -12.0, HIT - 1, 12), ("Neck", Y, 14.0, HIT - 1, 14),
+        bumps=[("Neck", X, -22.0, HIT - 1, 14), ("Head_d", X, -12.0, HIT - 1, 12), ("Neck", Y, 14.0, HIT - 1, 14),
                ("LeftShoulder", Y, 6.0, HIT, 12)]),
     "hit_helmet_heavy": dict(
         n=44, back=0.18, label="Takes a heavy blow on the helmet, staggers",
@@ -58,7 +58,7 @@ SPEC = {
              (22, (0, -0.08, -0.18)), (32, (0, 0, -0.18))],
         pitch=[(0, 0), (HIT, 0), (8, -14), (14, 4), (22, 6), (32, 0)], yaw=[(0, 0), (HIT, 0), (8, -7), (16, -3), (30, 0)],
         stepsR=[(8, 15, (0.0, -0.18))], stepsL=[(15, 22, (0.0, -0.18))],
-        bumps=[("Neck", X, -30.0, HIT - 1, 18), ("Head", X, -16.0, HIT - 1, 16), ("Neck", Y, -20.0, HIT - 1, 18),
+        bumps=[("Neck", X, -30.0, HIT - 1, 18), ("Head_d", X, -16.0, HIT - 1, 16), ("Neck", Y, -20.0, HIT - 1, 18),
                ("LeftShoulder", Y, 12.0, HIT, 22), ("RightShoulder", Y, -8.0, HIT, 22)]),
     "hit_torso_light": dict(
         n=26, back=0.0, label="Takes a light blow to the body",

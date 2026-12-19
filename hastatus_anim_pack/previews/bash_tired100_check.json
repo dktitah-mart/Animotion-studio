@@ -75,6 +75,10 @@
      "frames": 35,
      "worst_deg": 25.7
     },
+    "RightHand_d": {
+     "frames": 6,
+     "worst_deg": 3.5
+    },
     "Spine1": {
      "frames": 18,
      "worst_deg": 18.2
@@ -89,9 +93,9 @@
     }
    },
    "lint_proxy": {
-    "bones": 4,
-    "warnings": 11,
-    "bone_frames": 79
+    "bones": 5,
+    "warnings": 13,
+    "bone_frames": 85
    },
    "gladius_in_body_mm": 0.0,
    "gladius_in_body_frames": 0,
@@ -113,6 +117,12 @@
     "end_pose": "reen_guard_tired100",
     "end_seam_mm": 0.0,
     "root_drift_mm": 0.0
+   },
+   "socket_turn_deg": {
+    "Head": 0.0,
+    "LeftForeArm": 0.0,
+    "LeftHand": 0.0,
+    "RightHand": 0.0
    },
    "fails": [],
    "ok": true

@@ -1,0 +1,854 @@
+{
+ "keys": [
+  "seconds",
+  "once",
+  "move",
+  "release",
+  "label",
+  "fps",
+  "base_pose",
+  "events",
+  "state",
+  "props",
+  "frontage_m"
+ ],
+ "clips": {
+  "hastatus_anim_pack/clips_glb/bash.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "3b combat, strike",
+   "base_pose": "reen_guard_k",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/bash_tired100.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "reen_guard_tired100",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/bash_tired50.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "reen_guard_tired50",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/charge_impact_att.glb": {
+   "missing": [],
+   "events": [
+    "contact",
+    "guard",
+    "plant"
+   ],
+   "state": "3b charge contact",
+   "base_pose": {
+    "start": "combat_run_k",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/charge_impact_def.glb": {
+   "missing": [],
+   "events": [
+    "contact",
+    "guard"
+   ],
+   "state": "3b charge contact",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/charge_impact_def_heavy.glb": {
+   "missing": [],
+   "events": [
+    "contact",
+    "guard"
+   ],
+   "state": "3b charge contact",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/death.glb": {
+   "missing": [],
+   "events": [
+    "fall",
+    "ground",
+    "hit"
+   ],
+   "state": "3b combat, death",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": null
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/death_b.glb": {
+   "missing": [],
+   "events": [
+    "fall",
+    "ground",
+    "hit"
+   ],
+   "state": "3b combat, death",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": null
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/death_c.glb": {
+   "missing": [],
+   "events": [
+    "fall",
+    "ground",
+    "hit"
+   ],
+   "state": "3b combat, death",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": null
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/draw_sword.glb": {
+   "missing": [],
+   "events": [
+    "gladius_show",
+    "guard",
+    "sheathed_hilt_hide"
+   ],
+   "state": "relaxed to 3b combat",
+   "base_pose": {
+    "start": "relaxed",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand (shown per events)",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/draw_sword_post_throw.glb": {
+   "missing": [],
+   "events": [
+    "gladius_show",
+    "guard",
+    "sheathed_hilt_hide"
+   ],
+   "state": "3a pila to 3b combat",
+   "base_pose": {
+    "start": "pila_thrown",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand (shown per events)",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/guard.glb": {
+   "missing": [],
+   "events": [],
+   "state": "3b combat",
+   "base_pose": "reen_guard_k",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/guard_tired100.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3)",
+   "base_pose": "reen_guard_tired100",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/guard_tired50.glb": {
+   "missing": [],
+   "events": [],
+   "state": "combat (3)",
+   "base_pose": "reen_guard_tired50",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/hit_helmet_heavy.glb": {
+   "missing": [],
+   "events": [
+    "guard",
+    "hit"
+   ],
+   "state": "3b combat, hit reaction",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/hit_helmet_light.glb": {
+   "missing": [],
+   "events": [
+    "guard",
+    "hit"
+   ],
+   "state": "3b combat, hit reaction",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/hit_leg_heavy.glb": {
+   "missing": [],
+   "events": [
+    "guard",
+    "hit"
+   ],
+   "state": "3b combat, hit reaction",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/hit_leg_light.glb": {
+   "missing": [],
+   "events": [
+    "guard",
+    "hit"
+   ],
+   "state": "3b combat, hit reaction",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/hit_shield_heavy.glb": {
+   "missing": [],
+   "events": [
+    "guard",
+    "hit"
+   ],
+   "state": "3b combat, hit reaction",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/hit_shield_light.glb": {
+   "missing": [],
+   "events": [
+    "guard",
+    "hit"
+   ],
+   "state": "3b combat, hit reaction",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/hit_torso_heavy.glb": {
+   "missing": [],
+   "events": [
+    "guard",
+    "hit"
+   ],
+   "state": "3b combat, hit reaction",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/hit_torso_light.glb": {
+   "missing": [],
+   "events": [
+    "guard",
+    "hit"
+   ],
+   "state": "3b combat, hit reaction",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/idle.glb": {
+   "missing": [],
+   "events": [],
+   "state": "3b combat, idle in line",
+   "base_pose": null,
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/impact.glb": {
+   "missing": [],
+   "events": [
+    "hit"
+   ],
+   "state": "3b combat, hit reaction",
+   "base_pose": "reen_guard_k",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/march_run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "march_carry",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": null
+   }
+  },
+  "hastatus_anim_pack/clips_glb/march_run_pila.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "pila_carry",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": "2 in RightHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/march_stop_draw.glb": {
+   "missing": [],
+   "events": [
+    "blade_clear",
+    "gladius_show",
+    "guard",
+    "halt",
+    "sheathed_hilt_hide"
+   ],
+   "state": "march to 3b combat",
+   "base_pose": {
+    "start": "march_carry",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "shown per events",
+    "scutum": "LeftHand",
+    "pila": null
+   }
+  },
+  "hastatus_anim_pack/clips_glb/march_walk.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "march_carry",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": null
+   }
+  },
+  "hastatus_anim_pack/clips_glb/march_walk_pila.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "pila_carry",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": "2 in RightHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/march_walk_tired100.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "march_carry",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/march_walk_tired50.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "march_carry",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/parry_counter.glb": {
+   "missing": [],
+   "events": [
+    "contact",
+    "guard",
+    "parry"
+   ],
+   "state": "3b charge contact",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "reen_guard_k"
+   },
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/pila_ready.glb": {
+   "missing": [],
+   "events": [
+    "pilum_to_shield"
+   ],
+   "state": "3a pila",
+   "base_pose": {
+    "start": "relaxed_pila",
+    "end": "pila_aim"
+   },
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pilum": "RightHand, frames 0-53",
+    "pilum_spare": "LeftHand, frames 24-53"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/pila_ready_one.glb": {
+   "missing": [],
+   "events": [],
+   "state": "3a pila",
+   "base_pose": {
+    "start": "relaxed_pila",
+    "end": "pila_aim"
+   },
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pilum": "RightHand, frames 0-36"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/pila_take2.glb": {
+   "missing": [],
+   "events": [
+    "pilum_from_shield"
+   ],
+   "state": "3a pila",
+   "base_pose": {
+    "start": "pila_thrown",
+    "end": "pila_aim"
+   },
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pilum_spare": "LeftHand, frames 0-12",
+    "pilum": "RightHand, frames 12-39"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/pila_throw.glb": {
+   "missing": [],
+   "events": [
+    "release"
+   ],
+   "state": "3a pila",
+   "base_pose": {
+    "start": "pila_aim",
+    "end": "pila_thrown"
+   },
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pilum": "RightHand, frames 0-16",
+    "pilum_spare": "LeftHand, frames 0-39"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_idle_a.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": null
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_idle_a_pila.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed_pila",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": "2 in RightHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_idle_b.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": null
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_idle_b_pila.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed_pila",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": "2 in RightHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_idle_c.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": null
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_idle_c_pila.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed_pila",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": "2 in RightHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_idle_d.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": null
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_idle_d_pila.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed_pila",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": "2 in RightHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_shout_a.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": null
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_shout_a_pila.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed_pila",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": "2 in RightHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_shout_b.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": null
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_shout_b_pila.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed_pila",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": "2 in RightHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_shout_c.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": null
+   }
+  },
+  "hastatus_anim_pack/clips_glb/relaxed_shout_c_pila.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "relaxed_pila",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": "2 in RightHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/run.glb": {
+   "missing": [],
+   "events": [],
+   "state": "3b combat",
+   "base_pose": null,
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/sheathe.glb": {
+   "missing": [],
+   "events": [
+    "gladius_hide",
+    "sheathed_hilt_show"
+   ],
+   "state": "3b combat to relaxed",
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "relaxed"
+   },
+   "props": {
+    "gladius": "RightHand (shown per events)",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/shield_push.glb": {
+   "missing": [],
+   "events": [],
+   "state": "3b charge contact",
+   "base_pose": "shield_push_k",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/slash.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "3b combat, strike",
+   "base_pose": "reen_guard_k",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/slash_short_a.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "3b combat, strike",
+   "base_pose": "reen_guard_k",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/slash_short_b.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "3b combat, strike",
+   "base_pose": "reen_guard_k",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/stab_close.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "3b combat, strike",
+   "base_pose": "reen_guard_k",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/thrust.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "3b combat, strike",
+   "base_pose": "reen_guard_k",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/thrust_b.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "3b combat, strike",
+   "base_pose": "reen_guard_k",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/thrust_b_tired100.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "reen_guard_tired100",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/thrust_b_tired50.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "combat (3)",
+   "base_pose": "reen_guard_tired50",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/thrust_c.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "3b combat, strike",
+   "base_pose": "reen_guard_k",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/thrust_parried.glb": {
+   "missing": [],
+   "events": [
+    "contact"
+   ],
+   "state": "3b combat, strike",
+   "base_pose": "reen_guard_k",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   }
+  },
+  "hastatus_anim_pack/clips_glb/walk_march_inplace.glb": {
+   "missing": [],
+   "events": [],
+   "state": "relaxed",
+   "base_pose": "march_carry",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand",
+    "pila": null
+   }
+  }
+ }
+}

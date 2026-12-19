@@ -293,6 +293,7 @@ def write_clip(template_glb, out_glb, frames, body, name="clip"):
     for sk in nj.get("skins", []):
         if "inverseBindMatrices" in sk:
             sk["inverseBindMatrices"] = remap[sk["inverseBindMatrices"]]
+    frames = rest_sockets(frames, body, j)
     n = len(frames)
     tacc = put(np.arange(n, dtype=float).reshape(-1, 1) / FPS, "SCALAR", minmax=True)
     names = sorted(set(joints_names(body)) & set(tn))
@@ -313,6 +314,61 @@ def write_clip(template_glb, out_glb, frames, body, name="clip"):
     nj["buffers"] = [{"byteLength": len(blob)}]
     write_glb(out_glb, nj, blob)
     return out_glb
+
+
+# 0.54 (fix list 3): the game seats props and helmets on these sockets and expects them at rest;
+# a turn keyed on a socket belongs on its deform parent (the fist / the head mesh turn with it)
+SOCKETS = {"RightHand": "RightHand_d", "LeftHand": "LeftHand_d", "Head": "Head_d", "LeftForeArm": "LeftForeArm_d"}
+
+
+def socket_rest_q(j, name):
+    for nd in j["nodes"]:
+        if nd.get("name") == name:
+            return np.asarray(nd.get("rotation", [0.0, 0.0, 0.0, 1.0]), float)
+    return None
+
+
+def rest_sockets(frames, body, j):
+    """Per frame, a socket's turn from its rest moves onto its deform parent: parent' = parent *
+    socket * rest^-1, socket = rest. The socket's world transform is unchanged (its offset from the
+    parent is zero), so a prop or helmet on it does not move; the parent's other children (fingers)
+    keep their locals and turn with the fist."""
+    out = None
+    for sk, dp in SOCKETS.items():
+        if sk not in body.names or dp not in body.names:
+            continue
+        r = socket_rest_q(j, sk)
+        if r is None:
+            continue
+        r = _n(r)
+        i_s, i_d = body.names[sk], body.names[dp]
+        for k, f in enumerate(frames):
+            qs = _n(np.asarray(f[i_s][1], float))
+            if abs(float(qs @ r)) > 1.0 - 1e-9:
+                continue
+            if out is None:
+                out = [[[e[0], e[1], e[2]] for e in fr] for fr in frames]
+            fk = out[k]
+            qd = _n(np.asarray(f[i_d][1], float))
+            fk[i_d][1] = list(_n(q_mul(qd, q_mul(qs, q_inv(r)))))
+            fk[i_s][1] = list(r)
+    return frames if out is None else out
+
+
+def socket_turns(clip, body):
+    """Worst turn of each socket away from its rest over the clip, degrees."""
+    an = clip.anim
+    rep = {}
+    for ch in an["channels"]:
+        if ch["target"]["path"] != "rotation":
+            continue
+        nm = clip.j["nodes"][ch["target"]["node"]].get("name", "")
+        if nm not in SOCKETS:
+            continue
+        r = socket_rest_q(body.j, nm)
+        Q = accessor(clip.j, clip.b, an["samplers"][ch["sampler"]]["output"]).reshape(-1, 4)
+        rep[nm] = round(max(math.degrees(2 * math.acos(min(1.0, abs(float(_n(q) @ _n(r)))))) for q in Q), 2)
+    return rep
 
 
 def joints_names(body):
@@ -689,9 +745,17 @@ def set_meta(glb_in, glb_out, clip_id, seconds, once, move=0.0, release=None, la
           "release": None if release is None else round(float(release), 4), "label": label, "fps": FPS}
     if extra:
         ex.update(extra)
+    for k in EXTRAS_KEYS:            # 0.54 (fix list 9): every clip carries the 0.50 key set
+        ex.setdefault(k, {} if k == "events" else None)
     an["extras"] = ex
     write_glb(glb_out, j, b)
     return ex
+
+
+# 0.54 (fix list 9): the keys every clip's extras carry (as the 0.50 clips do); a strike's events
+# hold "contact", a hit reaction's and a death's "hit"
+EXTRAS_KEYS = ("seconds", "once", "move", "release", "label", "fps", "base_pose", "events", "state", "props",
+               "frontage_m")
 
 
 # --------------------------------------------------------------------------- the acceptance check
@@ -700,7 +764,7 @@ ACCEPT = {"lint_max": 15, "floor_tol": 0.001, "prop_depth": 0.015, "seam": 0.001
           "pop_deg_body": 45.0, "float_tol": 0.02,
           "blade_board_gap": 0.01, "blade_over_board": 0.0}   # 0.45: gladius vs scutum (m)
 # wrists/forearms (where pops show on a held prop) vs the rest
-CHECK_VERSION = 2   # 0.53: props in the skin by mesh edges crossing skin triangles
+CHECK_VERSION = 3   # 0.53: props in the skin by mesh edges crossing skin triangles; 0.54: sockets at rest
 
 
 def _foot_mask(body):
@@ -1263,7 +1327,12 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
                 fails.append(f"plays {rep['on_screen_s']:.2f} s on screen (frames 3..contact in 0.5 s), limit {A['on_screen_s']} s")
     if A.get("once_s_max") and kind == "once" and clip.seconds > A["once_s_max"] + 1e-6:
         fails.append(f"{clip.seconds:.2f} s, limit {A['once_s_max']} s")
-    for k in ("seconds", "once", "move", "release", "label"):
+    rep["socket_turn_deg"] = socket_turns(clip, body)       # 0.54 (fix list 3)
+    moved = {k: v for k, v in rep["socket_turn_deg"].items() if v > A.get("socket_deg", 0.5)}
+    if moved:
+        fails.append("sockets turned (keep them at rest, turn the _d bone): "
+                     + ", ".join(f"{k} {v:.1f} deg" for k, v in moved.items()))
+    for k in EXTRAS_KEYS:
         if k not in clip.extras:
             fails.append(f"extras: no {k}")
     if not clip.name.startswith(("male/", "female/")):

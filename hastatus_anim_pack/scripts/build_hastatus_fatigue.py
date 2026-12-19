@@ -44,9 +44,9 @@ HI = B.names["Hips"]
 
 # the posture at f=1 (degrees about body axes, metres)
 SINK = 0.035
-SLOUCH = (("Spine", X, 6.0), ("Spine2", X, 2.0), ("Neck", X, -4.0), ("Head", X, -2.0))   # Spine1 is at its limit in the guard
+SLOUCH = (("Spine", X, 6.0), ("Spine2", X, 2.0), ("Neck", X, -4.0), ("Head_d", X, -2.0))   # Spine1 is at its limit in the guard; 0.54: Head_d, the helmet socket stays at rest
 SHIELD_SAG = (("LeftArm", X, 7.0),)      # the board ~3.5 cm lower and ~4 cm in (0.53: 12 deg put its rim in the thigh)
-SWORD_SAG = (("RightHand", X, 9.0),)       # the point droops
+SWORD_SAG = (("RightHand_d", X, 9.0),)     # the point droops (0.54: the fist, not the socket)
 BREATH = 2.5               # chest heave at f=1 (Spine2 about X, - lifts the chest)
 SHRUG = 2.5                # shoulders lift on the in-breath (LeftShoulder +Z, RightShoulder -Z)
 WINDUP, RECOVERY = 0.10, 0.50

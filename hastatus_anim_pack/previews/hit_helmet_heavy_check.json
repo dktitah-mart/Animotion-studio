@@ -85,7 +85,7 @@
     "Neck": 17.4,
     "RightLeg": 12.0,
     "LeftLeg": 8.2,
-    "RightUpLeg": 7.6
+    "Head_d": 7.7
    },
    "frontage_m": 0.9,
    "lateral_m": {
@@ -107,6 +107,10 @@
      "frames": 44,
      "worst_deg": 23.2
     },
+    "Head_d": {
+     "frames": 10,
+     "worst_deg": 14.8
+    },
     "RightLeg": {
      "frames": 20,
      "worst_deg": 21.7
@@ -125,9 +129,9 @@
     }
    },
    "lint_proxy": {
-    "bones": 6,
-    "warnings": 6,
-    "bone_frames": 138
+    "bones": 7,
+    "warnings": 7,
+    "bone_frames": 148
    },
    "gladius_in_body_mm": 0.0,
    "gladius_in_body_frames": 0,
@@ -152,6 +156,12 @@
     ],
     "end_pose": "reen_guard_k",
     "end_seam_mm": 0.0
+   },
+   "socket_turn_deg": {
+    "Head": 0.0,
+    "LeftForeArm": 0.0,
+    "LeftHand": 0.0,
+    "RightHand": 0.0
    },
    "fails": [],
    "ok": true

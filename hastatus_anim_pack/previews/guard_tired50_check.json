@@ -35,7 +35,8 @@
     "fatigue": 0.5,
     "from": "guard.glb with fatigue 0.5 (0.51)",
     "breaths_per_loop": 1,
-    "base_pose": "reen_guard_tired50"
+    "base_pose": "reen_guard_tired50",
+    "events": {}
    },
    "rest_sole_m": -0.0175,
    "max_jump_deg": {
@@ -60,13 +61,13 @@
      "frames": 76,
      "worst_deg": 25.9
     },
+    "RightHand_d": {
+     "frames": 60,
+     "worst_deg": 3.1
+    },
     "Spine1": {
      "frames": 76,
      "worst_deg": 18.4
-    },
-    "RightHand_d": {
-     "frames": 12,
-     "worst_deg": 2.0
     },
     "RightArm": {
      "frames": 20,
@@ -75,8 +76,8 @@
    },
    "lint_proxy": {
     "bones": 4,
-    "warnings": 6,
-    "bone_frames": 184
+    "warnings": 7,
+    "bone_frames": 232
    },
    "gladius_in_body_mm": 0.0,
    "gladius_in_body_frames": 0,
@@ -98,6 +99,12 @@
     "start_seam_mm": 0.01,
     "end_pose": "reen_guard_tired50",
     "end_seam_mm": 0.01
+   },
+   "socket_turn_deg": {
+    "Head": 0.0,
+    "LeftForeArm": 0.0,
+    "LeftHand": 0.0,
+    "RightHand": 0.0
    },
    "fails": [],
    "ok": true
