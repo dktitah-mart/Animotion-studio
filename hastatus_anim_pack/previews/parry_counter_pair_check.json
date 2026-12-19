@@ -10,13 +10,13 @@
    },
    {
     "clip": "male/hit_torso_light",
-    "start_frame": 33
+    "start_frame": 47
    }
   ],
   "defender": [
    {
     "clip": "male/parry_counter",
-    "start_frame": 8
+    "start_frame": 22
    }
   ],
   "victim_offset_m": [
@@ -26,10 +26,10 @@
   "victim_yaw_deg": 180.0,
   "sync_distance_m": 1.682,
   "contact_frames": {
-   "rim_on_blade": 14,
-   "counter": 37
+   "rim_on_blade": 28,
+   "counter": 51
   },
-  "frames": 59,
+  "frames": 83,
   "space": "glTF body space of the attacker at his first clip's first frame: +X his left, +Z forward",
   "notes": [
    "Frames are on one clock from the attacker's first clip's frame 0. Each man plays his clips from start_frame and holds reen_guard_k between them.",
@@ -57,15 +57,15 @@
     null
    ],
    "att_body_def_board": [
-    14,
+    28,
     0.2774
    ],
    "att_board_def_body": [
-    40,
-    0.3732
+    54,
+    0.3725
    ],
    "parry_bite": [
-    13,
+    27,
     -0.0327
    ]
   },
@@ -89,7 +89,7 @@
   },
   "counter_depth_m": 0.0372,
   "rim_to_point_min_m": [
-   14,
+   28,
    -0.3636
   ],
   "per_frame": [
@@ -105,8 +105,8 @@
    {
     "frame": 1,
     "boards": null,
-    "att_body_def_board": 0.9045,
-    "att_board_def_body": 0.8717,
+    "att_body_def_board": 0.8935,
+    "att_board_def_body": 0.8903,
     "point_a_to_def_board": null,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
@@ -114,8 +114,8 @@
    {
     "frame": 2,
     "boards": null,
-    "att_body_def_board": 0.8766,
-    "att_board_def_body": 0.8476,
+    "att_body_def_board": 0.8957,
+    "att_board_def_body": 0.8873,
     "point_a_to_def_board": null,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
@@ -123,8 +123,8 @@
    {
     "frame": 3,
     "boards": null,
-    "att_body_def_board": 0.8586,
-    "att_board_def_body": 0.8184,
+    "att_body_def_board": 0.9045,
+    "att_board_def_body": 0.8717,
     "point_a_to_def_board": null,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
@@ -132,14 +132,113 @@
    {
     "frame": 4,
     "boards": null,
-    "att_body_def_board": 0.8588,
-    "att_board_def_body": 0.7922,
+    "att_body_def_board": 0.8873,
+    "att_board_def_body": 0.8608,
     "point_a_to_def_board": null,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
     "frame": 5,
+    "boards": null,
+    "att_body_def_board": 0.8828,
+    "att_board_def_body": 0.8552,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 6,
+    "boards": null,
+    "att_body_def_board": 0.8785,
+    "att_board_def_body": 0.8499,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 7,
+    "boards": null,
+    "att_body_def_board": 0.8736,
+    "att_board_def_body": 0.8442,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 8,
+    "boards": null,
+    "att_body_def_board": 0.8697,
+    "att_board_def_body": 0.838,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 9,
+    "boards": null,
+    "att_body_def_board": 0.8642,
+    "att_board_def_body": 0.8319,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 10,
+    "boards": null,
+    "att_body_def_board": 0.8586,
+    "att_board_def_body": 0.8185,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 11,
+    "boards": null,
+    "att_body_def_board": 0.8553,
+    "att_board_def_body": 0.8051,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 12,
+    "boards": null,
+    "att_body_def_board": 0.8635,
+    "att_board_def_body": 0.7992,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 13,
+    "boards": null,
+    "att_body_def_board": 0.8597,
+    "att_board_def_body": 0.7935,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 14,
+    "boards": null,
+    "att_body_def_board": 0.8726,
+    "att_board_def_body": 0.7887,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 15,
+    "boards": null,
+    "att_body_def_board": 0.8849,
+    "att_board_def_body": 0.7849,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 16,
     "boards": null,
     "att_body_def_board": 0.8942,
     "att_board_def_body": 0.7866,
@@ -148,25 +247,52 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 6,
+    "frame": 17,
     "boards": null,
-    "att_body_def_board": 0.9199,
-    "att_board_def_body": 0.7918,
+    "att_body_def_board": 0.9053,
+    "att_board_def_body": 0.7879,
     "point_a_to_def_board": null,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 7,
+    "frame": 18,
     "boards": null,
-    "att_body_def_board": 0.9649,
-    "att_board_def_body": 0.8009,
+    "att_body_def_board": 0.9163,
+    "att_board_def_body": 0.7907,
     "point_a_to_def_board": null,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 8,
+    "frame": 19,
+    "boards": null,
+    "att_body_def_board": 0.9303,
+    "att_board_def_body": 0.7959,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 20,
+    "boards": null,
+    "att_body_def_board": 0.9605,
+    "att_board_def_body": 0.7987,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 21,
+    "boards": null,
+    "att_body_def_board": 0.9725,
+    "att_board_def_body": 0.8051,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 22,
     "boards": null,
     "att_body_def_board": 0.9834,
     "att_board_def_body": 0.8116,
@@ -175,7 +301,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 9,
+    "frame": 23,
     "boards": null,
     "att_body_def_board": 0.9598,
     "att_board_def_body": 0.821,
@@ -184,7 +310,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 10,
+    "frame": 24,
     "boards": null,
     "att_body_def_board": 0.921,
     "att_board_def_body": 0.8251,
@@ -193,7 +319,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 11,
+    "frame": 25,
     "boards": null,
     "att_body_def_board": 0.7454,
     "att_board_def_body": 0.792,
@@ -202,7 +328,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 12,
+    "frame": 26,
     "boards": null,
     "att_body_def_board": 0.5831,
     "att_board_def_body": 0.7425,
@@ -211,7 +337,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 13,
+    "frame": 27,
     "boards": null,
     "att_body_def_board": 0.4055,
     "att_board_def_body": 0.9544,
@@ -220,7 +346,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 14,
+    "frame": 28,
     "boards": null,
     "att_body_def_board": 0.2774,
     "att_board_def_body": 0.8716,
@@ -229,7 +355,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 15,
+    "frame": 29,
     "boards": null,
     "att_body_def_board": 0.3021,
     "att_board_def_body": 0.8402,
@@ -238,7 +364,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 16,
+    "frame": 30,
     "boards": null,
     "att_body_def_board": 0.3185,
     "att_board_def_body": 0.7972,
@@ -247,7 +373,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 17,
+    "frame": 31,
     "boards": null,
     "att_body_def_board": 0.314,
     "att_board_def_body": 0.7181,
@@ -256,7 +382,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 18,
+    "frame": 32,
     "boards": null,
     "att_body_def_board": 0.3408,
     "att_board_def_body": 0.8089,
@@ -265,7 +391,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 19,
+    "frame": 33,
     "boards": null,
     "att_body_def_board": 0.3569,
     "att_board_def_body": 0.7643,
@@ -274,124 +400,124 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 20,
+    "frame": 34,
     "boards": null,
-    "att_body_def_board": 0.3801,
-    "att_board_def_body": 0.612,
+    "att_body_def_board": 0.4085,
+    "att_board_def_body": 0.6221,
     "point_a_to_def_board": null,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 21,
+    "frame": 35,
     "boards": null,
-    "att_body_def_board": 0.4868,
-    "att_board_def_body": 0.596,
+    "att_body_def_board": 0.4235,
+    "att_board_def_body": 0.6113,
     "point_a_to_def_board": null,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 22,
+    "frame": 36,
     "boards": null,
-    "att_body_def_board": 0.5726,
-    "att_board_def_body": 0.6022,
+    "att_body_def_board": 0.4446,
+    "att_board_def_body": 0.5854,
     "point_a_to_def_board": null,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 23,
+    "frame": 37,
     "boards": null,
-    "att_body_def_board": 0.64,
-    "att_board_def_body": 0.6369,
+    "att_body_def_board": 0.493,
+    "att_board_def_body": 0.5675,
     "point_a_to_def_board": null,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 24,
+    "frame": 38,
     "boards": null,
-    "att_body_def_board": 0.6935,
-    "att_board_def_body": 0.6683,
-    "point_a_to_def_board": 0.3246,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 25,
-    "boards": null,
-    "att_body_def_board": 0.6987,
-    "att_board_def_body": 0.7428,
-    "point_a_to_def_board": 0.3616,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 26,
-    "boards": null,
-    "att_body_def_board": 0.7469,
-    "att_board_def_body": 0.8055,
-    "point_a_to_def_board": 0.3576,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 27,
-    "boards": null,
-    "att_body_def_board": 0.7625,
-    "att_board_def_body": 0.8805,
-    "point_a_to_def_board": 0.3595,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 28,
-    "boards": null,
-    "att_body_def_board": 0.7854,
-    "att_board_def_body": 0.9389,
-    "point_a_to_def_board": 0.3601,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 29,
-    "boards": null,
-    "att_body_def_board": 0.8033,
-    "att_board_def_body": 0.9673,
-    "point_a_to_def_board": 0.3631,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 30,
-    "boards": null,
-    "att_body_def_board": 0.813,
-    "att_board_def_body": 0.97,
+    "att_body_def_board": 0.5295,
+    "att_board_def_body": 0.5655,
     "point_a_to_def_board": null,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 31,
+    "frame": 39,
     "boards": null,
-    "att_body_def_board": 0.8118,
-    "att_board_def_body": 0.9471,
+    "att_body_def_board": 0.5339,
+    "att_board_def_body": 0.598,
     "point_a_to_def_board": null,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 32,
+    "frame": 40,
     "boards": null,
-    "att_body_def_board": 0.774,
-    "att_board_def_body": 0.8935,
-    "point_a_to_def_board": null,
+    "att_body_def_board": 0.5906,
+    "att_board_def_body": 0.6235,
+    "point_a_to_def_board": 0.0451,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 33,
+    "frame": 41,
+    "boards": null,
+    "att_body_def_board": 0.6139,
+    "att_board_def_body": 0.6745,
+    "point_a_to_def_board": 0.1297,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 42,
+    "boards": null,
+    "att_body_def_board": 0.6519,
+    "att_board_def_body": 0.7336,
+    "point_a_to_def_board": 0.2275,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 43,
+    "boards": null,
+    "att_body_def_board": 0.6908,
+    "att_board_def_body": 0.7719,
+    "point_a_to_def_board": 0.2776,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 44,
+    "boards": null,
+    "att_body_def_board": 0.7215,
+    "att_board_def_body": 0.8252,
+    "point_a_to_def_board": 0.3191,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 45,
+    "boards": null,
+    "att_body_def_board": 0.7148,
+    "att_board_def_body": 0.8245,
+    "point_a_to_def_board": 0.3416,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 46,
+    "boards": null,
+    "att_body_def_board": 0.6991,
+    "att_board_def_body": 0.7913,
+    "point_a_to_def_board": 0.3207,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 47,
     "boards": null,
     "att_body_def_board": 1.0441,
     "att_board_def_body": 0.7978,
@@ -400,7 +526,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 34,
+    "frame": 48,
     "boards": null,
     "att_body_def_board": 1.0053,
     "att_board_def_body": 0.6227,
@@ -409,7 +535,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 35,
+    "frame": 49,
     "boards": null,
     "att_body_def_board": 0.9386,
     "att_board_def_body": 0.4802,
@@ -418,7 +544,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 36,
+    "frame": 50,
     "boards": null,
     "att_body_def_board": 0.8577,
     "att_board_def_body": 0.4485,
@@ -427,7 +553,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 37,
+    "frame": 51,
     "boards": null,
     "att_body_def_board": 0.8216,
     "att_board_def_body": null,
@@ -436,7 +562,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 38,
+    "frame": 52,
     "boards": null,
     "att_body_def_board": 0.77,
     "att_board_def_body": null,
@@ -445,7 +571,7 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 39,
+    "frame": 53,
     "boards": null,
     "att_body_def_board": 0.7097,
     "att_board_def_body": null,
@@ -454,169 +580,259 @@
     "tip_d_in_att_board": -0.0
    },
    {
-    "frame": 40,
-    "boards": null,
-    "att_body_def_board": 0.7275,
-    "att_board_def_body": 0.3732,
-    "point_a_to_def_board": 0.2868,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 41,
-    "boards": null,
-    "att_body_def_board": 0.669,
-    "att_board_def_body": null,
-    "point_a_to_def_board": 0.2378,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 42,
-    "boards": null,
-    "att_body_def_board": 0.6711,
-    "att_board_def_body": 0.5449,
-    "point_a_to_def_board": 0.2418,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 43,
-    "boards": null,
-    "att_body_def_board": 0.6636,
-    "att_board_def_body": 0.6068,
-    "point_a_to_def_board": 0.2699,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 44,
-    "boards": null,
-    "att_body_def_board": 0.6954,
-    "att_board_def_body": 0.6801,
-    "point_a_to_def_board": 0.3067,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 45,
-    "boards": null,
-    "att_body_def_board": 0.7435,
-    "att_board_def_body": 0.7528,
-    "point_a_to_def_board": 0.3704,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 46,
-    "boards": null,
-    "att_body_def_board": 0.8087,
-    "att_board_def_body": 0.8011,
-    "point_a_to_def_board": 0.4375,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 47,
-    "boards": null,
-    "att_body_def_board": 0.8437,
-    "att_board_def_body": 0.8621,
-    "point_a_to_def_board": 0.4714,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 48,
-    "boards": null,
-    "att_body_def_board": 0.8683,
-    "att_board_def_body": 0.8697,
-    "point_a_to_def_board": 0.4842,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 49,
-    "boards": null,
-    "att_body_def_board": 0.8827,
-    "att_board_def_body": 0.8784,
-    "point_a_to_def_board": null,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 50,
-    "boards": null,
-    "att_body_def_board": 0.905,
-    "att_board_def_body": 0.8789,
-    "point_a_to_def_board": null,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 51,
-    "boards": null,
-    "att_body_def_board": 0.9152,
-    "att_board_def_body": 0.879,
-    "point_a_to_def_board": null,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 52,
-    "boards": null,
-    "att_body_def_board": 0.897,
-    "att_board_def_body": 0.8943,
-    "point_a_to_def_board": null,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
-    "frame": 53,
-    "boards": null,
-    "att_body_def_board": 0.8961,
-    "att_board_def_body": 0.8935,
-    "point_a_to_def_board": null,
-    "tip_a_in_def_board": -0.0,
-    "tip_d_in_att_board": -0.0
-   },
-   {
     "frame": 54,
     "boards": null,
-    "att_body_def_board": 0.8961,
-    "att_board_def_body": 0.8935,
-    "point_a_to_def_board": null,
+    "att_body_def_board": 0.7265,
+    "att_board_def_body": 0.3725,
+    "point_a_to_def_board": 0.2834,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
     "frame": 55,
     "boards": null,
-    "att_body_def_board": 0.8961,
-    "att_board_def_body": 0.8935,
-    "point_a_to_def_board": null,
+    "att_body_def_board": 0.7182,
+    "att_board_def_body": null,
+    "point_a_to_def_board": 0.2797,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
     "frame": 56,
     "boards": null,
-    "att_body_def_board": 0.8961,
-    "att_board_def_body": 0.8935,
-    "point_a_to_def_board": null,
+    "att_body_def_board": 0.6615,
+    "att_board_def_body": null,
+    "point_a_to_def_board": 0.2677,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
     "frame": 57,
     "boards": null,
-    "att_body_def_board": 0.8961,
-    "att_board_def_body": 0.8935,
-    "point_a_to_def_board": null,
+    "att_body_def_board": 0.6594,
+    "att_board_def_body": null,
+    "point_a_to_def_board": 0.2073,
     "tip_a_in_def_board": -0.0,
     "tip_d_in_att_board": -0.0
    },
    {
     "frame": 58,
+    "boards": null,
+    "att_body_def_board": 0.6607,
+    "att_board_def_body": 0.508,
+    "point_a_to_def_board": 0.198,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 59,
+    "boards": null,
+    "att_body_def_board": 0.6256,
+    "att_board_def_body": null,
+    "point_a_to_def_board": 0.2039,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 60,
+    "boards": null,
+    "att_body_def_board": 0.6358,
+    "att_board_def_body": 0.6535,
+    "point_a_to_def_board": 0.218,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 61,
+    "boards": null,
+    "att_body_def_board": 0.6513,
+    "att_board_def_body": 0.6492,
+    "point_a_to_def_board": 0.2387,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 62,
+    "boards": null,
+    "att_body_def_board": 0.6668,
+    "att_board_def_body": 0.6715,
+    "point_a_to_def_board": 0.2546,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 63,
+    "boards": null,
+    "att_body_def_board": 0.6821,
+    "att_board_def_body": 0.7167,
+    "point_a_to_def_board": 0.2675,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 64,
+    "boards": null,
+    "att_body_def_board": 0.6978,
+    "att_board_def_body": 0.7301,
+    "point_a_to_def_board": 0.2616,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 65,
+    "boards": null,
+    "att_body_def_board": 0.7262,
+    "att_board_def_body": 0.7647,
+    "point_a_to_def_board": 0.2726,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 66,
+    "boards": null,
+    "att_body_def_board": 0.7231,
+    "att_board_def_body": 0.7814,
+    "point_a_to_def_board": 0.2837,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 67,
+    "boards": null,
+    "att_body_def_board": 0.738,
+    "att_board_def_body": 0.7871,
+    "point_a_to_def_board": 0.3331,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 68,
+    "boards": null,
+    "att_body_def_board": 0.7532,
+    "att_board_def_body": 0.8003,
+    "point_a_to_def_board": 0.3485,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 69,
+    "boards": null,
+    "att_body_def_board": 0.7668,
+    "att_board_def_body": 0.8146,
+    "point_a_to_def_board": 0.3611,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 70,
+    "boards": null,
+    "att_body_def_board": 0.781,
+    "att_board_def_body": 0.8285,
+    "point_a_to_def_board": 0.3729,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 71,
+    "boards": null,
+    "att_body_def_board": 0.7942,
+    "att_board_def_body": 0.8405,
+    "point_a_to_def_board": 0.3825,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 72,
+    "boards": null,
+    "att_body_def_board": 0.8239,
+    "att_board_def_body": 0.8496,
+    "point_a_to_def_board": 0.3889,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 73,
+    "boards": null,
+    "att_body_def_board": 0.8341,
+    "att_board_def_body": 0.858,
+    "point_a_to_def_board": 0.3945,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 74,
+    "boards": null,
+    "att_body_def_board": 0.8434,
+    "att_board_def_body": 0.8651,
+    "point_a_to_def_board": 0.4065,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 75,
+    "boards": null,
+    "att_body_def_board": 0.8499,
+    "att_board_def_body": 0.8706,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 76,
+    "boards": null,
+    "att_body_def_board": 0.8568,
+    "att_board_def_body": 0.875,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 77,
+    "boards": null,
+    "att_body_def_board": 0.8628,
+    "att_board_def_body": 0.8801,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 78,
+    "boards": null,
+    "att_body_def_board": 0.8793,
+    "att_board_def_body": 0.8868,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 79,
+    "boards": null,
+    "att_body_def_board": 0.8834,
+    "att_board_def_body": 0.8889,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 80,
+    "boards": null,
+    "att_body_def_board": 0.886,
+    "att_board_def_body": 0.8906,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 81,
+    "boards": null,
+    "att_body_def_board": 0.8947,
+    "att_board_def_body": 0.892,
+    "point_a_to_def_board": null,
+    "tip_a_in_def_board": -0.0,
+    "tip_d_in_att_board": -0.0
+   },
+   {
+    "frame": 82,
     "boards": null,
     "att_body_def_board": 0.8961,
     "att_board_def_body": 0.8935,

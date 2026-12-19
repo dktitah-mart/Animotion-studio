@@ -11,7 +11,7 @@
  "defender": [
   {
    "clip": "male/hit_shield_light",
-   "start_frame": 12
+   "start_frame": 26
   }
  ],
  "victim_offset_m": [
@@ -21,9 +21,9 @@
  "victim_yaw_deg": 180.0,
  "sync_distance_m": 2.2195,
  "contact_frames": {
-  "attacker_point_on_board": 16
+  "attacker_point_on_board": 30
  },
- "frames": 36,
+ "frames": 61,
  "space": "glTF body space of the attacker at his first clip's first frame: +X his left, +Z forward",
  "notes": [
   "Frames are on one clock from the attacker's first clip's frame 0. Each man plays his clips from start_frame and holds reen_guard_k between them.",

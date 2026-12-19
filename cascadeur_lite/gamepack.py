@@ -814,12 +814,15 @@ EXTRAS_KEYS = ("seconds", "once", "move", "release", "label", "fps", "base_pose"
 
 # --------------------------------------------------------------------------- the acceptance check
 ACCEPT = {"lint_max": 15, "floor_tol": 0.001, "prop_depth": 0.015, "seam": 0.001, "death_s": 3.0,
-          "strike_s": (0.95, 1.2), "release": (0.5, 0.6), "on_screen_s": 1.15, "limit_tol": 1.0, "pop_deg": 30.0,
+          # 0.56 (their 0.53b): strikes ~2 s, contact ~1 s (the game plays them at native speed and takes
+          # contact from the clip, clamped to 0.3-1.6 s); the 0.44 on-screen squeeze rule is gone
+          "strike_s": (1.8, 2.2), "release": (0.45, 0.55), "contact_s": (0.3, 1.6), "on_screen_s": None,
+          "limit_tol": 1.0, "pop_deg": 30.0,
           "pop_deg_body": 45.0, "float_tol": 0.02,
           "blade_board_gap": 0.01, "blade_over_board": 0.0}   # 0.45: gladius vs scutum (m)
 # wrists/forearms (where pops show on a held prop) vs the rest
-CHECK_VERSION = 4   # 0.53: props in the skin by mesh edges crossing skin triangles; 0.54: sockets at rest;
-                    # 0.55: head yaw gate at the ends
+CHECK_VERSION = 5   # 0.53: props in the skin by mesh edges crossing skin triangles; 0.54: sockets at rest;
+                    # 0.55: head yaw gate at the ends; 0.56: strikes ~2 s, contact 0.3-1.6 s
 
 
 def _foot_mask(body):
@@ -1388,6 +1391,13 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
         if rel is None or not A["release"][0] <= rel <= A["release"][1]:
             fails.append(f"contact at {rel}, expected {A['release'][0]}-{A['release'][1]} of the clip")
         if rel is not None:
+            ev_c = ((clip.extras or {}).get("events") or {}).get("contact")
+            rep["contact_s"] = round(float(ev_c["time_s"]) if isinstance(ev_c, dict) and "time_s" in ev_c
+                                     else rel * clip.seconds, 3)
+            lo_c, hi_c = A["contact_s"]
+            if not lo_c - 1e-6 <= rep["contact_s"] <= hi_c + 1e-6:
+                fails.append(f"contact at {rep['contact_s']:.2f} s, the game clamps it to {lo_c}-{hi_c} s")
+        if rel is not None and A.get("on_screen_s"):
             rep["on_screen_s"] = round(on_screen_s(clip.seconds, rel), 3)
             if rep["on_screen_s"] > A["on_screen_s"]:
                 fails.append(f"plays {rep['on_screen_s']:.2f} s on screen (frames 3..contact in 0.5 s), limit {A['on_screen_s']} s")

@@ -1,0 +1,2872 @@
+{
+ "spec": "053 / 0.53b: strikes ~2 s, contact ~1 s",
+ "clips": [
+  {
+   "clip": "archer/slash",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.56 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.63 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    10,
+    10
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 11.0,
+     "world": 0.4,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 11.0,
+     "world": 0.4,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "archer/thrust",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.56 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.63 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    10,
+    10
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 11.0,
+     "world": 0.4,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 11.0,
+     "world": 0.4,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "gaul/cut_fore",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     5
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 5,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.68 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.64 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    10,
+    10
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 6.4,
+     "world": 0.2,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 6.4,
+     "world": 0.2,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "gaul/cut_over",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     5
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 5,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.66 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.61 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    12,
+    12
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 6.4,
+     "world": 0.2,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 6.4,
+     "world": 0.2,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "gaul/shield_bash",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     4
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 4,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.66 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.61 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    9,
+    9
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 6.4,
+     "world": 0.2,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 6.4,
+     "world": 0.2,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "hoplite/shield_push",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.73 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    9,
+    9
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 21.2,
+     "world": 0.7,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 21.2,
+     "world": 0.7,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "hoplite/thrust_over",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     5
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 5,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.71 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)",
+    "spear crosses the skin (4 frames, about 12 mm deep, Head_d)"
+   ],
+   "lint_warnings": [
+    8,
+    8
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 21.2,
+     "world": 0.7,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 21.2,
+     "world": 0.7,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "hoplite/thrust_under",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.71 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    10,
+    10
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 21.2,
+     "world": 0.7,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 21.2,
+     "world": 0.7,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "iberian/chop",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     5
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 5,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.62 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    9,
+    9
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 13.1,
+     "world": 0.5,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 13.1,
+     "world": 0.5,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "iberian/shield_bash",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     4
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 4,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.61 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    9,
+    9
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 13.1,
+     "world": 0.5,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 13.1,
+     "world": 0.5,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "iberian/thrust",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     6
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 6,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.63 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    10,
+    10
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 13.1,
+     "world": 0.5,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 13.1,
+     "world": 0.5,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "libyan/shield_push",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.73 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)",
+    "aspis crosses the skin (17 frames, about 29 mm deep, Head_d)"
+   ],
+   "lint_warnings": [
+    9,
+    9
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 13.0,
+     "world": 0.4,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 13.0,
+     "world": 0.4,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "libyan/thrust_a",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     6
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 6,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.71 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)",
+    "spear crosses the skin (6 frames, about 13 mm deep, Spine1)",
+    "aspis crosses the skin (17 frames, about 9 mm deep, Head_d)"
+   ],
+   "lint_warnings": [
+    13,
+    13
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 13.0,
+     "world": 0.4,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 13.0,
+     "world": 0.4,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "libyan/thrust_b",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     6
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 6,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.71 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)",
+    "aspis crosses the skin (13 frames, about 9 mm deep, Head_d)"
+   ],
+   "lint_warnings": [
+    8,
+    8
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 13.0,
+     "world": 0.4,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 13.0,
+     "world": 0.4,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "slinger/slash",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.59 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.67 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    11,
+    11
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 8.8,
+     "world": 0.3,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 8.8,
+     "world": 0.3,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "slinger/thrust",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.59 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.67 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    11,
+    11
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 8.8,
+     "world": 0.3,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 8.8,
+     "world": 0.3,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "thrust",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.55,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.70 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.64 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    10,
+    10
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "thrust_b",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.70 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    13,
+    13
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "thrust_c",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.70 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    14,
+    14
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "slash",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.55,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.72 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    9,
+    9
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "slash_short_a",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.72 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    14,
+    15
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "slash_short_b",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.72 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.55 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    13,
+    13
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "stab_close",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     7
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 7,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.73 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    6,
+    6
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "thrust_parried",
+   "seconds": [
+    1.0,
+    2.0
+   ],
+   "contact_s": [
+    0.5333,
+    1.0
+   ],
+   "release": [
+    0.5333,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     22,
+     8
+    ],
+    [
+     23,
+     9
+    ],
+    [
+     24,
+     10
+    ],
+    [
+     25,
+     11
+    ],
+    [
+     26,
+     12
+    ],
+    [
+     27,
+     13
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     15
+    ],
+    [
+     30,
+     16
+    ],
+    [
+     31,
+     17
+    ],
+    [
+     32,
+     18
+    ],
+    [
+     33,
+     19
+    ],
+    [
+     60,
+     30
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.70 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    14,
+    14
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "bash",
+   "seconds": [
+    1.1667,
+    2.0
+   ],
+   "contact_s": [
+    0.6,
+    1.0
+   ],
+   "release": [
+    0.5143,
+    0.5
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     15,
+     9
+    ],
+    [
+     25,
+     13
+    ],
+    [
+     26,
+     14
+    ],
+    [
+     27,
+     15
+    ],
+    [
+     28,
+     16
+    ],
+    [
+     29,
+     17
+    ],
+    [
+     30,
+     18
+    ],
+    [
+     31,
+     19
+    ],
+    [
+     32,
+     20
+    ],
+    [
+     33,
+     21
+    ],
+    [
+     60,
+     35
+    ]
+   ],
+   "cocked": 9,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.70 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    10,
+    10
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "thrust_b_tired50",
+   "seconds": [
+    1.1333,
+    2.3333
+   ],
+   "contact_s": [
+    0.5667,
+    1.0667
+   ],
+   "release": [
+    0.5,
+    0.4571
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     16,
+     8
+    ],
+    [
+     27,
+     12
+    ],
+    [
+     28,
+     13
+    ],
+    [
+     29,
+     14
+    ],
+    [
+     30,
+     15
+    ],
+    [
+     31,
+     16
+    ],
+    [
+     32,
+     17
+    ],
+    [
+     33,
+     18
+    ],
+    [
+     34,
+     19
+    ],
+    [
+     35,
+     20
+    ],
+    [
+     70,
+     34
+    ]
+   ],
+   "cocked": 8,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.70 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    15,
+    15
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "thrust_b_tired100",
+   "seconds": [
+    1.3,
+    2.6
+   ],
+   "contact_s": [
+    0.6,
+    1.1
+   ],
+   "release": [
+    0.4615,
+    0.4231
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     16,
+     9
+    ],
+    [
+     28,
+     13
+    ],
+    [
+     29,
+     14
+    ],
+    [
+     30,
+     15
+    ],
+    [
+     31,
+     16
+    ],
+    [
+     32,
+     17
+    ],
+    [
+     33,
+     18
+    ],
+    [
+     34,
+     19
+    ],
+    [
+     35,
+     20
+    ],
+    [
+     36,
+     21
+    ],
+    [
+     78,
+     39
+    ]
+   ],
+   "cocked": 9,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.70 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    14,
+    15
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 4.7,
+     "world": 4.5,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 4.7,
+     "world": 4.5,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "bash_tired50",
+   "seconds": [
+    1.3333,
+    2.3333
+   ],
+   "contact_s": [
+    0.6333,
+    1.0667
+   ],
+   "release": [
+    0.475,
+    0.4571
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     16,
+     10
+    ],
+    [
+     27,
+     14
+    ],
+    [
+     28,
+     15
+    ],
+    [
+     29,
+     16
+    ],
+    [
+     30,
+     17
+    ],
+    [
+     31,
+     18
+    ],
+    [
+     32,
+     19
+    ],
+    [
+     33,
+     20
+    ],
+    [
+     34,
+     21
+    ],
+    [
+     35,
+     22
+    ],
+    [
+     70,
+     40
+    ]
+   ],
+   "cocked": 10,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.70 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    13,
+    13
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "bash_tired100",
+   "seconds": [
+    1.5,
+    2.6
+   ],
+   "contact_s": [
+    0.6667,
+    1.1
+   ],
+   "release": [
+    0.4444,
+    0.4231
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     16,
+     10
+    ],
+    [
+     28,
+     15
+    ],
+    [
+     29,
+     16
+    ],
+    [
+     30,
+     17
+    ],
+    [
+     31,
+     18
+    ],
+    [
+     32,
+     19
+    ],
+    [
+     33,
+     20
+    ],
+    [
+     34,
+     21
+    ],
+    [
+     35,
+     22
+    ],
+    [
+     36,
+     23
+    ],
+    [
+     78,
+     45
+    ]
+   ],
+   "cocked": 10,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.70 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    13,
+    13
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 4.7,
+     "world": 4.5,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 4.7,
+     "world": 4.5,
+     "gated": true
+    }
+   },
+   "ok": true
+  },
+  {
+   "clip": "parry_counter",
+   "seconds": [
+    1.4333,
+    2.0
+   ],
+   "contact_s": [
+    0.9667,
+    0.9667
+   ],
+   "release": [
+    null,
+    null
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     3,
+     3
+    ],
+    [
+     4,
+     4
+    ],
+    [
+     5,
+     5
+    ],
+    [
+     6,
+     6
+    ],
+    [
+     7,
+     7
+    ],
+    [
+     8,
+     8
+    ],
+    [
+     9,
+     9
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     11,
+     11
+    ],
+    [
+     12,
+     12
+    ],
+    [
+     13,
+     13
+    ],
+    [
+     14,
+     14
+    ],
+    [
+     15,
+     15
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     17,
+     17
+    ],
+    [
+     18,
+     18
+    ],
+    [
+     19,
+     19
+    ],
+    [
+     20,
+     20
+    ],
+    [
+     21,
+     21
+    ],
+    [
+     22,
+     22
+    ],
+    [
+     23,
+     23
+    ],
+    [
+     24,
+     24
+    ],
+    [
+     25,
+     25
+    ],
+    [
+     26,
+     26
+    ],
+    [
+     27,
+     27
+    ],
+    [
+     28,
+     28
+    ],
+    [
+     29,
+     29
+    ],
+    [
+     30,
+     30
+    ],
+    [
+     31,
+     31
+    ],
+    [
+     60,
+     43
+    ]
+   ],
+   "cocked": null,
+   "timing_fails": [],
+   "new_fails_vs_055": [],
+   "old_fails": [
+    "reaches 0.70 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+    "reaches 0.54 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+   ],
+   "lint_warnings": [
+    14,
+    14
+   ],
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    }
+   },
+   "ok": true
+  }
+ ],
+ "exchanges": {
+  "thrust_board": {
+   "ok": true,
+   "fails": [],
+   "offset_m": [
+    0.3587,
+    2.1904
+   ],
+   "worst": {
+    "tip_a_in_def_board": [
+     0,
+     -0.0
+    ],
+    "tip_d_in_att_board": [
+     0,
+     -0.0
+    ],
+    "boards": [
+     30,
+     0.5542
+    ],
+    "att_body_def_board": [
+     30,
+     0.538
+    ],
+    "att_board_def_body": [
+     38,
+     0.7714
+    ]
+   },
+   "at_contacts": {
+    "attacker_point_on_board": {
+     "boards": 0.5542,
+     "att_body_def_board": 0.538,
+     "att_board_def_body": 0.7752,
+     "point_a_to_def_board": 0.0,
+     "tip_a_in_def_board": -0.0,
+     "tip_d_in_att_board": -0.0
+    }
+   },
+   "point_to_board_m": 0.0
+  },
+  "parry_counter": {
+   "ok": true,
+   "fails": [],
+   "offset_m": [
+    -0.358,
+    1.6435
+   ],
+   "worst": {
+    "tip_a_in_def_board": [
+     0,
+     -0.0
+    ],
+    "tip_d_in_att_board": [
+     0,
+     -0.0
+    ],
+    "boards": [
+     null,
+     null
+    ],
+    "att_body_def_board": [
+     28,
+     0.2774
+    ],
+    "att_board_def_body": [
+     54,
+     0.3725
+    ],
+    "parry_bite": [
+     27,
+     -0.0327
+    ]
+   },
+   "at_contacts": {
+    "rim_on_blade": {
+     "boards": null,
+     "att_body_def_board": 0.2774,
+     "att_board_def_body": 0.8716,
+     "point_a_to_def_board": -0.3636,
+     "tip_a_in_def_board": null,
+     "tip_d_in_att_board": -0.0
+    },
+    "counter": {
+     "boards": null,
+     "att_body_def_board": 0.8216,
+     "att_board_def_body": null,
+     "point_a_to_def_board": 0.1379,
+     "tip_a_in_def_board": -0.0,
+     "tip_d_in_att_board": -0.0
+    }
+   },
+   "counter_depth_m": 0.0372,
+   "rim_to_point_min_m": [
+    28,
+    -0.3636
+   ]
+  }
+ }
+}

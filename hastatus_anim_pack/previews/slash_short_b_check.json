@@ -192,5 +192,130 @@
    13,
    13
   ]
+ },
+ "long_strikes_056": {
+  "check_version": 5,
+  "clip": "slash_short_b",
+  "seconds": [
+   1.0,
+   2.0
+  ],
+  "contact_s": [
+   0.5333,
+   1.0
+  ],
+  "release": [
+   0.5333,
+   0.5
+  ],
+  "keys": [
+   [
+    0,
+    0
+   ],
+   [
+    15,
+    8
+   ],
+   [
+    25,
+    11
+   ],
+   [
+    26,
+    12
+   ],
+   [
+    27,
+    13
+   ],
+   [
+    28,
+    14
+   ],
+   [
+    29,
+    15
+   ],
+   [
+    30,
+    16
+   ],
+   [
+    31,
+    17
+   ],
+   [
+    32,
+    18
+   ],
+   [
+    33,
+    19
+   ],
+   [
+    60,
+    30
+   ]
+  ],
+  "cocked": 8,
+  "timing_fails": [],
+  "new_fails_vs_055": [],
+  "old_fails": [
+   "reaches 0.72 m to his left of the file line (neighbour at 0.9 m, limit 0.48)",
+   "reaches 0.55 m to his right of the file line (neighbour at 0.9 m, limit 0.48)"
+  ],
+  "lint_warnings": [
+   13,
+   13
+  ],
+  "head_yaw_deg": {
+   "start": {
+    "vs_chest": 3.0,
+    "world": 2.8,
+    "gated": true
+   },
+   "end": {
+    "vs_chest": 3.0,
+    "world": 2.8,
+    "gated": true
+   }
+  },
+  "ok": true,
+  "strike_check": {
+   "ok": true,
+   "fails": [],
+   "contact_s": 1.0,
+   "lateral_m": {
+    "left": 0.722,
+    "right": 0.55,
+    "left_limit": 0.733,
+    "right_limit": 0.572
+   },
+   "base_pose": {
+    "start_pose": "reen_guard_k",
+    "start_seam_mm": 0.0,
+    "end_pose": "reen_guard_k",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": 3.0,
+     "world": 2.8,
+     "gated": true
+    }
+   },
+   "lint_proxy": {
+    "bones": 9,
+    "warnings": 13,
+    "bone_frames": 207
+   }
+  }
  }
 }

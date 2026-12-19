@@ -9,13 +9,13 @@
   },
   {
    "clip": "male/hit_torso_light",
-   "start_frame": 33
+   "start_frame": 47
   }
  ],
  "defender": [
   {
    "clip": "male/parry_counter",
-   "start_frame": 8
+   "start_frame": 22
   }
  ],
  "victim_offset_m": [
@@ -25,10 +25,10 @@
  "victim_yaw_deg": 180.0,
  "sync_distance_m": 1.682,
  "contact_frames": {
-  "rim_on_blade": 14,
-  "counter": 37
+  "rim_on_blade": 28,
+  "counter": 51
  },
- "frames": 59,
+ "frames": 83,
  "space": "glTF body space of the attacker at his first clip's first frame: +X his left, +Z forward",
  "notes": [
   "Frames are on one clock from the attacker's first clip's frame 0. Each man plays his clips from start_frame and holds reen_guard_k between them.",
