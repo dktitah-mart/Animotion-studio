@@ -35,7 +35,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 PACK = os.path.dirname(HERE)
 sys.path.insert(0, os.path.dirname(PACK))
-from cascadeur_lite import gamepack as gp, poses  # noqa: E402
+from cascadeur_lite import gamepack as gp, poses, fallfix  # noqa: E402
 
 BODY_GLB = os.path.join(PACK, "game_body", "body.glb")
 SCUTUM_GLB = os.path.join(PACK, "props", "prop_02_LOD0.glb")
@@ -337,6 +337,18 @@ def foot_speed(frames):
     return float(np.median(v[v > 0.2])) if (v > 0.2).any() else 0.0
 
 
+MARCH_ARM_OUT = {"walk": 13.0, "run": 14.0}
+MARCH_BACK = {"walk": 0.5, "run": 0.5}       # share of the backswing taken off
+_FOOT_MASK = {s: np.isin(np.array([str(x) for x in B.dominant]),
+                         sorted(B.descendants(f"{n}Foot"))) for s, n in (("L", "Left"), ("R", "Right"))}
+
+
+def sole_lows(L):
+    """Lowest skin point of each foot (metres), by side."""
+    g = G(L)
+    return {s: float(B.skin(g, m)[:, 1].min()) for s, m in _FOOT_MASK.items()}
+
+
 def march_frames(kind, pila):
     src, clip = _clip_locals(WALK_GLB if kind == "walk" else RUN_GLB)
     carry = BASES["pila_carry" if pila else "march_carry"]
@@ -363,34 +375,138 @@ def march_frames(kind, pila):
             flex(L, "R", (6.0 if kind == "walk" else 25.0) + 0.5 * a * max(0.0, sw))
         if pila:
             rotw(L, "RightArm", Z, -4.0 if kind == "walk" else -12.0)   # the shafts ride out from the thigh and the sheath
+        else:
+            # 0.58 (spec 053 item 2): the empty right fist swung through the hip, the thigh and the
+            # sheathed gladius (forearm skin across them); the arm hangs out from the body a little
+            # and swings back only half as far as forward (the backswing went through the sheath)
+            rotw(L, "RightArm", Z, -MARCH_ARM_OUT[kind])
+            if sw < 0:
+                rotw(L, "RightArm", X, -MARCH_BACK[kind] * a * sw)
         rotw(L, "LeftArm", X, 0.25 * a * sw)            # the scutum swings a little against it
         if kind == "run":
             rotw(L, "LeftArm", Z, 6.0)                  # and rides out from the thigh
+        # 0.58 (spec 053 item 2): the walk source's chest (Spine1, Spine2) leaned and turned past
+        # joint_limits.gd: held inside the table
+        for sb in ("Spine1", "Spine2"):
+            i = B.names[sb]
+            L[i][1] = LIM.clamp(sb, L[i][1], margin=0.5)
+        # the run's heel strike had the toes up to 66 deg off the shin, 46 past the table: each ankle
+        # is held inside it (the heel-to-toe roll stays, smaller); the toes come down with it, so a
+        # foot whose sole would go lower than before is lifted back to its old low point by the leg IK
+        low0 = sole_lows(L)
+        for fb in ("LeftFoot", "RightFoot"):
+            i = B.names[fb]
+            L[i][1] = LIM.clamp(fb, L[i][1], margin=1.0)
+        low1 = sole_lows(L)
+        if any(low1[s] < low0[s] - 1e-4 for s in "LR"):
+            g = G(L)
+            T = {}
+            for s, fb in (("L", "LeftFoot"), ("R", "RightFoot")):
+                T[s] = g[B.names[fb]].copy()
+                T[s][1, 3] += max(0.0, low0[s] - low1[s])
+            plant_feet(L, T)
+        poses.hinge_legs(B, LIM, L)            # knees as hinges (the walk's right knee ran 30 deg over)
         out.append(L)
     out[-1] = copy_loc(out[0])
+    out = arm_clear(out, pila)
     return out, clip, foot_speed(src)
 
 
+# 0.58 (spec 053 item 2): where the swinging right forearm still brushed the sheath, the hilt or the
+# thigh (with pila: or the shafts touched the body), the arm is turned out from the body by the least angle that clears it, in those frames only,
+# eased in and out over the frames around them (the swing itself and its timing stay as they are)
+_ARM_SETS = None
+
+
+def _arm_sets():
+    global _ARM_SETS
+    if _ARM_SETS is None:
+        fore = B.descendants("RightForeArm") | B.descendants("RightForeArm_d")
+        near = B.descendants("RightArm") | B.descendants("RightShoulder")
+        dom = np.array([str(x) for x in B.dominant])
+        arm = np.isin(dom, sorted(fore))
+        keep = ~np.isin(dom, sorted(near))
+        idx = np.flatnonzero(arm)
+        remap = -np.ones(len(dom), int)
+        remap[idx] = np.arange(len(idx))
+        edges = remap[gp.mesh_edges(B.tris[arm[B.tris].all(1)])]
+        _ARM_SETS = (idx, edges, keep[B.tris].all(1))
+    return _ARM_SETS
+
+
+def arm_hits(L):
+    """Right forearm/hand skin edges crossing the rest of the body (count)."""
+    idx, edges, kt = _arm_sets()
+    V, N = B.skin(G(L), normals=True)
+    return gp.prop_cross_depth(V, N, B.tris, kt, V[idx], edges)[2]
+
+
+def arm_clear(frames, pila=False, step=3.0, most=36.0, ease=4):
+    n = len(frames) - 1                       # the loop: the last frame is the first
+    extra = np.zeros(n)
+
+    def hit(L):                               # with pila: the shafts in the fist must stay off the body too
+        return arm_hits(L) or (pila and pila_pen(G(L))[0] > 0.0)
+
+    def turned(L, e):
+        L = copy_loc(L)
+        rotw(L, "RightArm", Z, -e)
+        return L
+    for k in range(n):
+        e = 0.0
+        while e < most and hit(turned(frames[k], e)):
+            e += step
+        extra[k] = e
+    for _ in range(4):
+        sm = np.zeros(n)
+        for k in range(n):
+            for d in range(-ease, ease + 1):
+                w = math.cos(0.5 * math.pi * abs(d) / (ease + 1)) ** 2
+                sm[k] = max(sm[k], w * extra[(k + d) % n])
+        out = [turned(frames[k], sm[k]) for k in range(n)]
+        bad = [k for k in range(n) if hit(out[k])]
+        if not bad:
+            break
+        for k in bad:
+            extra[k] = min(most, max(extra[k], sm[k]) + step)
+    out.append(copy_loc(out[0]))
+    ARM_CLEAR_LOG.append([round(float(x), 1) for x in sm])
+    return out
+
+
+ARM_CLEAR_LOG = []
+
+
 # --------------------------------------------------------------------------- checks
+_PILA_SKIP = None
+
+
+def pila_pen(g):
+    """How far (m) the pilum shafts in the right fist go into the skin (negative: clearance), and where."""
+    global _PILA_SKIP
+    if _PILA_SKIP is None:
+        _PILA_SKIP = np.isin(B.dominant, sorted(B.descendants("RightHand_d") | B.descendants("RightHand")))
+    skip = _PILA_SKIP
+    V = B.skin(g)[~skip]
+    Rh = gp._ortho(g[B.names["RightHand"]][:3, :3])
+    d = Rh @ X
+    grip = g[B.names["RightHand"]][:3, 3] + 0.04 * (Rh @ Y)
+    butt, point = grip - PILUM_GRIP * d, grip + (PILUM_LEN - PILUM_GRIP) * d
+    ab = point - butt
+    tt = np.clip((V - butt) @ ab / (ab @ ab), 0, 1)
+    dist = np.linalg.norm(V - (butt + tt[:, None] * ab), axis=1)
+    j = int(np.argmin(dist))
+    return PILUM_R - float(dist[j]), str(B.dominant[~skip][j]), float(min(butt[1], point[1]))
+
+
 def pila_check(glb):
     c = gp.Clip(glb, B)
-    skip = np.isin(B.dominant, sorted(B.descendants("RightHand_d") | B.descendants("RightHand")))
     worst_pen, butt_min, where = -1.0, 9.0, None
     for k in range(c.n_frames):
-        g = B.globals(c, k / FPS)
-        V = B.skin(g)[~skip]
-        Rh = gp._ortho(g[B.names["RightHand"]][:3, :3])
-        d = Rh @ X
-        grip = g[B.names["RightHand"]][:3, 3] + 0.04 * (Rh @ Y)
-        butt, point = grip - PILUM_GRIP * d, grip + (PILUM_LEN - PILUM_GRIP) * d
-        butt_min = min(butt_min, float(min(butt[1], point[1])))
-        ab = point - butt
-        tt = np.clip((V - butt) @ ab / (ab @ ab), 0, 1)
-        dist = np.linalg.norm(V - (butt + tt[:, None] * ab), axis=1)
-        j = int(np.argmin(dist))
-        pen = PILUM_R - float(dist[j])
+        pen, at, low = pila_pen(B.globals(c, k / FPS))
+        butt_min = min(butt_min, low)
         if pen > worst_pen:
-            worst_pen, where = pen, str(B.dominant[~skip][j])
+            worst_pen, where = pen, at
     rep = {"pila_in_body_mm": round(1000 * max(0.0, worst_pen), 1), "pila_nearest_bone": where,
            "pila_clearance_mm": round(-1000 * worst_pen, 1), "pila_lowest_end_m": round(butt_min, 3)}
     fails = []
@@ -414,6 +530,10 @@ def finish(name, frames, seconds, kind, move, label, base_pose, pila, extra=None
         ex["base_pose"] = base_pose
     ex.update(extra or {})
     gp.set_meta(out, out, name, seconds, kind != "loop", move=move, label=label, extra=ex)
+    if name.startswith("march_"):
+        # 0.58: the chest is now held inside the joint table, which turned it under the head: the
+        # head pass of 0.55 (head_forward.py) runs here as well, so a rebuild needs no second step
+        fallfix.head_forward_clip(out, B, limits=LIM)
     acc = gp.check_clip(out, BODY_GLB, kind, props={"scutum": SCUTUM_GLB}, step=1)
     if pila:
         pr, pf = pila_check(out)

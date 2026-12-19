@@ -248,7 +248,8 @@ def write(name, frames, kind, label, extra, move=0.0, checker="combat", save_f=N
     if checker == "combat":
         ex = {"state": "combat (3)", "props": {"gladius": "RightHand", "scutum": "LeftHand"}, "frontage_m": C.FRONTAGE}
     else:
-        ex = {"state": "relaxed", "carry": "empty", "props": {"gladius": "sheathed", "scutum": "LeftHand"}}
+        ex = {"state": "relaxed", "carry": "empty",
+              "props": {"gladius": "sheathed", "scutum": "LeftHand", "pila": None}}   # 0.58: keys as march_walk
     ex.update(extra)
     gp.set_meta(out, out, name, seconds, kind == "once", move=move, label=label, extra=ex)
     if save_f is not None:
@@ -294,9 +295,15 @@ def build(name, f):
                                             "release": rel2})[0]
     if name == "march_walk":
         fr, info = tire(frames, f, "walk", carry="relaxed")
+        # 0.58 (spec 053 item 3): the tired arms hang lower and closer, and the right forearm came
+        # back into the thigh: the same per-frame arm clearance as the march (eased, those frames only)
+        fr[-1] = copy_loc(fr[0])
+        fr = R.arm_clear(fr)
+        info["arm_out_deg_max"] = max(R.ARM_CLEAR_LOG[-1])
         v = float(ex0.get("move") or 0.0) * info["stride_scale"] / info["period_scale"]
         return write(tag, fr, "loop", f"March, walk, tired ({f})",
-                     {**common, **info, "base_upper": "march_carry"}, move=round(v, 3), checker="relaxed")[0]
+                     {**common, **info, "base_upper": "march_carry", "source_legs": ex0.get("source_legs")},
+                     move=round(v, 3), checker="relaxed")[0]
     raise SystemExit(f"unknown clip {name}")
 
 

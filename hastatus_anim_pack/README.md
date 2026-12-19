@@ -323,3 +323,10 @@
     python hastatus_anim_pack/scripts/stance_variants.py --units roman,gaul --n 3
 
 Из `guard`, `guard_tired50`, `guard_tired100` (и `<culture>/guard`) пишет `<clip>_v1..vN`: вес вперёд или назад, длина стойки, щит и меч, поворот корпуса, взгляд в сторону посередине, своё дыхание. На первом кадре руки ≤8 см, ноги ≤10 см от стойки, иначе изменения уменьшаются. `extras.variant` хранит, от какой стойки вариант и что в нём изменено. Ливийцы пропущены до 0.59.
+
+## Марш и усталая ходьба (Cascadeur Lite 0.58)
+
+    python hastatus_anim_pack/scripts/build_hastatus_relaxed.py --clips march_walk,march_run,march_walk_pila,march_run_pila
+    python hastatus_anim_pack/scripts/build_hastatus_fatigue.py --clips march_walk --f 0.5,1
+
+Корпус и голеностопы держатся в таблице суставов, колени шарниром, голова вперёд проходом 0.55 прямо в сборке. Правая рука больше не проходит через бедро, ножны и рукоять: она висит чуть в стороне, назад машет вдвое меньше, а `arm_clear` отводит её ещё только в тех кадрах, где предплечье (или древки пилумов) задевает тело, плавно. Усталую ходьбу пересобирать после march_walk.

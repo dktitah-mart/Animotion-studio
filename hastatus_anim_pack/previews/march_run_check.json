@@ -23,14 +23,61 @@
      "pila": null
     },
     "base_upper": "march_carry",
-    "source_legs": "run.glb"
+    "source_legs": "run.glb",
+    "base_pose": null,
+    "events": {},
+    "frontage_m": null
    },
    "rest_sole_m": -0.0175,
    "max_jump_deg": {
-    "LeftLeg": 27.4,
-    "RightLeg": 26.9,
-    "LeftFoot": 26.7,
-    "RightUpLeg": 25.6
+    "LeftLeg": 31.1,
+    "RightLeg": 30.6,
+    "RightUpLeg": 28.6,
+    "LeftUpLeg": 27.0
+   },
+   "max_accel_deg": {
+    "RightLeg": [
+     33.5,
+     9
+    ],
+    "RightFoot": [
+     27.8,
+     6
+    ],
+    "LeftUpLeg": [
+     26.2,
+     15
+    ],
+    "LeftLeg": [
+     24.6,
+     15
+    ]
+   },
+   "accel_pops": {
+    "LeftUpLeg": [
+     26.2,
+     15
+    ],
+    "RightUpLeg": [
+     24.6,
+     13
+    ],
+    "LeftLeg": [
+     24.6,
+     15
+    ],
+    "RightLeg": [
+     33.5,
+     9
+    ],
+    "LeftFoot": [
+     22.9,
+     7
+    ],
+    "RightFoot": [
+     27.8,
+     6
+    ]
    },
    "feet_min_m": -0.0069,
    "floor_m": -0.0175,
@@ -38,61 +85,56 @@
    "joints_over": {
     "RightUpLeg": {
      "frames": 4,
-     "worst_deg": 8.4
+     "worst_deg": 8.9
     },
     "RightFoot": {
-     "frames": 13,
-     "worst_deg": 45.9
+     "frames": 6,
+     "worst_deg": 3.6
     },
     "LeftHand_d": {
      "frames": 20,
      "worst_deg": 1.5
     },
-    "LeftFoot": {
-     "frames": 9,
-     "worst_deg": 43.5
-    },
     "LeftUpLeg": {
      "frames": 2,
-     "worst_deg": 17.6
+     "worst_deg": 16.7
+    },
+    "LeftFoot": {
+     "frames": 3,
+     "worst_deg": 3.4
     }
    },
    "lint_proxy": {
     "bones": 5,
-    "warnings": 8,
-    "bone_frames": 48
+    "warnings": 7,
+    "bone_frames": 35
    },
    "scutum_in_body_mm": 0.0,
    "scutum_in_body_frames": 0,
    "scutum_in_body_where": [],
+   "scutum_in_body_at": [],
+   "scutum_skin_crossings": [],
    "seam_mm": 0.0,
+   "head_yaw_deg": {
+    "start": {
+     "vs_chest": -4.2,
+     "world": -2.4,
+     "gated": true
+    },
+    "end": {
+     "vs_chest": -4.2,
+     "world": -2.4,
+     "gated": true
+    }
+   },
+   "socket_turn_deg": {
+    "Head": 0.0,
+    "LeftForeArm": 0.0,
+    "LeftHand": 0.0,
+    "RightHand": 0.0
+   },
    "fails": [],
    "ok": true
   }
- },
- "head_forward_055": {
-  "spec": "053 head forward (their 0.53)",
-  "check_version": 4,
-  "pass": "steady",
-  "turn_deg": 9.66,
-  "head_yaw_deg": {
-   "start": {
-    "vs_chest": -4.2,
-    "world": -2.4,
-    "gated": true
-   },
-   "end": {
-    "vs_chest": -4.2,
-    "world": -2.4,
-    "gated": true
-   }
-  },
-  "gate": "head yaw vs chest (or vs the world: looks at the enemy / steady in march) <= 8 deg at a loop's or base pose's start/end",
-  "gate_fails": [],
-  "new_fails_vs_0.54": "none (differential check of the 0.54 and 0.55 clip, same arguments)",
-  "lint_warnings_before_after": [
-   8,
-   8
-  ]
  }
 }
