@@ -1,0 +1,32 @@
+{
+ "exchange": "thrust_board",
+ "label": "Thrust stopped by the board",
+ "fps": 30,
+ "attacker": [
+  {
+   "clip": "male/thrust",
+   "start_frame": 0
+  }
+ ],
+ "defender": [
+  {
+   "clip": "male/hit_shield_light",
+   "start_frame": 12
+  }
+ ],
+ "victim_offset_m": [
+  0.3587,
+  2.1904
+ ],
+ "victim_yaw_deg": 180.0,
+ "sync_distance_m": 2.2195,
+ "contact_frames": {
+  "attacker_point_on_board": 16
+ },
+ "frames": 36,
+ "space": "glTF body space of the attacker at his first clip's first frame: +X his left, +Z forward",
+ "notes": [
+  "Frames are on one clock from the attacker's first clip's frame 0. Each man plays his clips from start_frame and holds reen_guard_k between them.",
+  "The defender stands at victim_offset_m facing the attacker (turned victim_yaw_deg)."
+ ]
+}

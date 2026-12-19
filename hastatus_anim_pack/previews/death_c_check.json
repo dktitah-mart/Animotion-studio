@@ -1,0 +1,133 @@
+{
+ "summary": {
+  "clip": "death_c.glb",
+  "seconds": 2.3,
+  "events": {
+   "hit": {
+    "frame": 4,
+    "time_s": 0.1333
+   },
+   "fall": {
+    "frame": 20,
+    "time_s": 0.6667
+   },
+   "ground": {
+    "frame": 36,
+    "time_s": 1.2
+   }
+  },
+  "extras": {
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": null
+   },
+   "events": {
+    "hit": {
+     "frame": 4,
+     "time_s": 0.1333
+    },
+    "fall": {
+     "frame": 20,
+     "time_s": 0.6667
+    },
+    "ground": {
+     "frame": 36,
+     "time_s": 1.2
+    }
+   },
+   "state": "3b combat, death",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   },
+   "frontage_m": 0.9,
+   "hit_place": "helmet",
+   "build": {
+    "floor": "{'lift_mm': [0.0, 0.0, 0.0, 189.7, 179.0, 99.4, 112.6, 110.7, 110.3, 110.3, 110.3, 110.3]}",
+    "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftFoot': 98.6, 'LeftLeg': 95.3, 'RightFoot': 81.5, 'RightLeg': 59.1, 'LeftForeArm_d': 25.7, 'Spine1': 22.5, 'Spine2': 3.1, 'Spine': 1.6, 'RightArm': 0.9, 'RightHand_d': 0.9}, 'right_arm_out': {30: [13.6, 6.0], 31: [17.8, 6.0], 32: [20.1, 6.0], 33: [19.1, 6.0], 34: [14.0, 6.0]}, 'shield_up': {14: [8.5, 0.0, 15.0, 28.3], 15: [22.4, 0.0, 15.0, 14.5], 16: [22.1",
+    "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -3.1, 0.0, -0.6, -1.2, -1.2, -1.2, -1.2, -1.2]}"
+   }
+  },
+  "accept": {
+   "seconds": 2.3,
+   "frames": 70,
+   "name": "male/death_c",
+   "extras": {
+    "seconds": 2.3,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "Death: struck on the helmet, sits down hard, falls back",
+    "fps": 30,
+    "base_pose": {
+     "start": "reen_guard_k",
+     "end": null
+    },
+    "events": {
+     "hit": {
+      "frame": 4,
+      "time_s": 0.1333
+     },
+     "fall": {
+      "frame": 20,
+      "time_s": 0.6667
+     },
+     "ground": {
+      "frame": 36,
+      "time_s": 1.2
+     }
+    },
+    "state": "3b combat, death",
+    "props": {
+     "gladius": "RightHand",
+     "scutum": "LeftHand"
+    },
+    "frontage_m": 0.9,
+    "hit_place": "helmet",
+    "build": {
+     "floor": "{'lift_mm': [0.0, 0.0, 0.0, 189.7, 179.0, 99.4, 112.6, 110.7, 110.3, 110.3, 110.3, 110.3]}",
+     "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftFoot': 98.6, 'LeftLeg': 95.3, 'RightFoot': 81.5, 'RightLeg': 59.1, 'LeftForeArm_d': 25.7, 'Spine1': 22.5, 'Spine2': 3.1, 'Spine': 1.6, 'RightArm': 0.9, 'RightHand_d': 0.9}, 'right_arm_out': {30: [13.6, 6.0], 31: [17.8, 6.0], 32: [20.1, 6.0], 33: [19.1, 6.0], 34: [14.0, 6.0]}, 'shield_up': {14: [8.5, 0.0, 15.0, 28.3], 15: [22.4, 0.0, 15.0, 14.5], 16: [22.1",
+     "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -3.1, 0.0, -0.6, -1.2, -1.2, -1.2, -1.2, -1.2]}"
+    }
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftUpLeg": 28.2,
+    "LeftForeArm_d": 26.6,
+    "LeftArm": 18.7,
+    "RightLeg": 15.5
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.802,
+    "right": 0.542,
+    "left_limit": 0.9,
+    "right_limit": 0.9
+   },
+   "feet_min_m": -0.0152,
+   "floor_m": -0.016,
+   "body_min_m": -0.0193,
+   "joints_over": {
+    "LeftForeArm_d": {
+     "frames": 7,
+     "worst_deg": 25.7
+    },
+    "Spine1": {
+     "frames": 7,
+     "worst_deg": 18.2
+    }
+   },
+   "lint_proxy": {
+    "bones": 2,
+    "warnings": 2,
+    "bone_frames": 14
+   },
+   "base_pose": {
+    "start_pose": "reen_guard_k",
+    "start_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

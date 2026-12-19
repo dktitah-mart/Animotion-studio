@@ -1,0 +1,137 @@
+{
+ "summary": {
+  "clip": "hit_leg_light.glb",
+  "seconds": 0.9,
+  "events": {
+   "hit": {
+    "frame": 4,
+    "time_s": 0.1333
+   },
+   "guard": {
+    "frame": 27,
+    "time_s": 0.9
+   }
+  },
+  "extras": {
+   "base_pose": {
+    "start": "reen_guard_k",
+    "end": "reen_guard_k"
+   },
+   "events": {
+    "hit": {
+     "frame": 4,
+     "time_s": 0.1333
+    },
+    "guard": {
+     "frame": 27,
+     "time_s": 0.9
+    }
+   },
+   "state": "3b combat, hit reaction",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   },
+   "frontage_m": 0.9,
+   "hit_place": "leg",
+   "force": "light"
+  },
+  "accept": {
+   "seconds": 0.9,
+   "frames": 28,
+   "name": "male/hit_leg_light",
+   "extras": {
+    "seconds": 0.9,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "Takes a light blow to the leg",
+    "fps": 30,
+    "base_pose": {
+     "start": "reen_guard_k",
+     "end": "reen_guard_k"
+    },
+    "events": {
+     "hit": {
+      "frame": 4,
+      "time_s": 0.1333
+     },
+     "guard": {
+      "frame": 27,
+      "time_s": 0.9
+     }
+    },
+    "state": "3b combat, hit reaction",
+    "props": {
+     "gladius": "RightHand",
+     "scutum": "LeftHand"
+    },
+    "frontage_m": 0.9,
+    "hit_place": "leg",
+    "force": "light"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightLeg": 11.7,
+    "LeftLeg": 7.1,
+    "RightUpLeg": 5.9,
+    "RightFoot": 5.8
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.706,
+    "right": 0.542,
+    "left_limit": 0.733,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0036,
+   "joints_over": {
+    "LeftForeArm_d": {
+     "frames": 28,
+     "worst_deg": 25.7
+    },
+    "Spine1": {
+     "frames": 28,
+     "worst_deg": 18.2
+    },
+    "LeftLeg": {
+     "frames": 10,
+     "worst_deg": 6.3
+    },
+    "RightFoot": {
+     "frames": 9,
+     "worst_deg": 7.1
+    }
+   },
+   "lint_proxy": {
+    "bones": 4,
+    "warnings": 4,
+    "bone_frames": 75
+   },
+   "gladius_in_body_mm": 0.0,
+   "gladius_in_body_frames": 0,
+   "gladius_in_body_where": [],
+   "gladius_in_body_at": [],
+   "scutum_in_body_mm": 0.0,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "scutum_in_body_at": [],
+   "gladius_scutum_gap_mm": 260.5,
+   "forearm_scutum_gap_mm": 526.9,
+   "gladius_over_scutum_cm": 0.0,
+   "gladius_over_scutum_frames": 0,
+   "base_pose": {
+    "start_pose": "reen_guard_k",
+    "start_seam_mm": 0.0,
+    "end_pose": "reen_guard_k",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}
