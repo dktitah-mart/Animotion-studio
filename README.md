@@ -1090,3 +1090,13 @@ api.preview_audit("out/walk_audit", "Body.rig", speeds=[0.9, 1.3, 1.6], root_spe
 - **Метаданные:** у усталой ходьбы ключи extras как у march_walk (`props.pila: null`, `source_legs`).
 
 Линт (предупреждения): march_walk 12 → 1, march_run 8 → 7 (стопы 43–46° → 3–4°; остались бёдра 9–17°), march_walk_tired50 13 → 3, march_walk_tired100 12 → 11. Предплечье в теле (рёбра кожи руки через остальное тело): march_walk 26 кадров → 0, march_run → 0, march_walk_pila 21 → 0, march_run_pila → 0, усталая ходьба → 0. Пилумы в теле 0 мм. Все шесть клипов проходят. Пилумы в руке (pila_ready, take2, throw) перенесены в 0.62 вместе с автоматическим отводом предметов (S4).
+
+## Импорт без Blender (0.59, их спека S1)
+
+- **`cascadeur_lite` без `bpy`:** всё, что связано с Blender (свойства, операторы, панель, `register()`), переехало из `__init__.py` в `cascadeur_lite/_addon.py`. Если `bpy` нет, пакет даёт только NumPy-модули (`core`, `mapping`, `gamepack`, `poses`, `fallfix`, `paired`, `mount`) и `HAS_BPY = False`, без цикла `importlib.reload`. В Blender аддон регистрируется как раньше. Импорт 0.09 с вместе с numpy (без numpy ~0.01 с).
+- **Нет записи на диск при импорте:** `build_hastatus_draw` больше не пересчитывает и не пишет `pila_thrown.json`, `build_hastatus_relaxed` не пишет `relaxed_pila.json`, `build_hastatus_pila` не ищет 40 с и не пишет `pila_aim.json`. Позы читаются из библиотеки (в них уже есть проход головы 0.55) и считаются заново только если файла нет. Перерешить и сохранить: `build_hastatus_draw.py --make-thrown`, `build_hastatus_relaxed.py --make-bases`, `build_hastatus_pila.py --make-aim`, потом `head_forward.py`.
+- **Ленивые данные:** трек руки из `march_stop_draw.glb`, направление клинка гладиуса и петля бега в `build_hastatus_charge` читаются при первом использовании. Старые имена (`D.TRACK`, `D.BLADE_DIR`, `D.THROWN`, `C.RUN`, `C.RUN_N`, `C.V_RUN`) работают.
+- **Время импорта:** `culture_kit` 1.34 → 0.10–0.12 с, `build_hastatus_pila` 40 → 0.03 с, все NumPy-билдеры вместе < 2 с, `git status` после импорта пустой.
+- **Совпадение:** draw_sword_post_throw, relaxed_idle_a_pila, charge_impact_att и gaul/shield_bash, собранные старым (908dc53/73d164d) и новым кодом, совпадают байт в байт.
+
+Проверка: `python tests/test_s1_headless.py` (или pytest). `tests/test_core.py` падает так же, как до 0.59 (разброс высоты 1.3 см в тесте пятки), это не трогалось.

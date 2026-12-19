@@ -198,7 +198,7 @@ THROWN = D.THROWN
 AIM_D = gp._n(np.array([0.02, 0.2, 1.0]))      # the pilum's axis at the aim: forward, 11 deg up
 
 
-def make_pila_aim():
+def make_pila_aim(save=False):
     """`pila_aim`: guard legs, trunk and scutum of reen_guard_k, the pilum raised over the right
     shoulder, point forward and a little up, the fist by the ear (the cocked javelin)."""
     P = poses.load("roman", "reen_guard_k")
@@ -223,11 +223,15 @@ def make_pila_aim():
                          "pilum_spare": "LeftHand (after pila_ready, before pila_take2)"},
                "notes": ["The cocked pilum: start of pila_throw, end of pila_ready and pila_take2 (0.48).",
                          "Feet and scutum as reen_guard_k, so the throw's step returns to the guard's place."]})
-    poses.save(P2, "roman")
+    if save:                     # S1 (0.59): written only when asked (--make-aim), never on import
+        poses.save(P2, "roman")
     return poses.locals_of(B, P2)
 
 
-AIM = make_pila_aim()
+# S1 (0.59): read from the pose library (it also carries the 0.55 head pass); solved (not saved) only if
+# the file is missing. The search above took 40 s on every import.
+AIM = poses.locals_of(B, poses.load("roman", "pila_aim")) if os.path.exists(poses.path("roman", "pila_aim")) \
+    else make_pila_aim()
 
 
 def hips_of(g):
@@ -522,6 +526,10 @@ ALL = ["pila_ready", "pila_ready_one", "pila_throw", "pila_take2"]
 
 if __name__ == "__main__":
     argv = sys.argv[1:]
+    if "--make-aim" in argv:     # re-solve pila_aim and save it (run head_forward.py after: it adds the 0.55 head pass)
+        make_pila_aim(save=True)
+        if "--clips" not in argv:
+            raise SystemExit(0)
     want = argv[argv.index("--clips") + 1].split(",") if "--clips" in argv else ALL
     res = {nm: build(nm) for nm in want}
     print("SUMMARY:", json.dumps({k: {"ok": v["ok"], "lint": v["lint_proxy"]["warnings"], "fails": v["fails"]}

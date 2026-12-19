@@ -29,6 +29,7 @@ refuses a blade more than 0.45 m to the side of the hips (the neighbour's place 
 import os
 import sys
 import json
+import functools
 import math
 
 import numpy as np
@@ -61,7 +62,7 @@ def pose_locals(name):
     return poses.locals_of(B, poses.load("roman", name))
 
 
-def make_pila_thrown():
+def make_pila_thrown(save=False):
     """The stance a pilum throw ends in (0.48 ends there, 0.47 draws from it): guard legs, trunk and
     scutum of reen_guard_k, the throwing arm low in front after the follow-through, hand open."""
     P = poses.load("roman", "reen_guard_k")
@@ -83,8 +84,17 @@ def make_pila_thrown():
                "notes": ["After the throw: feet and scutum already in the guard, the right arm low in front at "
                          "the end of its follow-through.",
                          "End of pila_throw (0.48), start of draw_sword_post_throw (0.47)."]})
-    poses.save(P2, "roman")
+    if save:                     # S1 (0.59): written only when asked (--make-thrown), never on import
+        poses.save(P2, "roman")
     return poses.locals_of(B, P2)
+
+
+@functools.lru_cache(maxsize=1)
+def thrown_locals():
+    """pila_thrown from the pose library (it also carries the 0.55 head pass); solved only if it is missing."""
+    if os.path.exists(poses.path("roman", "pila_thrown")):
+        return pose_locals("pila_thrown")
+    return make_pila_thrown()
 
 
 # --------------------------------------------------------------------------- the hand path
@@ -97,10 +107,28 @@ def src_track():
     return out
 
 
-TRACK = src_track()
-_gm = gp.model_points(GLADIUS_GLB)
-_XF = gp.prop_xf("gladius", _gm.min(0), _gm.max(0))
-BLADE_DIR = gp._n(_XF[:3, :3] @ np.array([0.0, -1.0, 0.0]))     # guard -> point, in the hand's frame
+@functools.lru_cache(maxsize=1)
+def track():
+    """S1 (0.59): the march draw's hand track, read on first use (not on import)."""
+    return src_track()
+
+
+@functools.lru_cache(maxsize=1)
+def blade_dir():
+    """Guard -> point of the gladius, in the hand's frame (read from the prop on first use)."""
+    gm = gp.model_points(GLADIUS_GLB)
+    xf = gp.prop_xf("gladius", gm.min(0), gm.max(0))
+    return gp._n(xf[:3, :3] @ np.array([0.0, -1.0, 0.0]))
+
+
+def __getattr__(name):           # the old module-level names, now lazy (PEP 562)
+    if name == "TRACK":
+        return track()
+    if name == "BLADE_DIR":
+        return blade_dir()
+    if name == "THROWN":
+        return thrown_locals()
+    raise AttributeError(name)
 GRIP_F, CLEAR_F, GUARD_F = 88, 102, 118
 # the march draw's fist rises past the chest of a man leaning into the march; standing upright the
 # chest is further forward, so the hand comes up 9 cm further in front once off the hilt
@@ -111,6 +139,7 @@ PULL_IN_DEG = -12.0
 def track_at(f):
     """Interpolated (wrist pos, hand rot) relative to the hips at fractional source frame f."""
     a = int(math.floor(f))
+    TRACK = track()
     b = min(a + 1, max(TRACK))
     w = f - a
     pa, ra = TRACK[a]
@@ -131,6 +160,7 @@ def mix_rel(a, b, w):
 
 def hand_path(start_rel, end_rel, n, k_grip, k_clear, k_guard):
     """Wrist/hand relative to the hips for frames 0..n-1."""
+    TRACK = track()
     clear_rel = (TRACK[CLEAR_F][0] + PULL_OUT, gp.quat_mat(gp.q_axis(Y, math.radians(PULL_IN_DEG))) @ TRACK[CLEAR_F][1])
     out = []
     for k in range(n):
@@ -149,7 +179,7 @@ def hand_path(start_rel, end_rel, n, k_grip, k_clear, k_guard):
             u = smooth((k - k_clear) / (k_guard - k_clear))
             pc, rc = clear_rel
             pe, re = end_rel
-            dc, de = rc @ BLADE_DIR, re @ BLADE_DIR
+            dc, de = rc @ blade_dir(), re @ blade_dir()
             fc, fe = math.atan2(dc[1], dc[2]), math.atan2(de[1], de[2])
             if fe < fc:                       # through "down": the angle grows from back-down to forward
                 fe += 2 * math.pi
@@ -297,7 +327,7 @@ def draw_frames(start, end, n, k_grip, k_clear, k_guard, steps, body_w):
             if DOWN:
                 ref = [slerp(clear_q[j], end_q[j], 0.5 if k == k_up else 0.75) for j in range(len(ARM_KEY_BONES))]
             d = gp._n(VIA_DIRS[k])
-            r0 = gp.quat_mat(gp._arc(gp._n(r @ BLADE_DIR), d)) @ r
+            r0 = gp.quat_mat(gp._arc(gp._n(r @ blade_dir()), d)) @ r
             best = None
             for a in range(-180, 180, 10 if DOWN else 20):
                 rr = gp.quat_mat(gp.q_axis(d, math.radians(a))) @ r0
@@ -381,7 +411,6 @@ def finish(name, frames, base_pose, label, events, shown, extra=None, side=(0, 1
 
 RELAXED = pose_locals("relaxed")
 GUARD = pose_locals("reen_guard_k")
-THROWN = make_pila_thrown()
 N_DRAW, K_GRIP, K_CLEAR, K_GUARD = 39, 8, 19, 34
 
 
@@ -399,7 +428,7 @@ def build(name):
                       (K_GRIP, N_DRAW - 1), {"ik_wrist_error_mm": err}, side=(K_CLEAR + 2, N_DRAW))
     if name == "draw_sword_post_throw":
         # one frame longer than the draw from relaxed: the body still settles from the throw
-        fr, err = draw_frames(THROWN, GUARD, N_DRAW + 1, K_GRIP, K_CLEAR, K_GUARD + 1, steps=[],
+        fr, err = draw_frames(thrown_locals(), GUARD, N_DRAW + 1, K_GRIP, K_CLEAR, K_GUARD + 1, steps=[],
                               body_w=lambda k: smooth(k / 20.0))
         return finish(name, fr, {"start": "pila_thrown", "end": "reen_guard_k"}, "Draw the gladius after the throw",
                       {"sheathed_hilt_hide": K_GRIP, "gladius_show": K_GRIP, "guard": N_DRAW},
@@ -427,6 +456,10 @@ ALL = ["draw_sword", "draw_sword_post_throw", "sheathe"]
 
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    if "--make-thrown" in argv:  # re-solve pila_thrown and save it (run head_forward.py after: it adds the 0.55 head pass)
+        make_pila_thrown(save=True)
+        if "--clips" not in argv:
+            raise SystemExit(0)
     want = argv[argv.index("--clips") + 1].split(",") if "--clips" in argv else ALL
     res = {nm: build(nm) for nm in want}
     print("SUMMARY:", json.dumps({k: {"ok": v["ok"], "lint": v["lint_proxy"]["warnings"],

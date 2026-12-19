@@ -158,7 +158,7 @@ def env(u, a=0.28, b=0.72):
 
 
 # --------------------------------------------------------------------------- bases
-def base_relaxed_pila():
+def base_relaxed_pila(save=False):
     """`relaxed` with the right fist of `pila_carry` (two pila upright at the right side)."""
     R = poses.load("roman", "relaxed")
     PC = poses.load("roman", "pila_carry")
@@ -177,12 +177,15 @@ def base_relaxed_pila():
                "carry_axis": PC.get("carry_axis"),
                "notes": ["Standing easy with two pila upright in the right fist.",
                          "Base of relaxed_idle_*_pila / relaxed_shout_*_pila (0.46)."]})
-    poses.save(P2, "roman")
+    if save:                     # S1 (0.59): written only when asked (--make-bases), never on import
+        poses.save(P2, "roman")
     return P2
 
 
 BASES = {"relaxed": poses.locals_of(B, poses.load("roman", "relaxed"))}
-BASES["relaxed_pila"] = poses.locals_of(B, base_relaxed_pila())
+# S1 (0.59): read from the pose library; solved (not saved) only if the file is missing
+BASES["relaxed_pila"] = poses.locals_of(B, poses.load("roman", "relaxed_pila")
+                                        if os.path.exists(poses.path("roman", "relaxed_pila")) else base_relaxed_pila())
 BASES["march_carry"] = poses.locals_of(B, poses.load("roman", "march_carry"))
 BASES["pila_carry"] = poses.locals_of(B, poses.load("roman", "pila_carry"))
 
@@ -339,12 +342,14 @@ def foot_speed(frames):
 
 MARCH_ARM_OUT = {"walk": 13.0, "run": 14.0}
 MARCH_BACK = {"walk": 0.5, "run": 0.5}       # share of the backswing taken off
-_FOOT_MASK = {s: np.isin(np.array([str(x) for x in B.dominant]),
-                         sorted(B.descendants(f"{n}Foot"))) for s, n in (("L", "Left"), ("R", "Right"))}
+_FOOT_MASK = {}
 
 
 def sole_lows(L):
     """Lowest skin point of each foot (metres), by side."""
+    if not _FOOT_MASK:
+        dom = np.array([str(x) for x in B.dominant])
+        _FOOT_MASK.update({s: np.isin(dom, sorted(B.descendants(f"{n}Foot"))) for s, n in (("L", "Left"), ("R", "Right"))})
     g = G(L)
     return {s: float(B.skin(g, m)[:, 1].min()) for s, m in _FOOT_MASK.items()}
 
@@ -584,6 +589,8 @@ ALL = ALL + [n + "_pila" for n in ALL]
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     want = ALL
+    if "--make-bases" in argv:   # re-solve relaxed_pila and save it to the pose library
+        base_relaxed_pila(save=True)
     if "--clips" in argv:
         want = argv[argv.index("--clips") + 1].split(",")
     res = {}

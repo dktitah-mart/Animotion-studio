@@ -28,6 +28,7 @@ clearance check (frontage 0.9 m): it takes no more room sideways than the guard 
 import os
 import sys
 import json
+import functools
 import math
 
 import numpy as np
@@ -98,9 +99,18 @@ def stepping(F0, steps, k, lift=0.06):
 
 
 # --------------------------------------------------------------------------- the run in
-RUN, _ = R._clip_locals(os.path.join(CLIPS, "run.glb"))
-RUN_N = len(RUN) - 1                         # the last frame repeats the first
-V_RUN = R.foot_speed(RUN[:-1]) / FPS         # metres per frame the planted foot glides back
+@functools.lru_cache(maxsize=1)
+def run_src():
+    """S1 (0.59): the run loop, read on first use: (frames, frame count without the repeat, metres per
+    frame the planted foot glides back)."""
+    run, _ = R._clip_locals(os.path.join(CLIPS, "run.glb"))
+    return run, len(run) - 1, R.foot_speed(run[:-1]) / FPS
+
+
+def __getattr__(name):           # the old module-level RUN, RUN_N, V_RUN (PEP 562)
+    if name in ("RUN", "RUN_N", "V_RUN"):
+        return run_src()[("RUN", "RUN_N", "V_RUN").index(name)]
+    raise AttributeError(name)
 
 
 def save_run_pose():
@@ -115,6 +125,7 @@ def save_run_pose():
 
 def run_root(k):
     """Run frame k with its root motion put back: the hips go forward, a planted foot stays put."""
+    RUN, RUN_N, V_RUN = run_src()
     L = copy_loc(RUN[k % RUN_N])
     L[HI][0] = np.asarray(L[HI][0], float) + np.array([0.0, 0.0, V_RUN * k])
     return L
@@ -126,6 +137,7 @@ K_CONTACT = K_PLANT + 3          # the plant, then the body's weight drives the 
 
 
 def att_frames():
+    RUN, RUN_N, V_RUN = run_src()
     gG = feet_of(GUARD)
     runP = run_root(K_PLANT)
     fP = feet_of(runP)
@@ -346,6 +358,7 @@ def pair(nm):
 
 
 def build(name):
+    V_RUN = run_src()[2]
     if name == "charge_impact_att":
         save_run_pose()
         fr, me = att_frames()
