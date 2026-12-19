@@ -1,0 +1,82 @@
+{
+ "summary": {
+  "clip": "guard.glb",
+  "seconds": 2.0,
+  "kind": "loop",
+  "move": 0.0,
+  "extras": {
+   "culture": "hoplite",
+   "frontage_m": 0.9,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   },
+   "base_pose": "hoplite_guard",
+   "state": "combat (3)"
+  },
+  "accept": {
+   "seconds": 2.0,
+   "frames": 61,
+   "name": "male/guard",
+   "extras": {
+    "seconds": 2.0,
+    "once": false,
+    "move": 0.0,
+    "release": null,
+    "label": "guard, spear overarm",
+    "fps": 30,
+    "culture": "hoplite",
+    "frontage_m": 0.9,
+    "props": {
+     "spear": "RightHand",
+     "aspis": "LeftForeArm"
+    },
+    "base_pose": "hoplite_guard",
+    "state": "combat (3)"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightLeg": 0.3,
+    "LeftLeg": 0.3,
+    "Neck": 0.2,
+    "RightFoot": 0.2
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0036,
+   "joints_over": {
+    "RightHand_d": {
+     "frames": 61,
+     "worst_deg": 10.8
+    },
+    "Spine1": {
+     "frames": 61,
+     "worst_deg": 17.4
+    }
+   },
+   "lint_proxy": {
+    "bones": 2,
+    "warnings": 2,
+    "bone_frames": 122
+   },
+   "spear_in_body_mm": 0.0,
+   "spear_in_body_frames": 0,
+   "spear_in_body_where": [],
+   "spear_in_body_at": [],
+   "aspis_in_body_mm": 0.0,
+   "aspis_in_body_frames": 0,
+   "aspis_in_body_where": [],
+   "aspis_in_body_at": [],
+   "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "hoplite_guard",
+    "start_seam_mm": 0.0,
+    "end_pose": "hoplite_guard",
+    "end_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

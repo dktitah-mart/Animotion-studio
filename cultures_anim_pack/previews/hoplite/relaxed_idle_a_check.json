@@ -1,0 +1,85 @@
+{
+ "summary": {
+  "clip": "relaxed_idle_a.glb",
+  "seconds": 3.3333333333333335,
+  "kind": "loop",
+  "move": 0.0,
+  "extras": {
+   "culture": "hoplite",
+   "frontage_m": 0.9,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   },
+   "base_pose": "hoplite_relaxed",
+   "state": "relaxed (1)"
+  },
+  "accept": {
+   "seconds": 3.3333,
+   "frames": 101,
+   "name": "male/relaxed_idle_a",
+   "extras": {
+    "seconds": 3.3333,
+    "once": false,
+    "move": 0.0,
+    "release": null,
+    "label": "leans on the spear",
+    "fps": 30,
+    "culture": "hoplite",
+    "frontage_m": 0.9,
+    "props": {
+     "spear": "RightHand",
+     "aspis": "LeftForeArm"
+    },
+    "base_pose": "hoplite_relaxed",
+    "state": "relaxed (1)"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightLeg": 0.6,
+    "LeftLeg": 0.3,
+    "RightUpLeg": 0.3,
+    "RightFoot": 0.3
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.384,
+    "right": 0.339,
+    "left_limit": 0.736,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.015,
+   "floor_m": -0.0175,
+   "body_min_m": -0.015,
+   "feet_hang_max_m": 0.0025,
+   "joints_over": {
+    "Spine1": {
+     "frames": 101,
+     "worst_deg": 14.9
+    }
+   },
+   "lint_proxy": {
+    "bones": 1,
+    "warnings": 1,
+    "bone_frames": 101
+   },
+   "spear_in_body_mm": 0.0,
+   "spear_in_body_frames": 0,
+   "spear_in_body_where": [],
+   "spear_in_body_at": [],
+   "aspis_in_body_mm": 2.4,
+   "aspis_in_body_frames": 0,
+   "aspis_in_body_where": [],
+   "aspis_in_body_at": [],
+   "seam_mm": 0.0,
+   "base_pose": {
+    "start_pose": "hoplite_relaxed",
+    "start_seam_mm": 0.0,
+    "end_pose": "hoplite_relaxed",
+    "end_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

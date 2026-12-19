@@ -1,0 +1,117 @@
+{
+ "summary": {
+  "clip": "impact.glb",
+  "seconds": 1.0,
+  "kind": "once",
+  "move": 0.0,
+  "extras": {
+   "culture": "hoplite",
+   "frontage_m": 0.9,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   },
+   "base_pose": "hoplite_guard",
+   "events": {
+    "hit": {
+     "frame": 2,
+     "time_s": 0.0667
+    }
+   },
+   "state": "combat (3)"
+  },
+  "accept": {
+   "seconds": 1.0,
+   "frames": 31,
+   "name": "male/impact",
+   "extras": {
+    "seconds": 1.0,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "struck on the board",
+    "fps": 30,
+    "culture": "hoplite",
+    "frontage_m": 0.9,
+    "props": {
+     "spear": "RightHand",
+     "aspis": "LeftForeArm"
+    },
+    "base_pose": "hoplite_guard",
+    "events": {
+     "hit": {
+      "frame": 2,
+      "time_s": 0.0667
+     }
+    },
+    "state": "combat (3)"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftArm": 11.2,
+    "LeftForeArm_d": 8.5,
+    "RightLeg": 5.9,
+    "Neck": 4.1
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.7,
+    "right": 0.542,
+    "left_limit": 0.736,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0139,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0139,
+   "feet_hang_max_m": 0.0058,
+   "joints_over": {
+    "RightHand_d": {
+     "frames": 31,
+     "worst_deg": 12.6
+    },
+    "Spine1": {
+     "frames": 31,
+     "worst_deg": 19.0
+    },
+    "RightArm": {
+     "frames": 7,
+     "worst_deg": 5.3
+    },
+    "RightLeg": {
+     "frames": 10,
+     "worst_deg": 3.5
+    },
+    "RightFoot": {
+     "frames": 10,
+     "worst_deg": 6.3
+    }
+   },
+   "lint_proxy": {
+    "bones": 5,
+    "warnings": 7,
+    "bone_frames": 89
+   },
+   "spear_in_body_mm": 0.0,
+   "spear_in_body_frames": 0,
+   "spear_in_body_where": [],
+   "spear_in_body_at": [],
+   "aspis_in_body_mm": 0.0,
+   "aspis_in_body_frames": 0,
+   "aspis_in_body_where": [],
+   "aspis_in_body_at": [],
+   "spear_aspis_gap_mm": 74.2,
+   "forearm_aspis_gap_mm": 226.8,
+   "spear_over_aspis_cm": 0.0,
+   "spear_over_aspis_frames": 0,
+   "base_pose": {
+    "start_pose": "hoplite_guard",
+    "start_seam_mm": 0.0,
+    "end_pose": "hoplite_guard",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

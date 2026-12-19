@@ -1,0 +1,123 @@
+{
+ "summary": {
+  "clip": "death.glb",
+  "seconds": 2.3,
+  "kind": "death",
+  "move": 0.0,
+  "extras": {
+   "culture": "hoplite",
+   "frontage_m": 0.9,
+   "props": {
+    "spear": "RightHand",
+    "aspis": "LeftForeArm"
+   },
+   "base_pose": {
+    "start": "hoplite_guard",
+    "end": null
+   },
+   "events": {
+    "hit": {
+     "frame": 4,
+     "time_s": 0.1333
+    },
+    "fall": {
+     "frame": 20,
+     "time_s": 0.6667
+    },
+    "ground": {
+     "frame": 36,
+     "time_s": 1.2
+    }
+   },
+   "hit_place": "helmet",
+   "state": "combat (3), death",
+   "build": {
+    "floor": "{'lift_mm': [0.0, 0.0, 0.0, 129.5, 129.3, 107.6, 124.1, 111.3, 111.3, 111.3, 111.3, 111.3]}",
+    "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftFoot': 109.5, 'LeftLeg': 99.7, 'RightFoot': 78.2, 'RightLeg': 51.5, 'Spine1': 21.4, 'RightArm': 18.2, 'RightHand_d': 10.8, 'Head_d': 10.8, 'Spine2': 3.6, 'Spine': 0.8}, 'right_arm_out': {7: [28.7, 6.0], 8: [30.0, 6.0], 9: [34.9, 12.0], 10: [39.3, 12.0], 11:",
+    "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -8.9, -0.1, -0.0, -0.1, -0.0, -0.0, -0.0, -0.0]}"
+   }
+  },
+  "accept": {
+   "seconds": 2.3,
+   "frames": 70,
+   "name": "male/death",
+   "extras": {
+    "seconds": 2.3,
+    "once": true,
+    "move": 0.0,
+    "release": null,
+    "label": "Death: struck on the helmet, sits down hard, falls on his back",
+    "fps": 30,
+    "culture": "hoplite",
+    "frontage_m": 0.9,
+    "props": {
+     "spear": "RightHand",
+     "aspis": "LeftForeArm"
+    },
+    "base_pose": {
+     "start": "hoplite_guard",
+     "end": null
+    },
+    "events": {
+     "hit": {
+      "frame": 4,
+      "time_s": 0.1333
+     },
+     "fall": {
+      "frame": 20,
+      "time_s": 0.6667
+     },
+     "ground": {
+      "frame": 36,
+      "time_s": 1.2
+     }
+    },
+    "hit_place": "helmet",
+    "state": "combat (3), death",
+    "build": {
+     "floor": "{'lift_mm': [0.0, 0.0, 0.0, 129.5, 129.3, 107.6, 124.1, 111.3, 111.3, 111.3, 111.3, 111.3]}",
+     "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftFoot': 109.5, 'LeftLeg': 99.7, 'RightFoot': 78.2, 'RightLeg': 51.5, 'Spine1': 21.4, 'RightArm': 18.2, 'RightHand_d': 10.8, 'Head_d': 10.8, 'Spine2': 3.6, 'Spine': 0.8}, 'right_arm_out': {7: [28.7, 6.0], 8: [30.0, 6.0], 9: [34.9, 12.0], 10: [39.3, 12.0], 11:",
+     "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -8.9, -0.1, -0.0, -0.1, -0.0, -0.0, -0.0, -0.0]}"
+    }
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftUpLeg": 22.3,
+    "Neck": 15.3,
+    "RightLeg": 13.4,
+    "LeftLeg": 12.8
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.724,
+    "right": 0.547,
+    "left_limit": 0.9,
+    "right_limit": 0.9
+   },
+   "feet_min_m": -0.014,
+   "floor_m": -0.016,
+   "body_min_m": -0.0229,
+   "joints_over": {
+    "RightHand_d": {
+     "frames": 6,
+     "worst_deg": 10.8
+    },
+    "Spine1": {
+     "frames": 6,
+     "worst_deg": 17.3
+    }
+   },
+   "lint_proxy": {
+    "bones": 2,
+    "warnings": 2,
+    "bone_frames": 12
+   },
+   "base_pose": {
+    "start_pose": "hoplite_guard",
+    "start_seam_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

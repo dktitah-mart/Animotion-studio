@@ -48,10 +48,10 @@
    },
    "rest_sole_m": -0.0175,
    "max_jump_deg": {
-    "RightHand_d": 14.2,
     "LeftLeg": 9.7,
     "LeftForeArm_d": 7.2,
-    "LeftUpLeg": 7.0
+    "LeftUpLeg": 7.0,
+    "RightLeg": 6.6
    },
    "frontage_m": 0.9,
    "lateral_m": {
@@ -86,8 +86,8 @@
      "worst_deg": 4.7
     },
     "RightHand_d": {
-     "frames": 11,
-     "worst_deg": 3.3
+     "frames": 6,
+     "worst_deg": 2.5
     },
     "Spine2": {
      "frames": 12,
@@ -96,8 +96,8 @@
    },
    "lint_proxy": {
     "bones": 7,
-    "warnings": 10,
-    "bone_frames": 141
+    "warnings": 9,
+    "bone_frames": 136
    },
    "spear_in_body_mm": 0.0,
    "spear_in_body_frames": 0,
@@ -108,7 +108,7 @@
    "aspis_in_body_where": [],
    "aspis_in_body_at": [],
    "spear_aspis_gap_mm": 110.6,
-   "forearm_aspis_gap_mm": 218.3,
+   "forearm_aspis_gap_mm": 216.5,
    "spear_over_aspis_cm": 0.0,
    "spear_over_aspis_frames": 0,
    "seam_guard_mm": [

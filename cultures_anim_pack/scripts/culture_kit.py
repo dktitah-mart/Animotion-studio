@@ -572,6 +572,28 @@ def _lerp_specs(ks, k, Lb):
     return ks[-1][1](Lb)
 
 
+def smooth_arm(frames, side, passes=2):
+    """A [1 2 1] filter over time on the arm's local rotations (ends kept): a solve that flips its
+    forearm twist between two frames is spread over the frames around it."""
+    names = ARM_BONES[side]
+    m = len(frames)
+    if m < 3:
+        return
+    for bn in names:
+        i = B.names[bn]
+        Q = [gp._n(np.asarray(frames[0][i][1], float))]
+        for k in range(1, m):
+            q = gp._n(np.asarray(frames[k][i][1], float))
+            Q.append(-q if q @ Q[-1] < 0 else q)
+        Q = np.array(Q)
+        for _ in range(passes):
+            Q2 = Q.copy()
+            Q2[1:-1] = 0.25 * Q[:-2] + 0.5 * Q[1:-1] + 0.25 * Q[2:]
+            Q = Q2 / np.linalg.norm(Q2, axis=1, keepdims=True)
+        for k in range(1, m - 1):
+            frames[k][i][1] = Q[k]
+
+
 def dense_right(n, body_fn, ks, base, item, frames):
     """The weapon arm solved on every frame along the eased key path, each frame's solve kept near the
     one before (upper-arm roll, forearm twist, the weapon's roll about its axis), so nothing pops."""
@@ -581,7 +603,7 @@ def dense_right(n, body_fn, ks, base, item, frames):
     w0 = gb[B.names["RightHand_d"]][:3, 3]
     base_spec = lambda L: {"item": item, "wrist": w0 + (G(L)[HI][:3, 3] - gb[HI][:3, 3]) * np.array([1, 0, 1]), "dir": d0}
     ks = [(k, base_spec if s is None else s) for k, s in ks]
-    _, rep0 = weapon_arm(base, item, wrist=w0, d=d0, keep_near=base, rolls=range(-30, 31, 5))
+    _, rep0 = weapon_arm(base, item, wrist=w0, d=d0, keep_near=base, rolls=range(-90, 91, 15))  # the base pose's own roll
     prev, roll, near = (rep0["forearm_twist_deg"], rep0["upper_arm_roll_deg"]), rep0["roll"], base
     reps = []
     for k in range(1, n):
@@ -592,6 +614,13 @@ def dense_right(n, body_fn, ks, base, item, frames):
         set_arm(frames[k], "R", arm_locals(L2, "R"))
         prev, roll, near = (rep["forearm_twist_deg"], rep["upper_arm_roll_deg"]), rep["roll"], L2
         reps.append(rep)
+    smooth_arm(frames, "R", passes=2)
+    if ks[-1][0] >= n and ks[-1][1] is base_spec:     # the clip ends on the base arm: ease the solve into it
+        qb = arm_locals(base, "R")
+        m = min(6, n - 1)
+        for k in range(n - m, n):
+            w = smooth((k - (n - m)) / m)
+            set_arm(frames[k], "R", [slerp(q, b, w) for q, b in zip(arm_locals(frames[k], "R"), qb)])
     return reps
 
 

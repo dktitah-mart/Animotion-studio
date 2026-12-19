@@ -20,9 +20,9 @@
    },
    "state": "combat (3)",
    "aim_m": [
-    -0.158,
-    1.199,
-    2.296
+    -0.154,
+    1.192,
+    2.288
    ]
   },
   "accept": {
@@ -51,16 +51,16 @@
     },
     "state": "combat (3)",
     "aim_m": [
-     -0.158,
-     1.199,
-     2.296
+     -0.154,
+     1.192,
+     2.288
     ]
    },
    "rest_sole_m": -0.0175,
    "max_jump_deg": {
-    "RightArm": 29.8,
-    "RightHand_d": 28.6,
-    "RightForeArm": 21.1,
+    "RightArm": 24.1,
+    "RightHand_d": 17.8,
+    "RightForeArm": 13.0,
     "RightLeg": 11.1
    },
    "frontage_m": 0.9,
@@ -96,12 +96,12 @@
      "worst_deg": 5.6
     },
     "RightHand_d": {
-     "frames": 21,
-     "worst_deg": 13.5
+     "frames": 22,
+     "worst_deg": 11.6
     },
     "RightArm": {
      "frames": 5,
-     "worst_deg": 15.8
+     "worst_deg": 12.0
     },
     "RightUpLeg": {
      "frames": 5,
@@ -114,19 +114,19 @@
    },
    "lint_proxy": {
     "bones": 9,
-    "warnings": 14,
-    "bone_frames": 158
+    "warnings": 13,
+    "bone_frames": 159
    },
    "spear_in_body_mm": 0.0,
    "spear_in_body_frames": 0,
    "spear_in_body_where": [],
    "spear_in_body_at": [],
-   "aspis_in_body_mm": 3.1,
+   "aspis_in_body_mm": 3.3,
    "aspis_in_body_frames": 0,
    "aspis_in_body_where": [],
    "aspis_in_body_at": [],
-   "spear_aspis_gap_mm": 31.5,
-   "forearm_aspis_gap_mm": 36.6,
+   "spear_aspis_gap_mm": 45.9,
+   "forearm_aspis_gap_mm": 32.3,
    "spear_over_aspis_cm": 0.0,
    "spear_over_aspis_frames": 0,
    "seam_guard_mm": [
