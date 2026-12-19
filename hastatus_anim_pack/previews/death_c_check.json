@@ -43,9 +43,10 @@
    "frontage_m": 0.9,
    "hit_place": "helmet",
    "build": {
-    "floor": "{'lift_mm': [0.0, 0.0, 0.0, 189.7, 179.0, 99.4, 112.6, 110.7, 110.3, 110.3, 110.3, 110.3]}",
-    "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftFoot': 98.6, 'LeftLeg': 95.3, 'RightFoot': 81.5, 'RightLeg': 59.1, 'LeftForeArm_d': 25.7, 'Spine1': 22.5, 'Head_d': 10.5, 'Spine2': 3.1, 'Spine': 1.6, 'RightArm': 0.9, 'RightHand_d': 0.9}, 'right_arm_out': {30: [13.6, 6.0], 31: [17.8, 6.0], 32: [20.1, 6.0], 33: [19.1, 6.0], 34: [14.0, 6.0]}, 'shield_up': {14: [8.5, 0.0, 15.0, 28.3], 15: [22.4, 0.0, 15.0, ",
-    "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -3.1, 0.0, -0.6, -1.2, -1.2, -1.2, -1.2, -1.2]}"
+    "floor": "{'lift_mm': [0.0, 0.0, 0.0, 189.7, 179.0, 82.2, 94.9, 94.3, 94.0, 94.0, 94.0, 94.0]}",
+    "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftForeArm_d': 25.7, 'Spine1': 22.5, 'Head_d': 10.5, 'RightFoot': 7.5, 'Spine2': 3.1, 'Spine': 1.6, 'RightArm': 0.9, 'RightHand_d': 0.9}, 'right_arm_out': {9: [13.6, 6.0], 10: [13.9, 6.0], 11: [15.1, 6.0], 30: [16.5, 6.0], 31: [19.8, 6.0], 32: [21.4, 6.0], 33: [20.3, 6.0], 34: [16.3, 6.0]}, 'shield_up': {13: [8.7, None], 14: [23.4, None], 15: [39.0, 20.0, 30",
+    "deaccel": "{'LeftArm': [44.7, 11.6], 'LeftForeArm_d': [45.0, 11.9], 'LeftHand_d': [0.0, 0.0], 'RightArm': [3.8, 3.8], 'RightForeArm': [0.0, 0.0], 'RightHand_d': [0.1, 0.1], 'Spine': [0.4, 0.4], 'Spine1': [1.6, 1.6], 'Spine2': [0.7, 0.7], 'Neck': [11.7, 11.7], 'Head_d': [0.8, 0.8], 'LeftUpLeg': [8.1, 8.1], 'RightUpLeg': [23.0, 7.9], 'LeftLeg': [22.7, 8.6], 'RightLeg': [11.5, 11.5], 'LeftFoot': [26.1, 8.9], 'R",
+    "floor2": "{'lift_mm': [0.0, 1.7, 0.0, 0.0, 0.0, 7.5, -0.1, -0.0, -0.0, -0.0, -0.0, -0.0]}"
    }
   },
   "accept": {
@@ -85,28 +86,48 @@
     "frontage_m": 0.9,
     "hit_place": "helmet",
     "build": {
-     "floor": "{'lift_mm': [0.0, 0.0, 0.0, 189.7, 179.0, 99.4, 112.6, 110.7, 110.3, 110.3, 110.3, 110.3]}",
-     "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftFoot': 98.6, 'LeftLeg': 95.3, 'RightFoot': 81.5, 'RightLeg': 59.1, 'LeftForeArm_d': 25.7, 'Spine1': 22.5, 'Head_d': 10.5, 'Spine2': 3.1, 'Spine': 1.6, 'RightArm': 0.9, 'RightHand_d': 0.9}, 'right_arm_out': {30: [13.6, 6.0], 31: [17.8, 6.0], 32: [20.1, 6.0], 33: [19.1, 6.0], 34: [14.0, 6.0]}, 'shield_up': {14: [8.5, 0.0, 15.0, 28.3], 15: [22.4, 0.0, 15.0, ",
-     "floor2": "{'lift_mm': [0.0, 0.0, 0.0, 0.0, -3.1, 0.0, -0.6, -1.2, -1.2, -1.2, -1.2, -1.2]}"
+     "floor": "{'lift_mm': [0.0, 0.0, 0.0, 189.7, 179.0, 82.2, 94.9, 94.3, 94.0, 94.0, 94.0, 94.0]}",
+     "fall_fix": "{'frames': 70, 'limits_clamped_deg': {'LeftForeArm_d': 25.7, 'Spine1': 22.5, 'Head_d': 10.5, 'RightFoot': 7.5, 'Spine2': 3.1, 'Spine': 1.6, 'RightArm': 0.9, 'RightHand_d': 0.9}, 'right_arm_out': {9: [13.6, 6.0], 10: [13.9, 6.0], 11: [15.1, 6.0], 30: [16.5, 6.0], 31: [19.8, 6.0], 32: [21.4, 6.0], 33: [20.3, 6.0], 34: [16.3, 6.0]}, 'shield_up': {13: [8.7, None], 14: [23.4, None], 15: [39.0, 20.0, 30",
+     "deaccel": "{'LeftArm': [44.7, 11.6], 'LeftForeArm_d': [45.0, 11.9], 'LeftHand_d': [0.0, 0.0], 'RightArm': [3.8, 3.8], 'RightForeArm': [0.0, 0.0], 'RightHand_d': [0.1, 0.1], 'Spine': [0.4, 0.4], 'Spine1': [1.6, 1.6], 'Spine2': [0.7, 0.7], 'Neck': [11.7, 11.7], 'Head_d': [0.8, 0.8], 'LeftUpLeg': [8.1, 8.1], 'RightUpLeg': [23.0, 7.9], 'LeftLeg': [22.7, 8.6], 'RightLeg': [11.5, 11.5], 'LeftFoot': [26.1, 8.9], 'R",
+     "floor2": "{'lift_mm': [0.0, 1.7, 0.0, 0.0, 0.0, 7.5, -0.1, -0.0, -0.0, -0.0, -0.0, -0.0]}"
     }
    },
    "rest_sole_m": -0.0175,
    "max_jump_deg": {
-    "LeftUpLeg": 28.2,
-    "LeftForeArm_d": 26.6,
-    "LeftArm": 18.7,
-    "RightLeg": 15.5
+    "LeftForeArm_d": 20.6,
+    "RightLeg": 19.7,
+    "Neck": 15.3,
+    "LeftArm": 14.8
    },
+   "max_accel_deg": {
+    "LeftForeArm_d": [
+     11.9,
+     40
+    ],
+    "Neck": [
+     11.7,
+     7
+    ],
+    "LeftArm": [
+     11.6,
+     31
+    ],
+    "RightLeg": [
+     11.5,
+     6
+    ]
+   },
+   "accel_pops": {},
    "frontage_m": 0.9,
    "lateral_m": {
-    "left": 0.802,
-    "right": 0.542,
+    "left": 0.885,
+    "right": 0.567,
     "left_limit": 0.9,
     "right_limit": 0.9
    },
-   "feet_min_m": -0.0152,
+   "feet_min_m": -0.014,
    "floor_m": -0.016,
-   "body_min_m": -0.0193,
+   "body_min_m": -0.014,
    "joints_over": {
     "LeftForeArm_d": {
      "frames": 7,
@@ -135,5 +156,33 @@
    "fails": [],
    "ok": true
   }
+ },
+ "head_forward_055": {
+  "spec": "053 head forward (their 0.53)",
+  "check_version": 4,
+  "pass": "ends",
+  "turn_deg": [
+   -28.83,
+   -22.55
+  ],
+  "head_yaw_deg": {
+   "start": {
+    "vs_chest": 3.0,
+    "world": 2.8,
+    "gated": true
+   },
+   "end": {
+    "vs_chest": 19.9,
+    "world": 13.1,
+    "gated": false
+   }
+  },
+  "gate": "head yaw vs chest (or vs the world: looks at the enemy / steady in march) <= 8 deg at a loop's or base pose's start/end",
+  "gate_fails": [],
+  "new_fails_vs_0.54": "none (differential check of the 0.54 and 0.55 clip, same arguments)",
+  "lint_warnings_before_after": [
+   2,
+   2
+  ]
  }
 }

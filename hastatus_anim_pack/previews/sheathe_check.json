@@ -121,5 +121,33 @@
    "fails": [],
    "ok": true
   }
+ },
+ "head_forward_055": {
+  "spec": "053 head forward (their 0.53)",
+  "check_version": 4,
+  "pass": "ends",
+  "turn_deg": [
+   -28.83,
+   0.0
+  ],
+  "head_yaw_deg": {
+   "start": {
+    "vs_chest": 3.0,
+    "world": 2.8,
+    "gated": true
+   },
+   "end": {
+    "vs_chest": -0.8,
+    "world": -0.8,
+    "gated": true
+   }
+  },
+  "gate": "head yaw vs chest (or vs the world: looks at the enemy / steady in march) <= 8 deg at a loop's or base pose's start/end",
+  "gate_fails": [],
+  "new_fails_vs_0.54": "none (differential check of the 0.54 and 0.55 clip, same arguments)",
+  "lint_warnings_before_after": [
+   13,
+   13
+  ]
  }
 }

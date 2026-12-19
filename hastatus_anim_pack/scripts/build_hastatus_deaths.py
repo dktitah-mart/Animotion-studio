@@ -25,7 +25,7 @@ sys.path.insert(0, HERE)
 import build_hastatus_relaxed as R  # noqa: E402
 import build_hastatus_charge as C  # noqa: E402
 import build_hastatus_hits as H  # noqa: E402
-from build_hastatus_relaxed import B, G, X, Y, Z, gp, copy_loc, blend, plant_feet, feet_of  # noqa: E402
+from build_hastatus_relaxed import B, G, LIM, X, Y, Z, gp, poses, copy_loc, blend, plant_feet, feet_of  # noqa: E402
 from cascadeur_lite import fallfix  # noqa: E402
 
 smooth, track, turn_trunk = C.smooth, C.track, C.turn_trunk
@@ -51,6 +51,7 @@ SPEC = {
         pitch=[(0, 0), (HIT, 0), (8, -12), (14, 8), (19, 14)], yaw=[(0, 0), (8, -10), (19, -6)],
         bumps=[("Neck", X, -30.0, HIT - 1, 14), ("Neck", Y, -18.0, HIT - 1, 16), ("Head_d", X, -12.0, HIT - 1, 12)],
         k_fall=20, k_land=36, axis=X, angle=-80.0, pivot="seat",
+        feet_fwd=[(0, 0.0), (8, 0.02), (14, 0.16), (19, 0.24)],
         slack={"RightArm": (Z, 20.0), "LeftArm": (Z, -20.0), "Neck": (X, 12.0)}),
 }
 
@@ -70,7 +71,13 @@ def collapse(sp):
             b = H.kick(k, k0, k1)
             if b > 1e-4:
                 R.rotw(L, bn, ax, deg * b)
-        plant_feet(L, {"L": gG["L"], "R": gG["R"]})
+        tg = {}
+        for sd in ("L", "R"):          # 0.55 (fix list 5): death_c's feet slide out as he sits down
+            T = gG[sd].copy()
+            T[:3, 3] += np.array([0.0, 0.0, float(track(sp.get("feet_fwd", [(0, 0.0)]), k))])
+            tg[sd] = T
+        plant_feet(L, tg)
+        poses.hinge_legs(B, LIM, L, margin=2.0)      # 0.55: knees as hinges, inside the table
         out.append(L)
     return out
 
@@ -149,6 +156,9 @@ def build(name):
     out = os.path.join(CLIPS, f"{name}.glb")
     gp.write_clip(R.TEMPLATE, out, fr, B, name=name)
     rep["fall_fix"] = fallfix.fix_fall(out, B, ("roman", "reen_guard_k"), props)
+    # 0.55 (fix list 5): the fix's swings and clamps left sudden speed changes (left shoulder f17,
+    # left elbow f26-27 in death_c); eased, the first frame (the guard) kept
+    rep["deaccel"] = fallfix.deaccel_glb(out, B, DEACCEL_BONES, thresh=12.0, keep=(0,))
     c = gp.Clip(out, B)                                   # fix_fall may move arms: the floor again
     fr2 = [B.locals_at(c, k / FPS) for k in range(c.n_frames)]
     rep["floor2"] = floor_fit(fr2, sp["k_fall"], props)
@@ -160,6 +170,8 @@ def build(name):
     return acc
 
 
+DEACCEL_BONES = ["LeftArm", "LeftForeArm_d", "LeftHand_d", "RightArm", "RightForeArm", "RightHand_d", "Spine",
+                 "Spine1", "Spine2", "Neck", "Head_d", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot"]
 ALL = list(SPEC)
 
 if __name__ == "__main__":

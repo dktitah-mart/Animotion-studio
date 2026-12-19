@@ -802,3 +802,278 @@ def clear_board(clip_glb, body, gladius_glb, scutum_glb, keep=(), gap=0.02, max_
     if rep:
         write_locals(clip_glb, body, L, {up_n}, out_glb)
     return out
+
+
+def _accels(Q):
+    """Per frame k (1..n-2): the angle between the turn k-1 -> k and the turn k -> k+1 (deg)."""
+    out = np.zeros(len(Q))
+    for k in range(1, len(Q) - 1):
+        d0 = gp._n(gp.q_mul(Q[k], gp.q_inv(Q[k - 1])))
+        d1 = gp._n(gp.q_mul(Q[k + 1], gp.q_inv(Q[k])))
+        out[k] = math.degrees(2 * math.acos(min(1.0, abs(float(d0 @ d1)))))
+    return out
+
+
+def deaccel_locals(L, body, bones, thresh=12.0, keep=(), loop=False, rounds=10, sigma=1.2, limits=None):
+    """0.55 (fix list 2, 5): the pops the game's lint counts, a joint whose speed changes suddenly
+    (one frame's turn against the next's over `thresh` deg), eased: the frames round each such frame
+    are pulled toward a Gaussian of their neighbours, a little more each round, the frames in `keep`
+    fixed (a Gaussian of frames inside the joint table stays inside it, so no clamp after it).
+    L: per-frame locals, changed in place. Returns {bone: [worst before, worst after]}."""
+    lim = limits or gp.Limits(body)
+    n = len(L)
+    keep = set(keep)
+    rep = {}
+    for bn in bones:
+        if bn not in body.names:
+            continue
+        i = body.names[bn]
+        Q = _align([L[k][i][1] for k in range(n)])
+        a0 = _accels(Q)
+        before = float(a0.max()) if n > 2 else 0.0
+        for _r in range(rounds):
+            Q = _align([L[k][i][1] for k in range(n)])
+            acc = _accels(Q)
+            bad = [k for k in range(n) if acc[k] > thresh]
+            if not bad:
+                break
+            S_ = _gauss(Q, sigma, fixed=tuple(sorted(keep)))
+            for k in set(m for b_ in bad for m in range(max(1, b_ - 2), min(n - 1, b_ + 3))):
+                if k not in keep:
+                    L[k][i][1] = gp._n(0.5 * Q[k] + 0.5 * S_[k])
+        Q = _align([L[k][i][1] for k in range(n)])
+        rep[bn] = [round(before, 1), round(float(_accels(Q).max()) if n > 2 else 0.0, 1)]
+    return rep
+
+
+def deaccel_glb(clip_glb, body, bones, thresh=12.0, keep=(), out_glb=None, **kw):
+    L = read_locals(clip_glb, body)
+    rep = deaccel_locals(L, body, bones, thresh=thresh, keep=keep, **kw)
+    write_locals(clip_glb, body, L, set(bones), out_glb=out_glb)
+    return rep
+
+
+def _ry_q(deg):
+    a = math.radians(deg) / 2.0
+    return np.array([0.0, math.sin(a), 0.0, math.cos(a)])
+
+
+def _turn_one(loc, body, dlt, bones, split):
+    for bn, w in zip(bones, split):
+        i = body.names[bn]
+        g = poses.globals_of(body, loc)
+        Pq = gp.mat_quat(g[body.par[i]][:3, :3])
+        Gq = gp.mat_quat(g[i][:3, :3])
+        loc[i][1] = gp._n(gp.q_mul(gp.q_inv(Pq), gp.q_mul(_ry_q(dlt * w), Gq)))
+
+
+def _split_excess(loc, body, dlt, bones, w, limits):
+    t = [list(x) for x in loc]
+    for i in (body.names[b] for b in bones):
+        t[i] = [loc[i][0], np.array(loc[i][1], float), loc[i][2]]
+    _turn_one(t, body, dlt, bones, (w, 1.0 - w))
+    return sum(limits.excess(b, t[body.names[b]][1]) for b in bones if b in limits.J)
+
+
+def turn_head_locals(L, body, deltas, bones=("Neck", "Head_d"), split=(0.5, 0.5), limits=None, keep=()):
+    """0.55 (their spec 053): turn the head about the world up axis by deltas[k] deg on frame k, split
+    between Neck and Head_d (half each, as their k34 stopgap), hips / chest / hands untouched. With
+    limits: on a frame where the even split puts the Neck or Head_d over its limit, the share that
+    is least over (eased over the frames around, frames in keep at half each)."""
+    if limits is not None:
+        n = len(L)
+        dev = np.zeros(n)
+        for k, dlt in enumerate(deltas):
+            if abs(dlt) < 1e-6 or k in keep:
+                continue
+            e0 = _split_excess(L[k], body, dlt, bones, 0.5, limits)
+            if e0 <= 0.0:
+                continue
+            best = min((_split_excess(L[k], body, dlt, bones, w, limits) + 0.01 * abs(w - 0.5), w)
+                       for w in np.linspace(0.0, 1.0, 11))
+            dev[k] = best[1] - 0.5
+        if dev.any():
+            ker = np.exp(-0.5 * (np.arange(-4, 5) / 1.5) ** 2)
+            big = np.array([dev[max(0, k - 2):k + 3][np.argmax(np.abs(dev[max(0, k - 2):k + 3]))] for k in range(n)])
+            sm = np.convolve(np.pad(big, 4, mode="edge"), ker / ker.sum(), mode="same")[4:-4]
+            for k in keep:
+                sm[k] = 0.0
+        else:
+            sm = dev
+        for k, dlt in enumerate(deltas):
+            if abs(dlt) >= 1e-6:
+                w = 0.5 + float(sm[k])
+                _turn_one(L[k], body, dlt, bones, (w, 1.0 - w))
+        return L
+    for k, dlt in enumerate(deltas):
+        if abs(dlt) < 1e-6:
+            continue
+        for bn, w in zip(bones, split):
+            i = body.names[bn]
+            loc = L[k]
+            g = [None] * len(loc)
+            for n in body.order:
+                m = gp.trs(*loc[n])
+                g[n] = g[body.par[n]] @ m if n in body.par else m
+            p = body.par[i]
+            Pq = gp.mat_quat(g[p][:3, :3])
+            Gq = gp.mat_quat(g[i][:3, :3])
+            new_g = gp.q_mul(_ry_q(dlt * w), Gq)
+            loc[i][1] = gp._n(gp.q_mul(gp.q_inv(Pq), new_g))
+    return L
+
+
+def head_forward_glb(clip_glb, body, target_deg=3.0, out_glb=None, mode="const"):
+    """mode "const": one turn on every frame, frame 0 to target_deg (a loop stays closed)."""
+    L = read_locals(clip_glb, body)
+    g0 = body.globals(gp.Clip(clip_glb, body), 0.0)
+    d = target_deg - gp.head_yaw_vs_chest(body, g0)
+    turn_head_locals(L, body, [d] * len(L))
+    write_locals(clip_glb, body, L, {"Neck", "Head_d"}, out_glb=out_glb)
+    return round(d, 2)
+
+
+# ---------------------------------------------------------------- 0.55: the head forward (their spec 053)
+HEAD_TARGET_DEG = 3.0       # their k34: 32 -> 3 deg against the chest, half Neck, half Head_d
+HEAD_TOL_DEG = 5.0          # their gate at the ends: within +-5 deg (the check fails over 8)
+HEAD_STEADY = 0.8           # a march / run loop: this much of the head's swing off the line taken out
+
+
+def _head_yaws(body, loc):
+    g = poses.globals_of(body, loc)
+    return gp.head_yaw_vs_chest(body, g), gp.bone_yaw_deg(body, g, gp.HEAD_BONE)
+
+
+LOCO_POSES = ("combat_run_k", "march_carry", "pila_carry")
+
+
+def is_loco(name):
+    return bool(name) and (name in LOCO_POSES or str(name).endswith("_march"))
+
+
+def head_turn_needed(body, loc, target=HEAD_TARGET_DEG, tol=HEAD_TOL_DEG, loco=False):
+    """deg to turn the head so it looks forward: 0 if it already looks along the chest or along the
+    line the man faces (world +Z, the culture guards' bladed stances and the march); else target
+    minus its yaw against the chest, or for a run / march pose (loco) HEAD_STEADY of its turn off the
+    line taken out, as the run loop's frame by frame."""
+    vc, vw = _head_yaws(body, loc)
+    if min(abs(vc), abs(vw)) <= tol:
+        return 0.0
+    return -HEAD_STEADY * vw if loco else target - vc
+
+
+HEAD_BONES = ("Neck", "Head_d")
+
+
+HEAD_SPLITS = (0.5, 0.65, 0.8)     # Neck's share of the turn: half, as their k34, unless that bends a
+                                   # dropped (tired) head past its limit; then more on the neck
+
+
+def _head_excess(loc, body, dlt, limits, w=0.5):
+    t = loc
+    if dlt:
+        t = [list(x) for x in loc]
+        for b in HEAD_BONES:
+            i = body.names[b]
+            t[i] = [loc[i][0], np.array(loc[i][1], float), loc[i][2]]
+        _turn_one(t, body, dlt, HEAD_BONES, (w, 1.0 - w))
+    return sum(limits.excess(b, t[body.names[b]][1]) for b in HEAD_BONES if b in limits.J)
+
+
+def head_turn_share(loc, body, dlt, limits, w=0.5, slack=0.05, tol=0.95):
+    """The share (0..1) of the turn the Neck / Head_d can take without going over their limits by
+    more than the check lets pass (tol) or than they already were (a head bent to the limit turns
+    less)."""
+    if limits is None or not dlt:
+        return 1.0
+    e0 = max(_head_excess(loc, body, 0.0, limits) + slack, tol)
+    if _head_excess(loc, body, dlt, limits, w) <= e0:
+        return 1.0
+    lo, hi = 0.0, 1.0
+    for _ in range(12):
+        m = 0.5 * (lo + hi)
+        if _head_excess(loc, body, dlt * m, limits, w) <= e0:
+            lo = m
+        else:
+            hi = m
+    return lo
+
+
+def head_split(loc, body, dlt, limits):
+    """(Neck's share, share of the turn taken) for a pose: the first split of HEAD_SPLITS that takes
+    the whole turn, else the one that takes most."""
+    best = (0.5, head_turn_share(loc, body, dlt, limits, 0.5))
+    for w in HEAD_SPLITS[1:]:
+        if best[1] >= 1.0:
+            break
+        sh = head_turn_share(loc, body, dlt, limits, w)
+        if sh > best[1] + 1e-3:
+            best = (w, sh)
+    return best
+
+
+def head_forward_pose(P, body, limits=None, **kw):
+    loc = poses.locals_of(body, P)
+    d = head_turn_needed(body, loc, loco=is_loco(P.get("name")), **kw)
+    w, sh = head_split(loc, body, d, limits) if (d and limits is not None) else (0.5, 1.0)
+    d *= sh
+    if d:
+        turn_head_locals([loc], body, [d], split=(w, 1.0 - w))
+        P["bones"] = poses.from_locals(body, loc)
+    return round(d, 2)
+
+
+def head_forward_clip(clip_glb, body, out_glb=None, target=HEAD_TARGET_DEG, tol=HEAD_TOL_DEG, limits=None, scale=None):
+    """Neck + Head_d only. A clip on a base pose: the turn its first / last frame needs, eased across
+    the clip (the same on every frame when both ends need the same, so a loop stays closed; a death
+    keeps its start's). A march or run loop without a base pose: the head held on the line the man
+    faces (HEAD_STEADY of its swing off it taken out, frame by frame, the loop stays closed)."""
+    clip = gp.Clip(clip_glb, body)
+    ex = clip.extras or {}
+    bp = ex.get("base_pose")
+    loop = not ex.get("once")
+    L = read_locals(clip_glb, body)
+    n = len(L)
+    if loop and (bp is None or (isinstance(bp, str) and is_loco(bp))):
+        w = [_head_yaws(body, L[k])[1] for k in range(n)]
+        if max(abs(x) for x in w) <= tol:
+            return {"mode": "steady", "turn_deg": 0.0}
+        d = [-HEAD_STEADY * x for x in w]
+        mode = "steady"
+    else:
+        b_s = bp.get("start") if isinstance(bp, dict) else bp
+        b_e = bp.get("end") if isinstance(bp, dict) else bp
+        ds = head_turn_needed(body, L[0], target, tol, loco=is_loco(b_s)) if b_s else 0.0
+        de = head_turn_needed(body, L[-1], target, tol, loco=is_loco(b_e)) if b_e else ds
+        if b_e is None and b_s:
+            de = ds
+        if not b_s:
+            ds = de
+        if abs(ds) < 1e-6 and abs(de) < 1e-6:
+            return {"mode": "ends", "turn_deg": [0.0, 0.0]}
+        d = []
+        for k in range(n):
+            u = k / max(1, n - 1)
+            u = u * u * (3 - 2 * u)
+            d.append(ds + (de - ds) * u)
+        mode = "ends"
+    w = 0.5
+    if limits is not None:         # the split of the base pose the turn is for (head_forward_pose)
+        k_ref = 0 if abs(d[0]) > 1e-6 else n - 1
+        w = head_split(L[k_ref], body, d[k_ref], limits)[0] if abs(d[k_ref]) > 1e-6 else 0.5
+    if limits is not None:         # no further over the Neck / Head_d limits than before: the turn eased
+        sh = np.array([head_turn_share(L[k], body, d[k], limits, w) for k in range(n)])   # off there
+        if (sh < 1.0).any():
+            lo = np.array([sh[max(0, k - 2):k + 3].min() for k in range(n)])
+            ker = np.exp(-0.5 * (np.arange(-4, 5) / 1.5) ** 2)
+            sm = np.convolve(np.pad(lo, 4, mode="edge"), ker / ker.sum(), mode="same")[4:-4]
+            sm = np.minimum(sm, sh)
+            sm[0], sm[-1] = sh[0], sh[-1]       # the ends as their base pose's (head_forward_pose)
+            d = [x * float(c) for x, c in zip(d, sm)]
+    if scale is not None:          # mid-clip, the turn eased off where it would put the face in a prop
+        d = [x * float(sc) for x, sc in zip(d, scale)]
+    turn_head_locals(L, body, d, split=(w, 1.0 - w))
+    write_locals(clip_glb, body, L, {"Neck", "Head_d"}, out_glb=out_glb)
+    return {"mode": mode, "turn_deg": [round(d[0], 2), round(d[-1], 2)] if mode == "ends"
+            else round(max(abs(x) for x in d), 2), "eased_frames": [] if scale is None
+            else [k for k, sc in enumerate(scale) if sc < 0.999]}

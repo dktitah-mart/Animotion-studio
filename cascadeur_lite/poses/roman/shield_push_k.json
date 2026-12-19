@@ -14,7 +14,8 @@
   "scutum": "LeftHand"
  },
  "notes": [
-  "First and last frame of the shield_push loop (0.49)."
+  "First and last frame of the shield_push loop (0.49).",
+  "0.55: head turned -28.8 deg about the up axis (Neck and Head_d, half each unless that bends past a limit) to look forward, 3 deg left of the chest (spec 053)"
  ],
  "bones": {
   "Head": {
@@ -37,10 +38,10 @@
   },
   "Head_d": {
    "q": [
-    -0.049109,
-    0.206943,
-    0.069256,
-    0.974662
+    -0.047921,
+    0.083206,
+    0.08289,
+    0.991922
    ],
    "p": [
     0.00202,
@@ -253,10 +254,10 @@
   },
   "Neck": {
    "q": [
-    -0.349827,
-    0.045679,
-    -0.086891,
-    0.931657
+    -0.344489,
+    -0.064562,
+    -0.026942,
+    0.93618
    ],
    "p": [
     0.0,

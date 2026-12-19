@@ -639,6 +639,25 @@ def _arc(a, b):
     return q_axis(c, math.atan2(np.linalg.norm(c), dt))
 
 
+def hermite_scalar(times, vals, t):
+    """Catmull-Rom through vals at times (zero tangent at both ends), evaluated at t."""
+    if t <= times[0]:
+        return float(vals[0])
+    if t >= times[-1]:
+        return float(vals[-1])
+    i = max(j for j in range(len(times) - 1) if times[j] <= t)
+    t0, t1 = times[i], times[i + 1]
+    h = float(t1 - t0)
+
+    def tan(j):
+        if j == 0 or j == len(times) - 1:
+            return 0.0
+        return (vals[j + 1] - vals[j - 1]) / float(times[j + 1] - times[j - 1])
+    u = (t - t0) / h
+    h00, h10, h01, h11 = 2 * u ** 3 - 3 * u ** 2 + 1, u ** 3 - 2 * u ** 2 + u, -2 * u ** 3 + 3 * u ** 2, u ** 3 - u ** 2
+    return float(h00 * vals[i] + h10 * h * tan(i) + h01 * vals[i + 1] + h11 * h * tan(i + 1))
+
+
 class Limits:
     """JointLimits.setup() on a Body: angles(), excess(), clamp_q() of joint_limits.gd."""
 
@@ -727,6 +746,41 @@ class Limits:
         d_rest = _n(q_rot(J["rest"], J["c"]))
         return _n(q_mul(q_mul(q_axis(d2, min(max(tw, -tm), tm)), _arc(d_rest, d2)), J["rest"]))
 
+    def decompose(self, bone, q):
+        """(flex, abduction, twist) in radians, the inverse of compose()."""
+        J = self.J[bone]
+        q = _n(q)
+        d = _n(q_rot(q, J["c"]))
+        fl, ab = self._proj(J, d)
+        return fl, ab, self._twist(J, q, d)
+
+    def compose(self, bone, fl, ab, tw):
+        """Local rotation with this flex/abduction/twist (radians): angles() of it gives them back."""
+        J = self.J[bone]
+        d2 = self._unproj(J, fl, ab)
+        d_rest = _n(q_rot(J["rest"], J["c"]))
+        return _n(q_mul(q_mul(q_axis(d2, tw), _arc(d_rest, d2)), J["rest"]))
+
+    def path(self, bone, times, qs, t, margin=0.0):
+        """0.55: a smooth curve through the key rotations qs at times, run in the joint table's own
+        angles (flex, abduction, twist, Catmull-Rom, zero tangent at both ends) instead of in
+        quaternions. Keys inside the limits give in-betweens inside them (a box in these angles),
+        and the twist is unwrapped key to key, so it cannot flip through 180 the long way round.
+        With margin >= 0 every frame is also clamped that many degrees inside the limits."""
+        A = [list(self.decompose(bone, q)) for q in qs]
+        for i in range(1, len(A)):
+            while A[i][2] - A[i - 1][2] > math.pi:
+                A[i][2] -= 2 * math.pi
+            while A[i][2] - A[i - 1][2] < -math.pi:
+                A[i][2] += 2 * math.pi
+        v = [hermite_scalar(times, [a[c] for a in A], t) for c in range(3)]
+        if margin is not None and margin >= 0:
+            L = [math.radians(max(0.0, x - margin)) for x in self.J[bone]["lim"]]
+            v[0] = min(max(v[0], -L[1]), L[0])
+            v[1] = min(max(v[1], -L[3]), L[2])
+            v[2] = min(max(v[2], -L[4]), L[4])
+        return self.compose(bone, *v)
+
     def excess(self, bone, q):
         a = self.angles(bone, q)
         L = self.J[bone]["lim"]
@@ -764,7 +818,8 @@ ACCEPT = {"lint_max": 15, "floor_tol": 0.001, "prop_depth": 0.015, "seam": 0.001
           "pop_deg_body": 45.0, "float_tol": 0.02,
           "blade_board_gap": 0.01, "blade_over_board": 0.0}   # 0.45: gladius vs scutum (m)
 # wrists/forearms (where pops show on a held prop) vs the rest
-CHECK_VERSION = 3   # 0.53: props in the skin by mesh edges crossing skin triangles; 0.54: sockets at rest
+CHECK_VERSION = 4   # 0.53: props in the skin by mesh edges crossing skin triangles; 0.54: sockets at rest;
+                    # 0.55: head yaw gate at the ends
 
 
 def _foot_mask(body):
@@ -1128,8 +1183,9 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
     caps = capsules(body)
     first = last = None
     jump = {}
-    prev_loc = None
-    for t in clip.times():
+    accel, accel_at = {}, {}
+    prev_loc, prev_d = None, {}
+    for k_t, t in enumerate(clip.times()):
         loc = body.locals_at(clip, t)
         if prev_loc is not None:
             for bn in lim.J:
@@ -1137,8 +1193,18 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
                 a, b = _n(prev_loc[i][1]), _n(loc[i][1])
                 ang = math.degrees(2 * math.acos(min(1.0, abs(float(a @ b)))))
                 jump[bn] = max(jump.get(bn, 0.0), ang)
+                d = _n(q_mul(b, q_inv(a)))          # 0.55: the turn this frame vs the frame before's
+                if bn in prev_d:
+                    acc = math.degrees(2 * math.acos(min(1.0, abs(float(d @ prev_d[bn])))))
+                    if acc > accel.get(bn, 0.0):
+                        accel[bn], accel_at[bn] = acc, k_t
+                prev_d[bn] = d
         prev_loc = loc
     rep["max_jump_deg"] = {k: round(v, 1) for k, v in sorted(jump.items(), key=lambda kv: -kv[1])[:4]}
+    # 0.55 (fix list 2, 5): a pop as the game's lint sees it, a sudden change of a joint's speed
+    # (the turn of one frame against the turn of the frame before); reported, not gated
+    rep["max_accel_deg"] = {k: [round(v, 1), accel_at[k]] for k, v in sorted(accel.items(), key=lambda kv: -kv[1])[:4]}
+    rep["accel_pops"] = {k: [round(v, 1), accel_at[k]] for k, v in accel.items() if v > A.get("pop_accel_deg", 15.0)}
     _lim = lambda k: A["pop_deg"] if ("Hand" in k or "ForeArm" in k) else A["pop_deg_body"]
     pops = {k: round(v, 1) for k, v in jump.items() if v > _lim(k)}
     if pops:
@@ -1327,6 +1393,22 @@ def check_clip(clip_glb, body_glb, kind, props=None, guard_glb=None, step=1, acc
                 fails.append(f"plays {rep['on_screen_s']:.2f} s on screen (frames 3..contact in 0.5 s), limit {A['on_screen_s']} s")
     if A.get("once_s_max") and kind == "once" and clip.seconds > A["once_s_max"] + 1e-6:
         fails.append(f"{clip.seconds:.2f} s, limit {A['once_s_max']} s")
+    # 0.55 (their spec 053): the head looks forward at the ends of a loop and of a clip that ends on
+    # a base pose: head yaw against the chest within head_gate_deg, or (marching, the trunk swinging
+    # under a steady head) the head held on the line the man faces (world +Z)
+    bp = (clip.extras or {}).get("base_pose")
+    bp_end = bp.get("end") if isinstance(bp, dict) else bp
+    bp_start = bp.get("start") if isinstance(bp, dict) else bp
+    t_all = clip.times()
+    head = {}
+    for tag, t_, on in (("start", t_all[0], kind == "loop" or bp_start), ("end", t_all[-1], kind == "loop" or bp_end)):
+        g_ = body.globals(clip, t_)
+        vc = head_yaw_vs_chest(body, g_)
+        vw = bone_yaw_deg(body, g_, HEAD_BONE)
+        head[tag] = {"vs_chest": round(vc, 1), "world": round(vw, 1), "gated": bool(on)}
+        if on and min(abs(vc), abs(vw)) > A.get("head_gate_deg", 8.0):
+            fails.append(f"head yaw vs chest at {tag} {vc:.1f} deg > {A.get('head_gate_deg', 8.0):.0f} (world {vw:.1f})")
+    rep["head_yaw_deg"] = head
     rep["socket_turn_deg"] = socket_turns(clip, body)       # 0.54 (fix list 3)
     moved = {k: v for k, v in rep["socket_turn_deg"].items() if v > A.get("socket_deg", 0.5)}
     if moved:
@@ -1441,3 +1523,21 @@ def twist_to_forearm(clip_glb, body_glb, out_glb=None, sides=("R", "L"), step_de
                      "twist_moved_deg": [round(float(th.min()), 1), round(float(th.max()), 1)]}
     write_glb(out_glb or clip_glb, j, b)
     return rep
+
+
+# ---------------------------------------------------------------- 0.55: head yaw vs chest
+HEAD_BONE, CHEST_BONE = "Head_d", "Spine2"
+
+
+def bone_yaw_deg(body, g, name):
+    """Yaw (deg, + = to the soldier's left, +X) of the bone's rest-forward (+Z) in pose g."""
+    i = body.names[name]
+    R = g[i][:3, :3] @ np.linalg.inv(body.rest_g[i][:3, :3])
+    v = R @ np.array([0.0, 0.0, 1.0])
+    return float(np.degrees(np.arctan2(v[0], v[2])))
+
+
+def head_yaw_vs_chest(body, g):
+    """Their spec 053: the head's look to the side against the chest, deg (+ = left)."""
+    d = bone_yaw_deg(body, g, HEAD_BONE) - bone_yaw_deg(body, g, CHEST_BONE)
+    return float((d + 180.0) % 360.0 - 180.0)

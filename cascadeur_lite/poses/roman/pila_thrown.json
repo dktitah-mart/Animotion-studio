@@ -29,7 +29,8 @@
  },
  "notes": [
   "After the throw: feet and scutum already in the guard, the right arm low in front at the end of its follow-through.",
-  "End of pila_throw (0.48), start of draw_sword_post_throw (0.47)."
+  "End of pila_throw (0.48), start of draw_sword_post_throw (0.47).",
+  "0.55: head turned -28.8 deg about the up axis (Neck and Head_d, half each unless that bends past a limit) to look forward, 3 deg left of the chest (spec 053)"
  ],
  "bones": {
   "Head": {
@@ -52,10 +53,10 @@
   },
   "Head_d": {
    "q": [
-    -0.049109,
-    0.206943,
-    0.069256,
-    0.974662
+    -0.044128,
+    0.0827,
+    0.072686,
+    0.99294
    ],
    "p": [
     0.00202,
@@ -268,10 +269,10 @@
   },
   "Neck": {
    "q": [
-    -0.26725,
-    0.052687,
-    -0.082889,
-    0.958609
+    -0.260627,
+    -0.066284,
+    -0.042939,
+    0.962204
    ],
    "p": [
     0.0,

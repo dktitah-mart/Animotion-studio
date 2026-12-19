@@ -73,5 +73,30 @@
    "pila_clearance_mm": 4.2,
    "pila_lowest_end_m": 0.46
   }
+ },
+ "head_forward_055": {
+  "spec": "053 head forward (their 0.53)",
+  "check_version": 4,
+  "pass": "steady",
+  "turn_deg": 9.66,
+  "head_yaw_deg": {
+   "start": {
+    "vs_chest": -4.2,
+    "world": -2.4,
+    "gated": true
+   },
+   "end": {
+    "vs_chest": -4.2,
+    "world": -2.4,
+    "gated": true
+   }
+  },
+  "gate": "head yaw vs chest (or vs the world: looks at the enemy / steady in march) <= 8 deg at a loop's or base pose's start/end",
+  "gate_fails": [],
+  "new_fails_vs_0.54": "none (differential check of the 0.54 and 0.55 clip, same arguments)",
+  "lint_warnings_before_after": [
+   8,
+   8
+  ]
  }
 }

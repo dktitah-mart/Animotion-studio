@@ -2710,7 +2710,9 @@ G0 = None
 # pack's own export on body.glb's skeleton, props by props.gd, soles on the floor, loop closed).
 # It is taken over frame by frame (same rest pose, 0 diff), and every combat clip starts and ends
 # on its frame 0.
-REF_GUARD_GLB = os.path.join(PACK, "reference", "reco_guard_ref", "reen_guard_k.glb")
+# 0.55 (their spec 053): the head turned forward, 32 -> 3 deg against the chest, half Neck half
+# Head_d (fallfix.head_forward_glb on reen_guard_k.glb, as their k34)
+REF_GUARD_GLB = os.path.join(PACK, "reference", "reco_guard_ref", "reen_guard_k_head.glb")
 _REF = {}
 
 

@@ -14,7 +14,8 @@
   "scutum": "LeftHand"
  },
  "notes": [
-  "Start of charge_impact_att (0.49): the attacker's clip starts on this frame of the run."
+  "Start of charge_impact_att (0.49): the attacker's clip starts on this frame of the run.",
+  "0.55: head turned +9.5 deg about the up axis (Neck and Head_d, half each unless that bends past a limit) to look forward, 3 deg left of the chest (spec 053)"
  ],
  "bones": {
   "Head": {
@@ -37,10 +38,10 @@
   },
   "Head_d": {
    "q": [
-    0.110207,
-    -0.087369,
-    -0.048484,
-    0.988873
+    0.110451,
+    -0.047124,
+    -0.058763,
+    0.991023
    ],
    "p": [
     0.00202,
@@ -58,7 +59,7 @@
     0.157479,
     -0.081162,
     -0.018976,
-    0.983999
+    0.983998
    ],
    "p": [
     -0.00668,
@@ -253,10 +254,10 @@
   },
   "Neck": {
    "q": [
-    -0.328031,
-    -0.010668,
-    0.040788,
-    0.943726
+    -0.326671,
+    0.026412,
+    0.022011,
+    0.944513
    ],
    "p": [
     -0.0,
@@ -796,7 +797,7 @@
     0.195539,
     0.243437,
     0.483743,
-    0.817615
+    0.817616
    ],
    "p": [
     0.02601,

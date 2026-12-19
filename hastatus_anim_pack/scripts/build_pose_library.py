@@ -158,7 +158,8 @@ out = {}
 G = poses.from_clip(B, CL("guard"), 0, "reen_guard_k", role="combat_base", state="combat (2)",
                     source={"file": "hastatus_anim_pack/clips_glb/guard.glb", "frame": 0,
                             "from": "reco_guard_ref/reen_guard_k.glb frame 0 (Vladimir's reenactment guard, 18 Dec)",
-                            "loop": "hastatus_anim_pack/reference/reco_guard_ref/reen_guard_k.glb"},
+                            "loop": "hastatus_anim_pack/reference/reco_guard_ref/reen_guard_k.glb",
+                            "head": "0.55: reen_guard_k_head.glb, head 32 -> 3 deg against the chest (their spec 053)"},
                     props={"gladius": "RightHand", "scutum": "LeftHand", "sheathed_hilt": "hidden (scale 1e-4)"},
                     notes=["Left foot forward, weight low, the scutum's face forward and its lower rim near the "
                            "knee, the gladius low at the right hip, point forward under the shield's rim.",

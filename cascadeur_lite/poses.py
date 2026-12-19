@@ -302,6 +302,8 @@ def check_ends(clip_glb, body_glb_or_body, start=None, end=None, tol=SEAM_PACK_M
         # 0.49: a clip that ends displaced (extras.move_end, metres in body space) ends on its pose
         # moved by that much: the game moves the soldier there
         me = clip.extras.get("move_end")
+        if isinstance(me, (int, float)):   # older clips (march_stop_draw) give metres forward only
+            me = [0.0, float(me)]
         if key == "end" and me:
             Ps = Ps + np.array([float(me[0]), 0.0, float(me[-1])])[None]
             rep["end_moved_m"] = [round(float(me[0]), 4), round(float(me[-1]), 4)]
@@ -603,3 +605,73 @@ def retract_arm(clip_glb, body, side, k0, k1, back=0.22, out_side=0.10, rel="Hip
         gp._write_accessor(j, b, by[n]["output"], Q[n])
     gp.write_glb(out_glb or clip_glb, j, b)
     return rep
+
+
+LEG_CHAINS = (("LeftUpLeg", "LeftLeg", "LeftFoot"), ("RightUpLeg", "RightLeg", "RightFoot"))
+
+
+def hinge_legs(body, limits, loc, margin=1.0, legs=LEG_CHAINS, keep=0.02):
+    """0.55: each leg re-solved as a hinge with the ankle and the foot kept where they are (both
+    global). The thigh is turned so the knee's own flexion axis (joint table: normal of n0 and f)
+    is square to the hip-knee-ankle plane and the shin bends in that plane only (no sideways knee,
+    no knee bent backward); the shin's twist is the one in the table that suits the ankle best.
+    The knee's swivel about the hip-ankle line is searched: least hip + knee + ankle excess, then
+    nearest the knee's current side (keep: cost per degree of swivel)."""
+    for u, k, f in legs:
+        if u not in body.names or k not in limits.J:
+            continue
+        iu, ik, i_f = body.names[u], body.names[k], body.names[f]
+        g = globals_of(body, loc)
+        H, K, A = g[iu][:3, 3], g[ik][:3, 3], g[i_f][:3, 3]
+        Fg = gp._ortho(g[i_f][:3, :3])
+        Pg = gp._ortho(g[body.par[iu]][:3, :3]) if iu in body.par else np.eye(3)
+        Rcur = gp._ortho(g[iu][:3, :3])
+        l1 = float(np.linalg.norm(K - H))
+        l2 = float(np.linalg.norm(A - K))
+        J = limits.J[k]
+        p_l = gp._n(np.asarray(loc[ik][0], float))
+        h_l = np.cross(J["n0"], J["f"])
+        h_l = gp._n(h_l - p_l * h_l.dot(p_l))
+        d_vec = A - H
+        d = float(np.clip(np.linalg.norm(d_vec), abs(l1 - l2) + 1e-4, l1 + l2 - 1e-9))
+        uu = gp._n(d_vec)
+        pole = (K - H) - ((K - H) @ uu) * uu
+        if np.linalg.norm(pole) < 0.01:
+            fwd = Pg @ np.array([0.0, 0.0, 1.0])
+            pole = fwd - (fwd @ uu) * uu
+        vv0 = gp._n(pole)
+        ca = float(np.clip((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1))
+        sa = math.sqrt(max(0.0, 1 - ca * ca))
+        At = H + d * uu
+        tm = math.radians(max(0.0, J["lim"][4] - margin))
+        tw0 = limits.decompose(k, loc[ik][1])[2]
+        tws = sorted(set([min(max(tw0, -tm), tm)] + [tm * x for x in (-1, -0.5, 0.0, 0.5, 1)]))
+
+        def solve(a):
+            vv = gp.quat_mat(gp.q_axis(uu, math.radians(a))) @ vv0
+            Kn = H + l1 * (ca * uu + sa * vv)
+            a_w = gp._n(Kn - H)
+            ds = gp._n(At - Kn)
+            hw = np.cross(a_w, ds)
+            if np.linalg.norm(hw) < 1e-4:
+                hw = Rcur @ h_l
+            hw = gp._n(hw - a_w * hw.dot(a_w))
+            Rt = np.column_stack([a_w, hw, np.cross(a_w, hw)]) @ np.column_stack([p_l, h_l, np.cross(p_l, h_l)]).T
+            q_u = gp.mat_quat(gp._ortho(Pg.T @ Rt))
+            ex_u = limits.excess(u, q_u) if u in limits.J else 0.0
+            fl, ab = limits._proj(J, Rt.T @ ds)
+            bt = None
+            for tw in tws:
+                q_k = limits.compose(k, fl, ab, tw)
+                q_f = gp.mat_quat(gp._ortho((Rt @ gp.quat_mat(q_k)).T @ Fg))
+                c = (limits.excess(f, q_f) if f in limits.J else 0.0) + limits.excess(k, q_k) + 0.01 * abs(tw - tw0)
+                if bt is None or c < bt[0]:
+                    bt = (c, q_k, q_f)
+            return (ex_u + bt[0] + keep * abs(a), q_u, bt[1], bt[2], a)
+        best = min((solve(a) for a in range(-180, 180, 10)), key=lambda r: r[0])
+        best = min([best] + [solve(a) for a in range(best[4] - 9, best[4] + 10)], key=lambda r: r[0])
+        _c, q_u, q_k, q_f, _a = best
+        loc[iu][1] = np.asarray(q_u, float)
+        loc[ik][1] = np.asarray(q_k, float)
+        loc[i_f][1] = np.asarray(q_f, float)
+    return loc
