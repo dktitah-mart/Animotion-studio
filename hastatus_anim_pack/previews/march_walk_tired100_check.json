@@ -1,0 +1,98 @@
+{
+ "summary": {
+  "clip": "march_walk_tired100.glb",
+  "seconds": 1.2,
+  "kind": "loop",
+  "extras": {
+   "state": "relaxed",
+   "carry": "empty",
+   "props": {
+    "gladius": "sheathed",
+    "scutum": "LeftHand"
+   },
+   "fatigue": 1.0,
+   "from": "march_walk.glb with fatigue 1.0 (0.51)",
+   "stride_scale": 0.7,
+   "lift_scale": 0.6,
+   "period_scale": 1.2,
+   "base_upper": "march_carry"
+  },
+  "accept": {
+   "seconds": 1.2,
+   "frames": 37,
+   "name": "male/march_walk_tired100",
+   "extras": {
+    "seconds": 1.2,
+    "once": false,
+    "move": 0.748,
+    "release": null,
+    "label": "March, walk, tired (1.0)",
+    "fps": 30,
+    "state": "relaxed",
+    "carry": "empty",
+    "props": {
+     "gladius": "sheathed",
+     "scutum": "LeftHand"
+    },
+    "fatigue": 1.0,
+    "from": "march_walk.glb with fatigue 1.0 (0.51)",
+    "stride_scale": 0.7,
+    "lift_scale": 0.6,
+    "period_scale": 1.2,
+    "base_upper": "march_carry"
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightFoot": 10.9,
+    "LeftFoot": 9.7,
+    "LeftLeg": 5.2,
+    "RightLeg": 4.9
+   },
+   "feet_min_m": -0.0086,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0086,
+   "joints_over": {
+    "RightLeg": {
+     "frames": 37,
+     "worst_deg": 37.8
+    },
+    "LeftFoot": {
+     "frames": 16,
+     "worst_deg": 11.2
+    },
+    "RightFoot": {
+     "frames": 37,
+     "worst_deg": 21.0
+    },
+    "LeftHand_d": {
+     "frames": 37,
+     "worst_deg": 1.5
+    },
+    "Spine1": {
+     "frames": 37,
+     "worst_deg": 12.1
+    },
+    "Spine2": {
+     "frames": 24,
+     "worst_deg": 8.4
+    },
+    "LeftLeg": {
+     "frames": 29,
+     "worst_deg": 13.0
+    }
+   },
+   "lint_proxy": {
+    "bones": 7,
+    "warnings": 12,
+    "bone_frames": 217
+   },
+   "scutum_in_body_mm": 0.0,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "scutum_in_body_at": [],
+   "seam_mm": 0.0,
+   "fails": [],
+   "ok": true
+  }
+ }
+}

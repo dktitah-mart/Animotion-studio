@@ -1,0 +1,139 @@
+{
+ "summary": {
+  "clip": "thrust_b_tired50.glb",
+  "seconds": 1.1333333333333333,
+  "kind": "once",
+  "extras": {
+   "state": "combat (3)",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   },
+   "frontage_m": 0.9,
+   "fatigue": 0.5,
+   "from": "thrust_b.glb with fatigue 0.5 (0.51)",
+   "windup_scale": 1.05,
+   "recovery_scale": 1.25,
+   "base_pose": "reen_guard_tired50",
+   "events": {
+    "contact": {
+     "frame": 17,
+     "time_s": 0.5667
+    }
+   },
+   "release": 0.5
+  },
+  "accept": {
+   "seconds": 1.1333,
+   "frames": 35,
+   "name": "male/thrust_b_tired50",
+   "extras": {
+    "seconds": 1.1333,
+    "once": true,
+    "move": 0.0,
+    "release": 0.5,
+    "label": "Thrust over the rim, at the throat, tired (0.5)",
+    "fps": 30,
+    "state": "combat (3)",
+    "props": {
+     "gladius": "RightHand",
+     "scutum": "LeftHand"
+    },
+    "frontage_m": 0.9,
+    "fatigue": 0.5,
+    "from": "thrust_b.glb with fatigue 0.5 (0.51)",
+    "windup_scale": 1.05,
+    "recovery_scale": 1.25,
+    "base_pose": "reen_guard_tired50",
+    "events": {
+     "contact": {
+      "frame": 17,
+      "time_s": 0.5667
+     }
+    }
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "RightArm": 31.1,
+    "LeftArm": 20.2,
+    "LeftForeArm_d": 19.8,
+    "RightHand_d": 19.4
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.698,
+    "right": 0.542,
+    "left_limit": 0.733,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0166,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0166,
+   "feet_hang_max_m": 0.0077,
+   "joints_over": {
+    "LeftForeArm_d": {
+     "frames": 30,
+     "worst_deg": 25.7
+    },
+    "Spine1": {
+     "frames": 15,
+     "worst_deg": 18.2
+    },
+    "RightFoot": {
+     "frames": 33,
+     "worst_deg": 42.6
+    },
+    "RightHand_d": {
+     "frames": 26,
+     "worst_deg": 39.5
+    },
+    "RightLeg": {
+     "frames": 11,
+     "worst_deg": 5.5
+    },
+    "RightUpLeg": {
+     "frames": 10,
+     "worst_deg": 19.0
+    },
+    "RightForeArm": {
+     "frames": 4,
+     "worst_deg": 3.7
+    },
+    "RightArm": {
+     "frames": 4,
+     "worst_deg": 38.3
+    },
+    "LeftFoot": {
+     "frames": 3,
+     "worst_deg": 8.1
+    }
+   },
+   "lint_proxy": {
+    "bones": 9,
+    "warnings": 14,
+    "bone_frames": 136
+   },
+   "gladius_in_body_mm": 0.0,
+   "gladius_in_body_frames": 0,
+   "gladius_in_body_where": [],
+   "gladius_in_body_at": [],
+   "scutum_in_body_mm": 0.0,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "scutum_in_body_at": [],
+   "gladius_scutum_gap_mm": 39.6,
+   "forearm_scutum_gap_mm": 54.1,
+   "gladius_over_scutum_cm": 0.0,
+   "gladius_over_scutum_frames": 0,
+   "base_pose": {
+    "start_pose": "reen_guard_tired50",
+    "start_seam_mm": 0.0,
+    "end_pose": "reen_guard_tired50",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}

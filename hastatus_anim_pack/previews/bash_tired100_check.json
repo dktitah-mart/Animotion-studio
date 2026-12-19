@@ -1,0 +1,119 @@
+{
+ "summary": {
+  "clip": "bash_tired100.glb",
+  "seconds": 1.5,
+  "kind": "once",
+  "extras": {
+   "state": "combat (3)",
+   "props": {
+    "gladius": "RightHand",
+    "scutum": "LeftHand"
+   },
+   "frontage_m": 0.9,
+   "fatigue": 1.0,
+   "from": "bash.glb with fatigue 1.0 (0.51)",
+   "windup_scale": 1.1,
+   "recovery_scale": 1.5,
+   "base_pose": "reen_guard_tired100",
+   "events": {
+    "contact": {
+     "frame": 20,
+     "time_s": 0.6667
+    }
+   },
+   "release": 0.4444
+  },
+  "accept": {
+   "seconds": 1.5,
+   "frames": 46,
+   "name": "male/bash_tired100",
+   "extras": {
+    "seconds": 1.5,
+    "once": true,
+    "move": 0.0,
+    "release": 0.4444,
+    "label": "Scutum umbo punch, tired (1.0)",
+    "fps": 30,
+    "state": "combat (3)",
+    "props": {
+     "gladius": "RightHand",
+     "scutum": "LeftHand"
+    },
+    "frontage_m": 0.9,
+    "fatigue": 1.0,
+    "from": "bash.glb with fatigue 1.0 (0.51)",
+    "windup_scale": 1.1,
+    "recovery_scale": 1.5,
+    "base_pose": "reen_guard_tired100",
+    "events": {
+     "contact": {
+      "frame": 20,
+      "time_s": 0.6667
+     }
+    }
+   },
+   "rest_sole_m": -0.0175,
+   "max_jump_deg": {
+    "LeftArm": 19.6,
+    "RightArm": 19.2,
+    "LeftShoulder": 14.8,
+    "LeftHand_d": 14.0
+   },
+   "frontage_m": 0.9,
+   "lateral_m": {
+    "left": 0.698,
+    "right": 0.542,
+    "left_limit": 0.733,
+    "right_limit": 0.572
+   },
+   "feet_min_m": -0.0169,
+   "floor_m": -0.0175,
+   "body_min_m": -0.0169,
+   "feet_hang_max_m": 0.007,
+   "joints_over": {
+    "LeftForeArm_d": {
+     "frames": 35,
+     "worst_deg": 25.7
+    },
+    "Spine1": {
+     "frames": 18,
+     "worst_deg": 18.2
+    },
+    "RightFoot": {
+     "frames": 22,
+     "worst_deg": 19.1
+    },
+    "RightUpLeg": {
+     "frames": 4,
+     "worst_deg": 2.0
+    }
+   },
+   "lint_proxy": {
+    "bones": 4,
+    "warnings": 11,
+    "bone_frames": 79
+   },
+   "gladius_in_body_mm": 0.0,
+   "gladius_in_body_frames": 0,
+   "gladius_in_body_where": [],
+   "gladius_in_body_at": [],
+   "scutum_in_body_mm": 5.4,
+   "scutum_in_body_frames": 0,
+   "scutum_in_body_where": [],
+   "scutum_in_body_at": [],
+   "gladius_scutum_gap_mm": 36.5,
+   "forearm_scutum_gap_mm": 128.8,
+   "gladius_over_scutum_cm": 0.0,
+   "gladius_over_scutum_frames": 0,
+   "base_pose": {
+    "start_pose": "reen_guard_tired100",
+    "start_seam_mm": 0.0,
+    "end_pose": "reen_guard_tired100",
+    "end_seam_mm": 0.0,
+    "root_drift_mm": 0.0
+   },
+   "fails": [],
+   "ok": true
+  }
+ }
+}
